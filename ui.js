@@ -1,0 +1,1508 @@
+/* ひよっこのくせになまいきだ（マイスターの塔3）  ui.js —— 画面遷移・入力・保存・ゲームループ */
+(function () {
+'use strict';
+const C = window.DigCore, A = window.DigAI, R = window.DigRender;
+const P = C.PARAMS;
+const $ = (id) => document.getElementById(id);
+
+// ---------------------------------------------------------------- 保存
+// [v2.1] 新しい設定（ひよっこのくせになまいきだ）で新規扱い。古いキー（horisugi-*）は読まない
+const SAVE_KEY = 'hiyokko-v1';
+// [r2] 慎重モードは初期OFF（誤タップは「↶ もどす」で直せるようになったため）。設定でONにできる
+let save = { cleared: {}, stars: {}, best: {}, endlessBestWave: 0, settings: { careful: false, sound: true, confirmEveryWave: false }, tutorialDone: false, invTip: false, saveVer: 2 };
+try {
+  const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+  if (s) {
+    const oldVer = s.saveVer || 1;
+    save = Object.assign(save, s, { settings: Object.assign(save.settings, s.settings || {}) });
+    if (oldVer < 2) { save.settings.careful = false; save.saveVer = 2; }   // 1周目の「初期ON」を引き継がない
+  }
+} catch (e) { /* 読めなければ初期値 */ }
+function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* 保存できない環境 */ } }
+// [v2] キャンペーンのセーブ（ステージ開始時点のスナップショット）。設定とは別のキーに置く（容量が大きいので）
+//   { v:1, seed, snap, savedAt }。snap の数字の列は RLE で縮めてあり、ふつう 5〜15KB 程度
+const CAMP_KEY = 'hiyokko-camp-v1';
+let camp = null;
+function loadCamp() {
+  camp = null;
+  try {
+    const c = JSON.parse(localStorage.getItem(CAMP_KEY) || 'null');
+    const GI = C.gridInfo(P);
+    if (c && c.v === 1 && c.snap && c.snap.W === GI.w && c.snap.H === GI.h && P.stages.some(sd => sd.id === c.snap.stage)) camp = c;
+  } catch (e) { camp = null; }
+}
+function persistCamp() {
+  try {
+    if (camp) localStorage.setItem(CAMP_KEY, JSON.stringify(camp)); else localStorage.removeItem(CAMP_KEY);
+    return true;
+  } catch (e) { return false; }
+}
+loadCamp();
+
+// ---------------------------------------------------------------- URL パラメータ
+const Q = new URLSearchParams(location.search);
+const AUTO = Q.get('autoplay');            // none|random|greedy|strategic
+if (Q.get('careful') === '0' || Q.get('careful') === '1') save.settings.careful = Q.get('careful') === '1';   // テスト用
+if (Q.get('tut') === '0') save.tutorialDone = true;   // テスト用：チュートリアルを出さない
+const UNLOCK_ALL = Q.get('unlock') === 'all';
+
+// ---------------------------------------------------------------- 音（WebAudio 合成音のみ）
+let actx = null, gestured = false;
+['pointerdown', 'touchend', 'click'].forEach(t => document.addEventListener(t, () => { gestured = true; }, { capture: true, passive: true }));
+function audio() {
+  if (!save.settings.sound || !gestured) return null;
+  try {
+    if (!actx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; actx = new AC(); }
+    if (actx.state === 'suspended') actx.resume();
+  } catch (e) { return null; }
+  return actx;
+}
+function beep(freq, dur, type, vol, slide) {
+  const a = audio(); if (!a) return;
+  const t = a.currentTime, o = a.createOscillator(), g = a.createGain();
+  o.type = type || 'square'; o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+  g.gain.setValueAtTime(vol || 0.06, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+function noise(dur, vol) {
+  const a = audio(); if (!a) return;
+  const len = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const s = a.createBufferSource(), g = a.createGain(), f = a.createBiquadFilter();
+  f.type = 'lowpass'; f.frequency.value = 900;
+  s.buffer = buf; g.gain.value = vol || 0.12; s.connect(f); f.connect(g); g.connect(a.destination); s.start();
+}
+const SFX = {
+  dig: () => noise(0.09, 0.14),
+  birth: () => beep(520, 0.12, 'triangle', 0.07, 1040),
+  ko: () => { beep(300, 0.08, 'sine', 0.1, 600); setTimeout(() => beep(200, 0.12, 'sine', 0.08, 120), 70); },
+  grab: () => { beep(220, 0.18, 'sawtooth', 0.07); setTimeout(() => beep(220, 0.18, 'sawtooth', 0.07), 260); },
+  win: () => { beep(523, 0.15, 'square', 0.06); setTimeout(() => beep(659, 0.15, 'square', 0.06), 160); setTimeout(() => beep(784, 0.35, 'square', 0.06), 320); },
+  lose: () => { beep(392, 0.25, 'triangle', 0.07, 300); setTimeout(() => beep(262, 0.4, 'triangle', 0.07, 180), 260); },
+  skill: () => { beep(660, 0.1, 'square', 0.05, 1320); setTimeout(() => beep(990, 0.3, 'triangle', 0.06, 1980), 100); },
+  ng: () => beep(140, 0.1, 'square', 0.05),
+  tap: () => beep(880, 0.03, 'sine', 0.04),
+};
+
+// ---------------------------------------------------------------- 文言
+const GOALS = {
+  1: '大きな結晶の壁（鉱脈）まで通路をのばして壊すと、強い ボルトワーム が生まれるよ。宝箱は通路の奥に置こう！',
+  2: '魔法使いは まとめて攻撃してくる。下のほうの壁を壊して 電気のサビを育てよう。',
+  3: '僧侶は仲間を回復する。先に倒すか、横穴のサビで通りがかりをねらおう。鉄も電力も多い「混合鉱脈」は、多いほうのサビが生まれるよ。',
+  4: '斥候チュータは宝箱を見つけると近くの仲間に知らせる。ボス「ライオネクス」は止まらずに押し進んでくるよ。侵入中も壊してサビを足そう！',
+  5: 'かたい重装には 強いサビが必要。生態系を育てきろう。',
+  6: '最後の試練！ 匠空は宝箱の場所を知っていて、一直線に押し進んでくる。長い通路で疲れさせて、通り道に守りを重ねよう。',
+  endless: `何ウェーブ耐えられるかな？ ウェーブごとに ハンマー+${P.endless.digPerWave}・新しい鉱脈が見つかる。使わない行き止まりは壁にもどって養分がたまるよ。ボスのウェーブで担当が交代！`,
+};
+const STATE_TX = { explore: 'たんけん中', chase: '宝箱をねらっている！', grab: '宝箱をつかんでいる！', carry: '宝箱を運んでいる！', retreat: 'やる気切れで帰るところ', follow: '仲間について歩いている' };
+const MSTATE_TX = { idle: '置いてある', walk: '置いてある', grabbed: 'つかまれている！', carried: '運ばれている！', dropped: '落ちている（その場に置かれる）' };
+const TRAIT_TX = {
+  pinch: 'ピンチで攻撃アップ', chain: '攻撃がとなりにも当たる', gamble: 'ときどき3倍攻撃', double: '1回で2回攻撃', counter: 'ときどき反撃',
+  comeback: '1回だけ大回復', slow: '当てた相手を遅くする', crit: 'ときどき2倍攻撃', stun: '当てた相手を動けなくする', burn: 'やけどで少しずつダメージ',
+  pierce: 'まっすぐ3マスつらぬく', revive: '1回だけ仲間を復活', auraAtk: 'まわりの仲間の攻撃アップ', auraDef: 'まわりの仲間の守りアップ',
+  dodge: 'ときどき攻撃をよける', call: `宝箱を見つけると、近く（通路${P.chars.mouse.traits.call.range}マス以内）の仲間に${Math.round(P.chars.mouse.traits.call.ticks / 10)}秒間 場所を知らせる`, firstStrike: '最初の1撃が3倍', fickle: '気まぐれに歩く',
+  thorns: '攻撃してきた相手にダメージ', guts: '1回だけ倒れずにふんばる', grow: '倒すたびに強くなる',
+  thunder: '雷の大技（まわりに大ダメージ）', knowsMaster: '宝箱の場所を知っている', droneStrike: 'ドローン爆撃', invert: 'まわりのサビを腹ぺこにする', regen: '自分で回復する',
+};
+// M8: 数値は core の PARAMS から組み立てる（調整で説明がずれないように）
+const MN = (k) => P.monsters[k].name;
+const KIND_TX = {
+  sabigoro: `壁の鉄分を集めて、豊かな壁に置く。${MN('nejimushi')}のごはん。`,
+  nejimushi: `${MN('sabigoro')}を食べる。${P.monsters.nejimushi.evolve.eatenTotal}匹食べるとサナギになって${MN(P.monsters.nejimushi.evolve.to)}に進化。`,
+  tokage: `塔の頂点。${Object.keys(P.monsters.tokage.eats).map(MN).join('や')}を食べる。とても強い。`,
+  hibana: `壁の電力を吸って分裂する。${MN('lamp')}のごはん。`,
+  lamp: `天井からぶら下がって浮かぶ電灯。${P.monsters.lamp.range}マス先まで雷を落とす（曲がり角の先にも届く${P.monsters.lamp.bolt.numbTicks > 0 ? '。当たるとしびれて足がおそくなる' : ''}）。${MN('hibana')}を${P.monsters.lamp.evolve.eatenTotal}匹食べると${MN(P.monsters.lamp.evolve.to)}に進化。`,
+  golem: '壁の電力を吸って生きる守護者。まわりの全員をまとめて攻撃。',
+};
+const CLASS_HINT = {
+  warrior: '剣士 → 数で囲もう。ボルトワームの群れやサビ犬が強い。',
+  mage: '魔法使い → 小さい群れは一掃される。HPの高いサビ犬・サビゴーレムで受けよう。',
+  priest: '僧侶 → 先に倒さないと回復される。仲間の後ろをついて歩くので、列の後ろもねらおう。',
+  scout: '斥候 → すり抜けて宝箱に一直線。曲がり角の先にも雷を落とすサビ電灯や、行き止まりの多い迷路で。',
+  tank: '重装 → 小物の攻撃はほぼ効かない。サビ犬・サビゴーレムで。',
+  boss: 'ボス → 足止めしても少しずつ押し進んでくる。通り道にサビを重ねて、担当のスキルで一気に！',
+};
+// ボス登場カットインの一言
+const BOSS_SUB = { sora: 'ボス登場！ 宝箱の場所を知っている', lionex: 'ボス登場！ 雷をあやつる獅子' };
+
+// ---------------------------------------------------------------- [v2.1] 初代マイスター（会話・カットイン・スキル）
+// face：顔アイコンの切り抜き（background-position と background-size）。short：スキルボタンの短い名前
+const FOUNDER = {
+  soul:   { name: 'ソウル',     img: 'founder/soul',   face: ['56% 14%', '250%'], color: '#5aa8ff', short: '青い鬼火',
+            win: 'ケケッ！ 楽しかったー！ またあそぼうね！', lose: 'ケケッ！ まだ渡すには早いよー！ もう一回！' },
+  fairy:  { name: 'フェアリー', img: 'founder/fairy',  face: ['47% 15%', '260%'], color: '#c9b4ff', short: '光の蝶',
+            win: 'サビたちも、よくがんばりました。', lose: 'まだ、渡すには早いみたいですね……。もう一度、ためしてみて。' },
+  shadow: { name: 'シャドー',   img: 'founder/shadow', face: ['46% 20%', '250%'], color: '#d0d6e2', short: '打音検査',
+            win: 'フン、悪くない。俺様がほめてやろう。', lose: 'まだ渡すには早い！ 俺様の耳は ごまかせんぞ。' },
+  kura:   { name: 'クーラ',     img: 'founder/kura',   face: ['50% 62%', '118%'], color: '#b8f040', short: 'みずたまり',
+            win: 'やったぷる！ いい試練だったぷる〜！', lose: 'まだ渡すには早いぷる！ もう一回ぷる！' },
+  tako:   { name: 'タコナイン', img: 'founder/tako',   face: ['50% 50%', '290%'], color: '#ff6a5a', short: 'タコ隊列',
+            win: '見たか、隊列の力！ 9匹そろって大勝利だ！', lose: 'まだ渡すには早い！ 隊列を組みなおせ！' },
+};
+FOUNDER.all = { name: '初代マイスター', img: 'founder/fairy', face: FOUNDER.fairy.face, color: '#ffe08a', short: '始原の陣', team: true,
+  win: 'みごとでした。……5人とも、そう思っています。', lose: 'まだ渡すには早い！ ……でも、あと少しです。' };
+const F_IDS = ['soul', 'fairy', 'shadow', 'kura', 'tako'];
+// 会話：[話す人, 本文]。生徒が読める平易な日本語（むずかしい漢字にはルビ）
+const STORY = {
+  opening: [
+    ['fairy', 'この<ruby>塔<rt>とう</rt></ruby>は、わたしたちが<ruby>建<rt>た</rt></ruby>てました。ひとりでは、建てられなかった……。'],
+    ['soul', 'ケケッ！ 今の時代のマイスターたちが、ボクらの<ruby>図面<rt>ずめん</rt></ruby>をねらって 登ってくるよ。'],
+    ['shadow', 'フン。足音でわかる。まだまだ <b>ひよっこ</b> だな。'],
+    ['kura', 'でも、未来の<ruby>職人<rt>しょくにん</rt></ruby>に 続きをたのみたいぷる！'],
+    ['tako', 'ならば<ruby>試練<rt>しれん</rt></ruby>だ！ われらタコナイン、9匹そろって さんせい！'],
+    ['fairy', '図面は <b>宝箱</b> に入れておきましょう。壁を壊して道を作って、<b>サビたち</b>に試練をまかせるの。'],
+    ['shadow', '宝箱を入口まで運び出せたら、ひよっこの勝ち。……そうかんたんには 渡さんぞ。'],
+    ['soul', 'さあ、試練の始まりだー！'],
+  ],
+  pre: {
+    1: [['kura', '最初の試練は クーラが たんとうぷる！'],
+        ['kura', '壁をハンマーで壊すと、サビたちが生まれるぷる。宝箱は 通路のおくに かくすぷる！'],
+        ['shadow', 'ひよっこが来るぞ。剣士たちだな……足音が軽い。']],
+    2: [['shadow', '次は俺様の番だ。魔法使いどもが来る。'],
+        ['shadow', '俺様の「打音検査」なら、塔のどこにいても 足音とひびで まるわかりだ。'],
+        ['kura', 'シャドー、かっこつけてるぷる。'],
+        ['shadow', '……うるさい。']],
+    3: [['soul', 'ケケッ！ 次はボクの番！ 仲間を回復するひよっこが来るんだって。'],
+        ['soul', '回復される前に、青い鬼火で まとめて どーん！ だよ。'],
+        ['fairy', 'ソウル、いたずらは ほどほどにね。']],
+    4: [['fairy', '雷をあやつる<ruby>獅子<rt>しし</rt></ruby>、ライオネクスが来ます……。'],
+        ['fairy', 'サビたちが きずついたら、わたしの光の蝶で 元気にしますね。'],
+        ['shadow', '雷の音がうるさそうだ。ヘッドホンの音を上げておくか。'],
+        ['kura', 'サビたち、がんばるぷる！']],
+    5: [['tako', '「鉄壁の行軍」だと？ 隊列なら われらタコナインの とくいわざだ！'],
+        ['tako', '9匹そろって1人！ サビたちにも 隊列のかけ声を とどけるぞ！'],
+        ['kura', 'タコナイン、たのもしいぷる！']],
+    6: [['shadow', '……来るぞ。空から、まっすぐ宝箱へ向かう足音だ。'],
+        ['soul', '匠空だ！ 宝箱の場所が わかっちゃうんだって！'],
+        ['fairy', '最後の試練は、5人でいきましょう。'],
+        ['kura', 'みんなの技を あわせるぷる！'],
+        ['tako', '9匹……いや、ここにいる全員で 1つだ！']],
+    endless: [['soul', 'ケケッ！ ここからは 終わらない試練だよ。'],
+        ['fairy', 'ボスのウェーブのたびに、たんとうが交代します。どこまで行けるかしら。']],
+  },
+  post: {
+    1: [['kura', 'やったぷる！ ひよっこたち、目を回して帰っていったぷる〜。'],
+        ['soul', 'ケケッ、でも あいつら、またすぐ来るよ。'],
+        ['fairy', '次は、もう少し強い子たちが 来るみたいですね。']],
+    2: [['shadow', 'フン、悪くない。魔法の火花も、サビたちが受けきったな。'],
+        ['fairy', 'ひよっこたちも、少しずつ 上手になっていますね。']],
+    3: [['soul', 'ケケケッ！ みんな目を回してた！ 楽しかったー！'],
+        ['tako', '次は われらの出番か？'],
+        ['shadow', 'いや、その前に……大物の足音がする。']],
+    4: [['fairy', 'ライオネクスも 帰っていきました。……あの子、いい目をしていましたね。'],
+        ['soul', 'ケケッ、ちょっとだけ ドキドキしたよ。']],
+    5: [['tako', '見たか、隊列の力！ ……ひよっこたちの隊列も、なかなかだった。'],
+        ['fairy', '次が、最後の試練ですね。']],
+  },
+  ending: [
+    ['fairy', '……とうとう、ここまで来ましたね。'],
+    ['shadow', '足音が変わった。もう ひよっこの足音じゃない。'],
+    ['soul', 'ケケッ。くやしいけど、みとめてあげる！'],
+    ['kura', '宝箱の図面、渡すぷる！'],
+    ['tako', 'われら9匹、全員一致で 合格だ！'],
+    ['fairy', '図面の続きは、まだ白いまま。……あなたたちが かいてください。'],
+    ['shadow', '塔は 止まらずに のびていく。俺様たちの技は、<ruby>陣<rt>じん</rt></ruby>に きざんである。'],
+    ['fairy', '未来の職人へ。続きを、たのみます。'],
+  ],
+};
+// 試練の担当（ステージの founder）。S6 は5人そろって（all）
+function founderOf(gg) { return (gg && gg.founder) || 'kura'; }
+// 顔アイコン（div）の HTML
+function faceHTML(id, cls) {
+  if (id === 'all') return `<span class="face5 ${cls || ''}">${F_IDS.map(k => faceHTML(k, 'mini')).join('')}</span>`;
+  const f = FOUNDER[id] || FOUNDER.kura;
+  return `<span class="fface ${cls || ''}" style="background-image:url(img/${f.img}.webp);background-position:${f.face[0]};background-size:${f.face[1]};border-color:${f.color}"></span>`;
+}
+
+// ---------------------------------------------------------------- [v2.1] 会話ウィンドウ（顔アイコン＋名前＋本文。タップで次へ・スキップ可）
+let talkQ = null;
+function talk(lines, done, opts) {
+  opts = opts || {};
+  if (!lines || !lines.length || (Q.get('story') === '0' && !opts.force)) { if (done) done(); return; }
+  talkQ = { lines, i: 0, done, opts };
+  $('talk').classList.toggle('ending', !!opts.ending);
+  $('talk').classList.add('show');
+  talkShow();
+}
+function talkShow() {
+  const q = talkQ; if (!q) return;
+  const [who, tx] = q.lines[q.i], f = FOUNDER[who] || FOUNDER.kura;
+  $('tkFace').innerHTML = faceHTML(who, 'big');
+  $('tkName').textContent = f.name; $('tkName').style.color = f.color;
+  $('tkText').innerHTML = tx;
+  $('tkPage').textContent = `${q.i + 1}/${q.lines.length}`;
+  $('tkFig').src = 'img/' + f.img + '.webp';
+  $('tkFig').className = 'fig f-' + who;
+  const t = $('tkText'); t.classList.remove('in'); void t.offsetWidth; t.classList.add('in');
+}
+function talkNext() {
+  const q = talkQ; if (!q) return;
+  if (++q.i >= q.lines.length) talkEnd(); else { SFX.tap(); talkShow(); }
+}
+function talkEnd() {
+  const q = talkQ; talkQ = null;
+  $('talk').classList.remove('show', 'ending');
+  if (q && q.done) q.done();
+}
+
+// ---------------------------------------------------------------- 画面
+let cur = null;
+function show(id) {
+  for (const s of document.querySelectorAll('.screen')) s.classList.toggle('active', s.id === id);
+  cur = id;
+  if (id === 'title') refreshTitle();
+  if (id === 'select') buildSelect();
+}
+function allStar3() { return P.stages.every(s => (save.stars[s.id] || 0) >= 3); }
+function refreshTitle() {
+  $('title').classList.toggle('all3', allStar3());
+  loadCamp();
+  $('title').classList.toggle('hascamp', !!camp);
+  if (camp) $('contInfo').textContent = `ステージ${camp.snap.stage}「${P.stages.find(sd => sd.id === camp.snap.stage).name}」から`;
+}
+function unlocked(id) {
+  if (UNLOCK_ALL) return true;
+  if (id === 'endless') return !!save.cleared[3];
+  return id === 1 || !!save.cleared[id - 1];
+}
+// M9: ボスを先頭に（カードではボスを大きく表示）
+function stageUnits(sd) { const u = []; for (const w of sd.waves) for (const x of w.units) if (!u.includes(x)) u.push(x); return u.filter(c => P.chars[c].cls === 'boss').concat(u.filter(c => P.chars[c].cls !== 'boss')); }
+const CARD_BG = { 1: 'tower-meister', 2: 'tower-sougi', 3: 'tower-ex', 4: 'tower-judge', 5: 'tower-halloween', 6: 'tower-inf', endless: 'tower-inf' };
+
+function buildSelect() {
+  const list = $('stageList'); list.innerHTML = '';
+  const mk = (id, title, name, starsN, faces, extra) => {
+    const el = document.createElement('div');
+    const lock = !unlocked(id);
+    el.className = 'card' + (lock ? ' locked' : '') + (id === 'endless' ? ' endless' : '');
+    el.style.backgroundImage = `url(img/${CARD_BG[id]}.webp)`;
+    let st = '';
+    if (id !== 'endless') for (let i = 1; i <= 3; i++) st += `<span class="${i <= starsN ? 'on' : ''}">★</span>`;
+    el.innerHTML = `<div class="inner"><div class="num">${title}</div><div class="name">${name}</div>` +
+      (id !== 'endless' ? `<div class="stars">${st}</div>` : '') + (extra ? `<div class="best">${extra}</div>` : '') + `</div>` +
+      `<div class="faces">${faces.slice(0, 5).map(f => `<div class="face${P.chars[f].cls === 'boss' ? ' boss' : ''}" style="background-image:url(img/${f}.webp);border-color:${P.chars[f].cls === 'boss' ? '#e02020' : P.classes[P.chars[f].cls].color}"></div>`).join('')}</div>` +
+      (lock ? `<div class="lock">${id === 'endless' ? 'ステージ3をクリアで解放' : 'まえのステージをクリアで解放'}</div>` : '');
+    if (!lock) el.addEventListener('click', () => { SFX.tap(); startStage(id); });
+    list.appendChild(el);
+  };
+  for (const sd of P.stages) mk(sd.id, `STAGE ${sd.id}`, sd.name, save.stars[sd.id] || 0, stageUnits(sd), save.best[sd.id] ? `ベストスコア ${save.best[sd.id]}` : '');
+  mk('endless', 'おまけ', '無限の試練', 0, P.endless.bossOrder.slice(0, 3), save.endlessBestWave ? `ベスト ウェーブ ${save.endlessBestWave}` : 'どこまで耐えられる？');
+}
+
+// ---------------------------------------------------------------- ゲーム
+let g = null, ai = null, rend = null;
+let speed = 1, paused = false, running = false, acc = 0, last = 0;
+let endTimer = 0, demo = false, stageId = 1, introOpen = false;
+let campMode = false, holding = false, confirmedWave = 0, mconf = null;   // [v2] キャンペーン中か／宝箱の位置の確認で時間を止めているか
+let warnUntil = 0, sheetTarget = null, sheetRefresh = 0;
+let toastTimer = 0, goAt = 0;
+
+function toast(msg, ms) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show'); t.classList.toggle('long', msg.length > 22);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms || 1400);
+}
+
+// [ls] キャンバスは表示枠（field）いっぱい。盤面の拡大率とスクロールは rend のカメラで決める
+//   reset=true（ステージ開始）：横幅いっぱいの倍率で、入口付近（いちばん上）から始める
+function fitCanvas(reset) {
+  if (!rend) return;
+  const f = $('field');
+  const w = Math.max(50, f.clientWidth), h = Math.max(50, f.clientHeight);
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  if (w !== rend.vw || h !== rend.vh || dpr !== rend.dpr) rend.resize(w, h, dpr);
+  // [v2] 大きな盤面：はじめは入口のまわりが見やすい倍率（zr.init）で、入口を横の真ん中・いちばん上から
+  // [pt] 縦画面（盤面が縦長）：入口付近を 1マス30〜36px で見せる
+  if (reset) { const zr = rend.zoomRange(); rend.S = h > w ? Math.max(zr.min, Math.min(zr.max, Math.max(30, Math.min(36, Math.round(w / 11.5))))) : Math.floor(zr.init); rend.camX = 0; rend.camY = 0; rend.clampCam(); if (g) { rend.centerOn(g.ent.x, 0, .5, 0); rend.camY = 0; rend.clampCam(); } }
+  rend.commitZoom();
+  syncZoomBtns();
+}
+function syncZoomBtns() {
+  if (!rend) return;
+  const zr = rend.zoomRange();
+  $('zIn').disabled = rend.S >= zr.max - .5; $('zOut').disabled = rend.S <= zr.min + .5;
+}
+// ズームの確定（指を離して少ししてからレイヤーを描き直す）
+let zoomTimer = 0;
+function zoomSoon() { clearTimeout(zoomTimer); zoomTimer = setTimeout(() => { rend.commitZoom(); syncZoomBtns(); if (tut) placeTut(); }, 160); }
+function zoomBy(f) {
+  const zr = rend.zoomRange();
+  // 全体表示から横幅いっぱい・最大へ、だいたい3段で届く刻み
+  rend.zoomAt(Math.round(rend.S * f), rend.vw / 2, rend.vh / 2); zoomSoon(); syncZoomBtns();
+  return zr;
+}
+function zoomFit() { const zr = rend.zoomRange(); rend.zoomAt(zr.min, rend.vw / 2, rend.vh / 2); rend.commitZoom(); syncZoomBtns(); if (tut) placeTut(); }
+// なめらかにスクロール（カメラ追従は控えめ：宝箱ボタンと、宝箱がつかまれて画面の外にいるときだけ）
+let camAnim = null;
+function panTo(x, y, fy) {
+  const [px, py] = rend.cellPt(x, y);
+  camAnim = { t0: performance.now(), dur: 380, sx: rend.camX, sy: rend.camY, tx: rend.camX + px - rend.vw / 2, ty: rend.camY + py - rend.vh * (fy == null ? .5 : fy) };
+}
+function stepCam(now) {
+  if (!camAnim) return;
+  const p = Math.min(1, (now - camAnim.t0) / camAnim.dur), e = 1 - Math.pow(1 - p, 3);
+  rend.camX = camAnim.sx + (camAnim.tx - camAnim.sx) * e; rend.camY = camAnim.sy + (camAnim.ty - camAnim.sy) * e; rend.clampCam();
+  if (p >= 1) camAnim = null;
+}
+function cellOnScreen(x, y, m) { const [px, py] = rend.cellPt(x, y); m = (m || 0) * rend.S; return px >= m && py >= m && px <= rend.vw - m && py <= rend.vh - m; }
+
+function startStage(id, opts) {
+  opts = opts || {};
+  stageId = id;
+  demo = !!opts.demo;
+  const seed = Q.get('seed') ? Number(Q.get('seed')) : (Math.random() * 1e9) >>> 0;
+  campMode = !!opts.campaign;
+  g = C.createGame({ stage: id, seed, snapshot: opts.snapshot || null });
+  holding = false; confirmedWave = 0; closeMasterConfirm(true);
+  const aiName = opts.ai || null;
+  ai = aiName ? A.create(aiName, g) : null;
+  show('game');
+  if (!rend) rend = new R.Renderer($('cv'));
+  rend.view = false; rend.moveMode = false; rend.sel = null; rend.selCell = -1;
+  rend.g = g;
+  rend.terr = null; camAnim = null;
+  fitCanvas(true);
+  rend.setGame(g);
+  speed = opts.speed || 1; paused = false; acc = 0; endTimer = 0; warnUntil = 0;
+  hideSheet(); $('pause').classList.remove('show'); closeConfirm(); endTut(false);
+  $('edgewarn').classList.remove('on'); $('warnmsg').classList.remove('show');
+  $('btnView').classList.remove('on'); $('btnMove').classList.remove('on');
+  hudCache = {}; lastDigTick = 0; nudgeToastAt = -1; nudgeCount = 0; $('hudPower').classList.remove('nudge');
+  const sd = g.stageDef;
+  $('hudName').innerHTML = id === 'endless' ? `<b>∞</b>無限の試練` : `<b>S${id}</b>${sd.name}`;
+  $('mini').classList.toggle('small', innerHeight < 360);
+  syncSkillBtn();
+  if (opts.skipIntro) { running = true; introOpen = false; $('intro').classList.remove('show'); }
+  else {
+    running = false; introOpen = true; $('intro').classList.remove('show');
+    // [v2.1] ステージの前の会話（キャンペーン：はじめて入るとき・つづきから。やり直しでは出さない）→ ステージ紹介
+    const pre = opts.story && !demo ? STORY.pre[id] : null;
+    if (pre) talk(pre, showIntro); else showIntro();
+  }
+  if (demo) toast('デモプレイ中（AIが遊んでいます）', 2500);
+}
+function showIntro() {
+  if (!g) return;
+  const id = stageId, sd = g.stageDef, fid = founderOf(g), F = FOUNDER[fid], sk = P.founders[fid];
+  $('introName').textContent = id === 'endless' ? '無限の試練' : `ステージ${id}　${sd.name}`;
+  $('introPower').innerHTML = `ハンマー <b style="color:#ffe08a;font-size:20px">${g.digPower}</b>　準備 ${P.prepTicks / 10}秒`;
+  const cp = g.campaign;
+  $('introGoal').innerHTML = `<div class="tanto">${faceHTML(fid)}<div><small>試練の担当</small><b style="color:${F.color}">${F.name}</b>　スキル「${sk.skill}」<br><small>${sk.desc}（1回だけ）</small></div></div>` +
+    // [v2] キャンペーンの2ステージ目から：引き継いだ塔のようす
+    (campMode && cp && cp.stage > 1
+    ? `<div class="carry"><b>前のステージの塔をそのまま引き継いだよ！</b><br>通路はそのまま・サビ<b>${g.monsters.length}匹</b>${cp.trimmed ? `（多すぎた${cp.trimmed}匹は部品にもどった）` : ''}・宝箱も同じ場所。` +
+      `${cp.veins ? `通路の近くに<b>新しい鉱脈が${cp.veins}か所</b>見つかった。` : ''}${cp.cheer ? `サビが少ないので応援のハンマー +${cp.cheer}。` : ''}</div>` : '') + GOALS[id];
+  $('intro').classList.add('show');   // M1: 自動では閉じない（タップでスタート）
+}
+// [v2.1] スキルボタン：担当の顔＋スキルの短い名前
+function syncSkillBtn() {
+  if (!g) return;
+  const fid = founderOf(g);
+  if (hudCache.skf === fid) return;
+  hudCache.skf = fid;
+  $('btnSkill').innerHTML = faceHTML(fid, 'btn') + `<span class="skn">${FOUNDER[fid].short}</span>`;
+  $('btnSkill').setAttribute('aria-label', `スキル ${P.founders[fid].skill}`);
+}
+function closeIntro() {
+  if (!introOpen || !$('intro').classList.contains('show')) return;
+  introOpen = false; $('intro').classList.remove('show');
+  if (stageId === 1 && !save.tutorialDone && !ai) startTut();
+  else running = true;
+}
+
+// ---------------------------------------------------------------- S1 チュートリアル（H2：操作を待つ形）
+// 手順: dig1 ここを壊す → vein 鉱脈まで通路をのばして壊す → move 宝箱を奥へ → go 侵入開始 → during 侵入中も壊せる
+// dig1〜move の間は時間が止まる（running=false）。壊す・宝箱いどう はそのまま使える。
+let tut = null;
+const TUT_STEPS = ['dig1', 'vein', 'move', 'go', 'during'];
+const tapWord = () => save.settings.careful ? '<b>2回タップ</b>（1回目で選んで、2回目で壊す）' : '<b>タップ</b>';
+function entDist() { return C.distMap(g, g.ent.y * g.W + g.ent.x, 'i'); }
+function adjDug(x, y) { for (let k = 0; k < 4; k++) { const c = g.cells[(y + C.DY[k]) * g.W + x + C.DX[k]]; if (c === C.T.DUG || c === C.T.ENTRANCE) return true; } return false; }
+// いちばん近い「want(生まれる種類) を満たす壁」までの壊す道（壁1・岩3 の重みで最短）。返り値は壊す順のセル列
+// ①は「何か生まれる壁」、②は「ボルトワームが生まれる鉱脈」
+function tutPath(want) {
+  const W = g.W, N = g.N, dist = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), done = new Uint8Array(N);
+  for (let i = 0; i < N; i++) if (g.cells[i] === C.T.DUG || g.cells[i] === C.T.ENTRANCE) dist[i] = 0;
+  for (;;) {
+    let c = -1, cv = Infinity;
+    for (let i = 0; i < N; i++) if (!done[i] && dist[i] < cv) { cv = dist[i]; c = i; }
+    if (c < 0) return null;
+    done[c] = 1;
+    const cx = c % W, cy = (c / W) | 0;
+    if (g.cells[c] === C.T.SOIL && want(C.previewVals(P, g.iron[c], g.charge[c]))) {
+      const path = []; for (let i = c; i >= 0 && dist[i] > 0; i = prev[i]) path.unshift(i);
+      return path;
+    }
+    for (let k = 0; k < 4; k++) {
+      const nx = cx + C.DX[k], ny = cy + C.DY[k];
+      if (nx < 1 || ny < 1 || nx > W - 2 || ny > g.H - 2) continue;
+      const ni = ny * W + nx, t = g.cells[ni];
+      if (t !== C.T.SOIL && t !== C.T.ROCK) continue;
+      const w = t === C.T.ROCK ? 3 : 1;
+      if (cv + w < dist[ni]) { dist[ni] = cv + w; prev[ni] = c; }
+    }
+  }
+}
+// ③：宝箱を動かす目安のマス（入口からいちばん遠い通路）
+function tutDeepCell() {
+  const d = entDist(); let best = -1, bv = -1;
+  for (let i = 0; i < g.N; i++) if (g.cells[i] === C.T.DUG && d[i] > bv) { bv = d[i]; best = i; }
+  return best;
+}
+const TUT_MIN_DEPTH = 5;   // 入口からこのマス数以上はなれたら「奥」とみなす
+const WANT1 = (k) => k === 'sabigoro' || k === 'hibana', WANT2 = (k) => k === 'nejimushi';
+function startTut() { tut = { step: 'dig1', target: -1, path: null, timer: 0 }; running = false; $('tut').classList.add('show'); tutRefresh(); }
+function endTut(done) {
+  if (tut) clearTimeout(tut.timer);
+  tut = null; if (rend) rend.tutCell = -1;
+  $('tut').classList.remove('show', 'strong');
+  $('hudPower').classList.remove('nudge'); hudCache.nudge = false;
+  for (const b of document.querySelectorAll('.hint')) b.classList.remove('hint');
+  if (done) { save.tutorialDone = true; persist(); }
+}
+function tutGo(step, delay) {
+  if (!tut) return;
+  clearTimeout(tut.timer);
+  const f = () => { if (!tut) return; tut.step = step; if (step === 'go') running = true; tutRefresh(); };
+  if (delay) tut.timer = setTimeout(f, delay); else f();
+}
+function tutSay(html, nx) {
+  const n = TUT_STEPS.indexOf(tut.step) + 1;
+  const mini = tut.step === 'go' || tut.step === 'during';
+  $('tutStep').textContent = mini ? `${'①②③④⑤'[n - 1]}` : `チュートリアル ${n}/${TUT_STEPS.length}`;
+  $('tutSkip').textContent = tut.step === 'during' ? 'とじる' : 'スキップ';
+  $('tutTx').innerHTML = html; $('tutNx').style.display = nx ? '' : 'none';
+}
+function tutRefresh() {
+  if (!tut || !g) return;
+  for (const b of document.querySelectorAll('.hint')) b.classList.remove('hint');
+  rend.tutCell = -1;
+  const st = tut.step;
+  if (st === 'dig1') {
+    tut.path = tutPath(WANT1) || tutPath((k) => !!k);
+    if (!tut.path || !tut.path.length) { tutGo('vein'); return; }
+    tut.target = tut.path[0];
+    rend.tutCell = tut.target;
+    const first = tut.path.length === 1 || !tut.started;
+    tut.started = true;
+    tutSay(first
+      ? `まずは壊してみよう！ 矢印のマスを${tapWord()}。壊せるのは <b>通路のとなり</b> だけ。鉄のかけら（オレンジ）や電気の結晶（水色）が多い壁を壊すと <b>サビたち</b> が生まれるよ。<small>（チュートリアルのあいだは時間が止まっているよ）</small>`
+      : `その調子！ 矢印のマスを壊して通路をのばそう。養分の多い壁まであと ${tut.path.length} マス。`);
+  } else if (st === 'vein') {
+    tut.path = tutPath(WANT2);
+    if (!tut.path || !tut.path.length) { tutGo('move'); return; }
+    tut.target = tut.path[0];
+    rend.tutCell = tut.target;
+    const left = tut.path.length;
+    tutSay(left > 1
+      ? `<b>大きな結晶</b>の壁は <b>鉱脈</b>（養分がたっぷり）。でも壊せるのは <b>通路のとなり</b>だけ。矢印のマスを順に壊して、鉱脈まで通路をのばそう！（あと ${left} マス）`
+      : `鉱脈のとなりまで来た！ 大きな結晶の鉱脈を壊すと、強い <b>${MN('nejimushi')}</b>が生まれるよ。`);
+  } else if (st === 'move') {
+    $('btnMove').classList.add('hint');
+    if (rend.moveMode) { tut.target = tutDeepCell(); rend.tutCell = tut.target; }
+    tutSay(rend.moveMode
+      ? '通路の<b>奥</b>（矢印のマス など）をタップして、宝箱をそこへ置こう。'
+      : `ひよっこは <b>宝箱</b>（中は図面）を持ち上げて入口へ運ぼうとする。運ばれたら負けぷる！ <b>「宝箱いどう」</b>を押して、宝箱を通路の奥へ置こう。<small>（宝箱を動かせるのは準備中だけ）</small>`);
+  } else if (st === 'go') {
+    $('btnGo').classList.add('hint');
+    // [QA] すぐ押すと サビ2〜3匹で侵入になり負けやすいので、先に壊すことをすすめる
+    tutSay(`準備OK！ ここから時間が進むよ。<b>枠が光る壁</b>をもっと壊してサビを増やそう（5匹くらい）。準備ができたら<b>「侵入開始」</b>！`);
+  } else if (st === 'during') {
+    // [r2] いちばん大事なコツ：侵入中も壊して生き物を足し続ける
+    tutSay(`<b>だいじ！ 侵入中も壊せる！</b> 枠が光る壁を壊してサビを足し続けよう。ピンチはクーラの「${FOUNDER.kura.short}」！`, true);
+    $('hudPower').classList.add('nudge');
+    tut.timer = setTimeout(() => endTut(true), 11000);
+  }
+  placeTut();
+}
+// 吹き出しが目標のマスを隠さないように上下を切り替える
+function placeTut() {
+  if (!tut) return;
+  const el = $('tut');
+  // ④⑤は盤面をふさがないよう、1行の小さな吹き出しを夜空の上に出す
+  const mini = tut.step === 'go' || tut.step === 'during';
+  el.classList.toggle('mini', mini);
+  el.classList.toggle('strong', tut.step === 'during');
+  if (mini) { el.classList.add('top'); return; }
+  if (rend.tutCell < 0) { el.classList.remove('top'); return; }
+  // [ls] 拡大中でも、矢印のマスが見えるようにスクロールし、吹き出しが矢印とマスを隠さない側（上 or 下）に出す。
+  //      どちらでも隠れるときは、盤面をスクロールして吹き出しのない所へマスを動かす
+  const tx = rend.tutCell % g.W, ty = (rend.tutCell / g.W) | 0;
+  rend.ensureVisible(tx, ty, 2);
+  const f = $('field').getBoundingClientRect(), S = rend.S;
+  const cover = (isTop) => { el.classList.toggle('top', isTop); const r = el.getBoundingClientRect(); return r.height ? [r.top - f.top - 6, r.bottom - f.top + 6] : [0, 0]; };
+  const need = () => { const [, py] = rend.cellPt(tx, ty); return [py - S * 1.45, py + S * .55]; };   // マス＋上の矢印
+  const ovl = (a, b) => Math.max(0, Math.min(a[1], b[1]) - Math.max(a[0], b[0]));
+  const cb = cover(false), ct = cover(true), n = need();
+  const ob = ovl(n, cb), ot = ovl(n, ct);
+  const useTop = ot < ob;
+  const c = useTop ? ct : cb;
+  el.classList.toggle('top', useTop);
+  if (Math.min(ob, ot) > 0) {
+    // 吹き出しの反対側へマスを動かす（盤面の端で動かせなければそのまま）
+    if (useTop) rend.pan(0, c[1] - n[0]); else rend.pan(0, c[0] - n[1]);
+  }
+}
+// 壊したあとに呼ぶ
+function tutAfterDig(i, r) {
+  if (!tut) return;
+  if (tut.step === 'dig1') {
+    if (r.spawned) { tutSay(`やった！ <b>${MN(r.spawned)}</b> が生まれた！ ${KIND_TX[r.spawned]}`); rend.tutCell = -1; tutGo('vein', 2200); }
+    else tutRefresh();
+  } else if (tut.step === 'vein') {
+    if (r.spawned === 'nejimushi') { tutSay(`<b>${MN('nejimushi')}</b>が生まれた！ ${MN('sabigoro')}を食べて育ち、ひよっことも戦うよ。`); rend.tutCell = -1; tutGo('move', 1800); }
+    else tutRefresh();
+  }
+}
+// チュートリアル中に壊してよいか（false なら案内を出す）
+function tutAllowDig(i) {
+  if (!tut || (tut.step !== 'dig1' && tut.step !== 'vein')) return !tut || tut.step !== 'move';
+  return i === tut.target;
+}
+function tutAfterMove(ok) {
+  if (!tut || tut.step !== 'move') return;
+  if (!ok) { tutRefresh(); return; }
+  const ma = g.master, d = entDist()[ma.homeY * g.W + ma.homeX];
+  if (d < TUT_MIN_DEPTH) { toast('もっと奥へ動かそう！', 1500); tutRefresh(); return; }
+  tutSay('いいね！ 宝箱が奥にあると、ひよっこが見つけるまで時間がかかるぷる。'); rend.tutCell = -1;
+  tutGo('go', 1500);
+}
+
+// HUD
+let hudCache = {};
+function setText(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).innerHTML = v; } }
+function fmt(sec) { sec = Math.max(0, Math.ceil(sec)); return `${(sec / 60) | 0}:${String(sec % 60).padStart(2, '0')}`; }
+function updateHud() {
+  const pw = g.digPower;
+  if (hudCache.pw !== pw) {
+    const el = $('hudPower');
+    if (hudCache.pw != null && pw > hudCache.pw) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+    hudCache.pw = pw; $('hudPowerV').textContent = pw; el.classList.toggle('low', pw < 5);
+  }
+  let ph;
+  if (g.status === 'prep') {
+    const n = g.endless ? (P.endless.countBase) : g.stageDef.waves[0].units.length;
+    ph = `<span class="tag prep">準備</span>${holding && C.prepEndsNext(g) ? '0:00' : fmt((P.prepTicks - g.tick) / 10)} ／ 次のひよっこ ${n}人`;
+  } else {
+    const wi = C.waveInfo(g);
+    if (g.endless) ph = `<span class="tag inv">WAVE ${wi.cur}</span>のこり ${wi.left}人 ／ 次まで ${fmt((g.endlessNextAt - (g.tick - g.invasionStart)) / 10)}`;
+    else ph = `<span class="tag inv">WAVE ${Math.max(1, wi.cur)}/${wi.total}</span>のこり ${wi.left}人`;
+  }
+  setText('hudPhase', ph);
+  setText('hudPop', `サビ ${g.monsters.length}`);
+  // [ls] 侵入中はひよっこの名前とHPを横に並べる（0.25秒ごとに更新）
+  const nowH = performance.now();
+  if (!hudCache.foeAt || nowH - hudCache.foeAt > 250) {
+    hudCache.foeAt = nowH;
+    const its = g.intruders.filter(it => it.hp > 0 && !it.gone);
+    const html = its.slice(0, 8).map(it => {
+      const col = it.isBoss ? '#f0c040' : P.classes[it.cls].color, hp = Math.max(0, Math.round(100 * it.hp / it.maxHp));
+      return `<span class="foe${it.isBoss ? ' boss' : ''}${it.state === 'grab' || it.state === 'carry' ? ' grab' : ''}"><i style="background:${col}"></i>${it.name}<em><u style="width:${hp}%"></u></em></span>`;
+    }).join('') + (its.length > 8 ? `<span class="foe">ほか${its.length - 8}人</span>` : '');
+    setText('hudFoes', html);
+  }
+  const ma = g.master;
+  // [v2.1] 宝箱を動かせるのは準備中と、ウェーブの合間（塔の中にひよっこがいない）だけ
+  const can = (g.status === 'prep' || g.status === 'invasion') && ma.state !== 'grabbed' && ma.state !== 'carried' && C.canTeleportMaster(g);
+  if (hudCache.mv !== can) { hudCache.mv = can; $('btnMove').disabled = !can; if (!can) setMoveMode(false); }
+  const sk = g.status === 'invasion' && g.skillLeft > 0;
+  if (hudCache.sk !== sk) { hudCache.sk = sk; $('btnSkill').disabled = !sk; }
+  syncSkillBtn();
+  // [r2] 準備中は「スキル」の場所に「↶ もどす」（直前1回の壊しを取り消す）
+  const prep = g.status === 'prep';
+  if (hudCache.prepBtn !== prep) { hudCache.prepBtn = prep; $('btnUndo').style.display = prep ? '' : 'none'; $('btnSkill').style.display = prep ? 'none' : ''; }
+  if (prep) { const u = C.canUndo(g).ok && !ai; if (hudCache.un !== u) { hudCache.un = u; $('btnUndo').disabled = !u; } }
+  updateNudge();
+  const go = g.status === 'prep';
+  if (hudCache.go !== go) { hudCache.go = go; $('btnGo').style.display = go ? '' : 'none'; }
+  setText('spdV', '×' + speed);
+  const danger = ma.state === 'grabbed' || ma.state === 'carried';
+  if (hudCache.danger !== danger) { hudCache.danger = danger; $('edgewarn').classList.toggle('on', danger); if (!danger) $('warnmsg').classList.remove('show'); }
+  if (danger && performance.now() > warnUntil) $('warnmsg').classList.remove('show');
+}
+
+// [r2] 侵入中、ハンマーが余っていて しばらく壊していないときの さりげない促し
+let lastDigTick = 0, nudgeToastAt = -1, nudgeCount = 0;
+function spawnableCount() {
+  let n = 0;
+  for (let y = 1; y < g.H - 1; y++) for (let x = 1; x < g.W - 1; x++) if (C.previewDig(g, x, y) && C.canDig(g, x, y).ok) { if (++n >= 3) return n; }
+  return n;
+}
+function updateNudge() {
+  if (tut && tut.step === 'during') return;
+  const el = $('hudPower');
+  let on = false;
+  if (g.status === 'invasion' && !ai && g.digPower >= NUDGE_POWER && g.tick - lastDigTick >= NUDGE_IDLE) {
+    if (hudCache.nudgeT == null || g.tick - hudCache.nudgeT >= 10) { hudCache.nudgeT = g.tick; hudCache.nudgeOK = spawnableCount() > 0; }
+    on = hudCache.nudgeOK;
+  }
+  if (hudCache.nudge !== on) { hudCache.nudge = on; el.classList.toggle('nudge', on); }
+  if (on && nudgeCount < 2 && (nudgeToastAt < 0 || g.tick - nudgeToastAt >= 450)) {
+    nudgeToastAt = g.tick; nudgeCount++;
+    toast(`ハンマーが ${g.digPower} 残ってるよ！ 枠が光る壁を壊してサビを足そう`, 2600);
+  }
+}
+const NUDGE_POWER = 6, NUDGE_IDLE = 150;   // 6以上残して 15秒 壊していない
+
+function setMoveMode(on) {
+  if (!rend) return;
+  const was = rend.moveMode;
+  rend.moveMode = on; $('btnMove').classList.toggle('on', on);
+  if (on && !(mconf && mconf.moving)) toast('宝箱をどこに動かす？ 通路をタップ', 1600);
+  if (tut && tut.step === 'move' && was !== on) tutRefresh();
+}
+
+function cutin(img, line, sub, boss, team) {
+  const c = $('cutin');
+  c.classList.remove('show', 'boss', 'founder', 'team'); void c.offsetWidth;
+  c.querySelector('img').src = 'img/' + (team ? FOUNDER.fairy.img : img) + '.webp';
+  c.querySelector('.team').innerHTML = team ? F_IDS.map(k => `<img src="img/${FOUNDER[k].img}.webp" alt="" class="t-${k}">`).join('') : '';
+  c.querySelector('.line').innerHTML = (sub ? `<small>${sub}</small>` : '') + line;
+  if (boss === true) c.classList.add('boss');
+  if (boss === 'founder') c.classList.add('founder');
+  if (team) c.classList.add('team');
+  c.classList.add('show');
+  const ms = boss === 'founder' ? 1900 : 1250;
+  clearTimeout(cutin._t); cutin._t = setTimeout(() => c.classList.remove('show'), ms);
+}
+
+function handleEvents(now) {
+  const evs = g.events;
+  let digS = false, birthS = false;
+  for (const e of evs) {
+    rend.ev(e, now);
+    switch (e.type) {
+      case 'dig': digS = true; lastDigTick = g.tick; break;
+      case 'undo': SFX.tap(); break;
+      case 'call': { const c = g.intruders.find(i => i.id === e.id); toast(`${c ? c.name : '斥候'}が 近くの仲間に宝箱の場所を知らせた！`, 1800); break; }
+      case 'skillback': toast(`ボスのウェーブ！ 担当が${FOUNDER[e.founder] ? FOUNDER[e.founder].name : ''}に交代。スキルが1回分もどった`, 2200); syncSkillBtn(); break;
+      case 'spawn': case 'birth': case 'evolve': birthS = true; break;
+      case 'knockout': SFX.ko(); break;
+      case 'grab':
+        SFX.grab(); warnUntil = performance.now() + 2200;
+        $('warnmsg').textContent = '宝箱がつかまった！'; $('warnmsg').classList.add('show');
+        if (navigator.vibrate) try { navigator.vibrate([80, 60, 80]); } catch (er) { /* 無視 */ }
+        // [ls] カメラ追従は控えめ：宝箱が画面の外にいるときだけ、そこへ1回スクロール（指で操作中はしない）
+        if (!pdown && !pinch && !cellOnScreen(g.master.x, g.master.y, .5)) panTo(g.master.x, g.master.y);
+        break;
+      case 'drop': toast('宝箱を取りもどした！ その場に置かれたよ', 1600); break;
+      case 'boss': cutin(e.cid, P.chars[e.cid].name, BOSS_SUB[e.cid] || 'ボス登場！', true); break;
+      // [v2.1] 試練の担当のスキル：本人の絵とセリフのカットイン
+      case 'skill': { SFX.skill(); const F = FOUNDER[e.founder] || FOUNDER.kura; cutin(F.img, '「' + e.line + '」', `${F.name}のスキル「${e.skill}」`, 'founder', !!F.team); break; }
+      case 'thunder': { const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); break; }
+      case 'invasion':
+        lastDigTick = g.tick; goAt = performance.now();
+        // [r2] はじめての侵入では「侵入中も壊せる」を強く伝える（チュートリアル中は吹き出しで伝える）
+        if (!save.invTip && !ai && !tut) { save.invTip = true; persist(); toast('ひよっこがやってきた！ 侵入中も壊せるよ。ハンマーでサビを足し続けよう！', 3800); }
+        else toast(g.endless ? 'ウェーブ開始！' : 'ひよっこがやってきた！', 1500);
+        hideSheet(); closeConfirm();   // M3: 侵入開始でシートを閉じる
+        if (tut) { if (tut.step !== 'during') { running = true; tutGo('during'); } }
+        break;
+      case 'wave': if (e.n > 1) toast(`WAVE ${e.n}！ ハンマー +${e.bonus}` + (e.veins ? `・新しい鉱脈 +${e.veins}` : ''), 1800); break;
+      case 'won': case 'lost': endTimer = now + 1600; (e.type === 'won' ? SFX.win : SFX.lose)(); break;
+    }
+  }
+  if (digS) SFX.dig();
+  if (birthS) SFX.birth();
+  evs.length = 0;
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (cur !== 'game' || !g) { last = now; return; }
+  const dt = Math.min(250, now - (last || now)); last = now;
+  if (running && !paused && !holding && (g.status === 'prep' || g.status === 'invasion')) {
+    acc += dt * speed;
+    let n = 0;
+    while (acc >= P.tickMs && n < 80) {
+      // [v2] 侵入が始まる直前（準備時間が0になる／毎ウェーブ確認ONなら次のウェーブの直前）は、時間を止めて宝箱の位置を確認する
+      const why = confirmNeeded();
+      if (why) { acc = 0; openMasterConfirm(why); break; }
+      if (ai && g.tick % 10 === 0) ai.think(g);
+      C.step(g); acc -= P.tickMs; n++;
+      if (g.status === 'won' || g.status === 'lost') { acc = 0; break; }
+    }
+    if (n >= 80) acc = 0;
+  }
+  handleEvents(now);
+  stepCam(now);
+  const frac = (running && !paused && !holding) ? Math.min(1, acc / P.tickMs) : 0;
+  rend.draw(g.tick + frac, now);
+  drawMini(now);
+  updateHud();
+  if (sheetTarget && now > sheetRefresh) { sheetRefresh = now + 250; renderSheet(); placeSheet(); }
+  if (endTimer && now > endTimer) { endTimer = 0; afterGame(); }
+}
+
+// ---------------------------------------------------------------- 入力
+// [ls] 1本指：短いタップ＝壊す／選ぶ、長押し＝中身を見る、ドラッグ＝盤面を動かす。2本指：ピンチで拡大縮小（中心が基準）
+//      タップ扱いは「動いた距離が TAP_MOVE 未満、かつ TAP_MS 未満」のときだけ（ドラッグと区別）
+const TAP_MOVE = 12, TAP_MS = 450;
+let pdown = null, lpTimer = 0, pinch = null;
+const ptrs = new Map();
+function evCell(e) {
+  const r = $('cv').getBoundingClientRect();
+  return rend.toCell(e.clientX - r.left, e.clientY - r.top);
+}
+function pinchInfo() {
+  const a = [...ptrs.values()], r = $('cv').getBoundingClientRect();
+  return { d: Math.max(10, Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y)), cx: (a[0].x + a[1].x) / 2 - r.left, cy: (a[0].y + a[1].y) / 2 - r.top };
+}
+function onDown(e) {
+  if (!g) return;
+  e.preventDefault();
+  audio();
+  try { $('cv').setPointerCapture(e.pointerId); } catch (er) { /* 合成イベントなど */ }
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  camAnim = null;
+  if (ptrs.size >= 2) {
+    // 2本目の指：タップ・長押しは取り消してピンチへ
+    clearTimeout(lpTimer); pdown = null;
+    const pi = pinchInfo(); pinch = { d0: pi.d, S0: rend.S, cx: pi.cx, cy: pi.cy };
+    return;
+  }
+  const r = $('cv').getBoundingClientRect();
+  pdown = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now(), long: false, drag: false, cell: evCell(e), px: e.clientX - r.left, py: e.clientY - r.top };
+  clearTimeout(lpTimer);
+  lpTimer = setTimeout(() => { if (pdown && !pdown.drag) { pdown.long = true; longPress(pdown.cell); } }, 400);
+}
+function onMove(e) {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && ptrs.size >= 2) {
+    const pi = pinchInfo();
+    rend.pan(pi.cx - pinch.cx, pi.cy - pinch.cy);                       // 2本指の移動でスクロール
+    rend.zoomAt(pinch.S0 * pi.d / pinch.d0, pi.cx, pi.cy);              // 中心を基準に拡大縮小
+    pinch.cx = pi.cx; pinch.cy = pi.cy;
+    syncZoomBtns();
+    return;
+  }
+  if (!pdown || pdown.id !== e.pointerId) return;
+  if (!pdown.drag && Math.hypot(e.clientX - pdown.x, e.clientY - pdown.y) >= TAP_MOVE && !pdown.long) { pdown.drag = true; clearTimeout(lpTimer); }
+  if (pdown.drag) { rend.pan(e.clientX - pdown.lx, e.clientY - pdown.ly); }
+  pdown.lx = e.clientX; pdown.ly = e.clientY;
+}
+function onUp(e) {
+  ptrs.delete(e.pointerId);
+  if (pinch) { if (ptrs.size < 2) { pinch = null; zoomSoon(); } return; }
+  if (!pdown || pdown.id !== e.pointerId) return;
+  clearTimeout(lpTimer);
+  const d = Math.hypot(e.clientX - pdown.x, e.clientY - pdown.y);
+  if (!pdown.long && !pdown.drag && d < TAP_MOVE && performance.now() - pdown.t < TAP_MS) tap(pdown.cell, pdown.px, pdown.py);
+  pdown = null;
+}
+function onCancel(e) { clearTimeout(lpTimer); pdown = null; if (e) ptrs.delete(e.pointerId); if (ptrs.size < 2 && pinch) { pinch = null; zoomSoon(); } }
+function onWheel(e) {
+  if (!g) return;
+  e.preventDefault();
+  const r = $('cv').getBoundingClientRect();
+  if (e.ctrlKey || Math.abs(e.deltaY) >= Math.abs(e.deltaX)) rend.zoomAt(rend.S * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX - r.left, e.clientY - r.top);
+  else rend.pan(-e.deltaX, 0);
+  syncZoomBtns(); zoomSoon();
+}
+function longPress([x, y]) {
+  if (x < 0 || y < 0 || x >= g.W || y >= g.H) return;
+  const c = g.cells[y * g.W + x];
+  if (c === C.T.SOIL || c === C.T.ROCK) { rend.selCell = y * g.W + x; openSheet({ cell: y * g.W + x }); }
+  else tap([x, y]);
+}
+function entityAt(x, y) {
+  for (const it of g.intruders) if (it.x === x && it.y === y) return it;
+  for (const m of g.monsters) if (m.x === x && m.y === y) return m;
+  if (g.master.x === x && g.master.y === y) return { master: true };
+  return null;
+}
+const REASON_TX = { 'not-adjacent': '通路のとなりしか壊せないよ', 'no-power': 'ハンマーが足りない！', 'undiggable': 'そこは壊せないよ', 'not-playing': 'いまは壊せないよ' };
+// タップ位置の近く（半マス弱）に描かれているキャラ（H3: となりの壁を壊してしまう誤タップ対策）
+function hitEntity(px, py) {
+  if (px == null || !rend.hits) return null;
+  const [bx, by] = rend.toBoard(px, py);   // [ls] hits はレイヤー座標
+  let best = null, bd = rend.s * .42;
+  for (const h of rend.hits) { const d = Math.hypot(h.x - bx, h.y - by); if (d < bd) { bd = d; best = h.tg; } }
+  return best;
+}
+function tap([x, y], px, py) {
+  if (performance.now() - goAt < 450) return;   // [v2] 確認の札のボタンを連打したとき、下の盤面を壊さない
+  if (x < 0 || y < -R.SKY || x >= g.W || y >= g.H) return;
+  if (y < 0) { hideSheet(); return; }
+  const i = y * g.W + x, c = g.cells[i];
+  if (rend.moveMode && mconf && mconf.moving) {
+    // [v2] 確認から「宝箱を動かす」：通路をタップで瞬間移動して、もう一度確認
+    if (c === C.T.DUG) {
+      const r = C.moveMaster(g, x, y, { teleport: true });
+      if (r.ok) { SFX.tap(); setMoveMode(false); mconf.moving = false; $('mvbar').classList.remove('show'); showMasterConfirm(); }
+      else toast(r.reason === 'busy' ? 'ひよっこが塔にいる間は 宝箱を動かせないよ' : 'いまは動かせないよ');
+    } else toast('宝箱は通路にしか動かせないよ。通路をタップしてね', 1600);
+    return;
+  }
+  if (rend.moveMode) {
+    if (c === C.T.DUG) {
+      const r = C.moveMaster(g, x, y);
+      if (r.ok) { SFX.tap(); toast('宝箱をここへ置いたよ', 1200); }
+      else toast(r.reason === 'busy' ? 'ひよっこが塔にいる間は 宝箱を動かせないよ' : 'いまは動かせないよ');
+      setMoveMode(false);
+      tutAfterMove(r.ok);
+    } else toast('宝箱は通路にしか動かせないよ。通路をタップしてね', 1600);   // L6: モードは続ける
+    return;
+  }
+  if (c === C.T.SOIL || c === C.T.ROCK) {
+    const hit = hitEntity(px, py);
+    if (hit) { openSheet(hit); return; }
+    if (ai) return;   // L1: AI（デモ含む）のときは人の操作で壊さない
+    if (!tutAllowDig(i)) {
+      SFX.ng();
+      toast(tut.step === 'move' ? 'まずは「宝箱いどう」を押してね' : '矢印のマスを壊してね', 1400);
+      return;
+    }
+    if (save.settings.careful && rend.selCell !== i) {
+      rend.selCell = i;
+      if (tut) { SFX.tap(); toast('もう一度タップで壊す', 1000); }
+      else openSheet({ cell: i });
+      return;
+    }
+    const r = C.dig(g, x, y);
+    if (!r.ok) { SFX.ng(); toast(REASON_TX[r.reason] || '壊せないよ'); rend.selCell = i; if (!tut) openSheet({ cell: i }); }
+    else { rend.selCell = -1; if (sheetTarget && sheetTarget.cell === i) hideSheet(); tutAfterDig(i, r); }
+    return;
+  }
+  // [ls] チュートリアルで壊している間は、通路のサビをタップしてもシートを出さない（2回タップで矢印のマスが隠れないように）
+  if (tut && (tut.step === 'dig1' || tut.step === 'vein')) return;
+  const ent = entityAt(x, y) || hitEntity(px, py);
+  if (ent) { openSheet(ent.master ? { master: true } : { id: ent.id }); return; }
+  hideSheet();
+}
+
+// [r2] ↶ もどす：準備中、直前1回の壊しを取り消す
+const UNDO_TX = { none: 'もどせる壊しがないよ', expired: `もどせるのは 壊してから${Math.round(P.undo.ticks / 10)}秒以内だよ`, occupied: 'サビや宝箱がいるので もどせないよ', 'not-prep': '侵入が始まったら もどせないよ' };
+function doUndo() {
+  if (!g || ai) return;
+  if (g.status !== 'prep') { toast(UNDO_TX['not-prep']); return; }
+  const r = C.undoDig(g);
+  if (!r.ok) { SFX.ng(); toast(UNDO_TX[r.reason] || 'もどせないよ'); return; }
+  toast(`壊す前にもどしたよ（ハンマー +${r.cost}）`, 1300);
+  rend.selCell = -1; hideSheet();
+  if (tut) tutRefresh();
+}
+
+// ---------------------------------------------------------------- [v2] 宝箱の位置の確認（侵入の前）
+// why：'go'（侵入開始を押した）／'auto'（準備時間が0になった）／'wave'（毎ウェーブ確認ONで次のウェーブの直前）
+const CONFIRM_NEAR = P.master.confirmNear || 12;
+function confirmNeeded() {
+  if (ai || demo || !g || tut && tut.step !== 'go' && tut.step !== 'during') return null;
+  if (g.status === 'prep' && C.prepEndsNext(g) && confirmedWave < 1) return 'auto';
+  if (g.status === 'invasion' && save.settings.confirmEveryWave) {
+    const ne = C.nextEntry(g);
+    if (ne && ne.inTicks <= 1 && ne.wave > Math.max(1, confirmedWave)) return 'wave';
+  }
+  return null;
+}
+function openMasterConfirm(why) {
+  if (!g) return;
+  hideSheet(); closeConfirm(); setMoveMode(false);
+  mconf = { why, moving: false, wave: g.status === 'prep' ? 1 : (C.nextEntry(g) || { wave: confirmedWave + 1 }).wave };
+  holding = true; rend.confirmMaster = true;
+  $('tut').classList.add('behind');
+  showMasterConfirm();
+}
+function showMasterConfirm() {
+  if (!mconf) return;
+  const ma = g.master, d = C.masterEntDist(g);
+  // 宝箱が盤面の上のほう（確認の札に隠れない所）に来るようにスクロール
+  if (!pdown && !pinch) panTo(ma.homeX, ma.homeY, .36);
+  const left = g.status === 'prep' ? Math.ceil((P.prepTicks - g.tick) / 10) : 0;
+  $('mcDist').innerHTML = `入口から宝箱まで 通路 <b>${d < 0 ? '?' : d}マス</b>` +
+    (mconf.why === 'auto' ? '　<small>（準備時間おわり）</small>' : left >= 5 && g.status === 'prep' ? `　<small>（準備時間 のこり${left}秒）</small>` : '') +
+    (mconf.why === 'wave' ? `　<small>（つぎは WAVE ${mconf.wave}）</small>` : '');
+  const near = d >= 0 && d < CONFIRM_NEAR;
+  $('mcWarn').classList.toggle('on', near);
+  $('mcWarn').textContent = near ? `入口に近すぎるよ！（${CONFIRM_NEAR}マスより近い）すぐ見つかって運び出されちゃう。「宝箱を動かす」で奥へ！` : '';
+  $('mcGo').textContent = g.status === 'prep' ? 'ここで侵入開始' : 'ここでOK（つづける）';
+  $('mcBack').classList.toggle('on', mconf.why === 'go');   // 自分で「侵入開始」を押したときだけ、準備にもどれる
+  $('mconf').classList.add('show');
+}
+function closeMasterConfirm(silent) {
+  $('mconf').classList.remove('show'); $('mvbar').classList.remove('show');
+  if (rend) { rend.confirmMaster = false; if (mconf && mconf.moving) setMoveMode(false); }
+  if (!silent) $('tut').classList.remove('behind');
+  mconf = null; holding = false;
+}
+function masterConfirmGo() {
+  if (!mconf || !g) return;
+  const w = mconf.wave;
+  closeMasterConfirm(); goAt = performance.now();
+  confirmedWave = Math.max(confirmedWave, w);
+  if (g.status === 'prep') { C.startInvasion(g); SFX.tap(); goAt = performance.now(); }
+}
+function masterConfirmMove() {
+  if (!mconf) return;
+  mconf.moving = true;
+  $('mvbar').querySelector('span').textContent = '通路をタップして宝箱を置き直そう（すぐ動く）';
+  $('mconf').classList.remove('show'); $('mvbar').classList.add('show');
+  setMoveMode(true);
+}
+
+// ---------------------------------------------------------------- [v2] ミニマップ
+let miniMap = null, miniDown = false;
+function drawMini(now) {
+  const cv = $('mini'); if (!cv || !rend || !g) return;
+  // 盤面全体が見えているとき（全体表示）はミニマップをかくす（盤面にかぶらないように）
+  // [pt] チュートリアルの①〜③（矢印のマスを壊す・宝箱を動かす）の間もかくす（入口のそばの矢印のマスに重ならないように）
+  const all = rend.S <= rend.zoomRange().fit * 1.08 || !!(tut && (tut.step === 'dig1' || tut.step === 'vein' || tut.step === 'move'));
+  if (cv.classList.contains('off') !== all) cv.classList.toggle('off', all);
+  if (all) return;
+  const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  miniMap = rend.drawMinimap(cv.getContext('2d'), w, h, dpr, now);
+}
+function miniCell(e) {
+  if (!miniMap) return null;
+  const r = $('mini').getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left - miniMap.ox) / miniMap.k), y = Math.floor((e.clientY - r.top - miniMap.oy) / miniMap.k) - R.SKY;
+  return [Math.max(0, Math.min(g.W - 1, x)), Math.max(0, Math.min(g.H - 1, y))];
+}
+function miniGo(e, smooth) {
+  const c = miniCell(e); if (!c) return;
+  if (smooth) panTo(c[0], c[1]); else { camAnim = null; rend.centerOn(c[0], c[1]); }
+  if (tut) placeTut();
+}
+
+// ---------------------------------------------------------------- [v2] キャンペーン
+// 将来「サビ強化画面（余ったハンマーで LV アップ）」をリザルトのあとに入れるための差し込み口。
+//   HOOKS.beforeNextStage(snap, done)：次のステージを始める前に呼ぶ。中で画面を出して、終わったら done(snap) を呼ぶ（snap を書きかえてもよい）
+const HOOKS = { beforeNextStage: (snap, done) => done(snap) };
+function newCampaign() {
+  const seed = Q.get('seed') ? Number(Q.get('seed')) : (Math.random() * 1e9) >>> 0;
+  camp = { v: 1, seed, snap: C.campaignStart(seed), savedAt: Date.now() };
+  if (!persistCamp()) toast('セーブできなかった（ブラウザの保存がいっぱい？）', 2400);
+  // [v2.1] オープニングの会話 → ステージ1の前の会話 → ステージ紹介
+  talk(STORY.opening, () => startStage(1, { snapshot: camp.snap, campaign: true, story: true }));
+}
+function continueCampaign() {
+  loadCamp();
+  if (!camp) { newCampaign(); return; }
+  startStage(camp.snap.stage, { snapshot: camp.snap, campaign: true, story: true });
+}
+function retryCampaignStage() {
+  if (!camp) { newCampaign(); return; }
+  startStage(camp.snap.stage, { snapshot: camp.snap, campaign: true });
+}
+
+// 情報シート
+function openSheet(tg) { sheetTarget = tg; sheetRefresh = 0; rend.sel = tg.cell != null ? null : tg; if (tg.cell == null) rend.selCell = -1; $('sheet').classList.add('show'); $('tut').classList.add('behind'); placeSheet(); renderSheet(); }
+// M3: 対象が盤面の下半分にあればシートを上側に出す（対象を隠さない）
+function sheetTargetY() {
+  const tg = sheetTarget; if (!tg || !g) return null;
+  let gx, gy;
+  if (tg.cell != null) { gx = tg.cell % g.W; gy = (tg.cell / g.W) | 0; }
+  else if (tg.master) { gx = g.master.x; gy = g.master.y; }
+  else { const e = g.monsters.find(o => o.id === tg.id) || g.intruders.find(o => o.id === tg.id); if (!e) return null; gx = e.x; gy = e.y; }
+  const r = $('cv').getBoundingClientRect(), p = rend.cellPt(gx, gy);
+  return [r.left + p[0], r.top + p[1]];
+}
+function placeSheet() {
+  const pt = sheetTargetY(); if (pt == null) return;
+  const f = $('field').getBoundingClientRect();
+  const sh = $('sheet');
+  // [ls] 横画面：対象と左右反対側に、細めのシートを出す（盤面の上下が短いので上下では逃げにくい）
+  const land = innerWidth > innerHeight;
+  const side = land ? (pt[0] < f.left + f.width * .5 ? 'r' : 'l') : '';
+  const top = !land && pt[1] > f.top + f.height * .5;
+  sh.classList.toggle('top', top); sh.classList.toggle('side-l', side === 'l'); sh.classList.toggle('side-r', side === 'r');
+}
+function hideSheet() { sheetTarget = null; if (rend) { rend.sel = null; rend.selCell = -1; } $('sheet').classList.remove('show'); $('tut').classList.remove('behind'); }   // シート中はチュートリアルの吹き出しを隠す
+function renderSheet() {
+  const tg = sheetTarget; if (!tg || !g) return;
+  const ic = $('sheetIc'), x = ic.getContext('2d'), now = performance.now();
+  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, 112, 112);
+  let html = '';
+  if (tg.cell != null) {
+    const i = tg.cell, c = g.cells[i], gx = i % g.W, gy = (i / g.W) | 0;
+    x.fillStyle = c === C.T.ROCK ? '#6f7378' : '#5a3e28'; x.fillRect(16, 16, 80, 80);
+    if (c === C.T.ROCK) R.drawTileSample(x, 'rock', 16, 16, 80);
+    else if (c === C.T.SOIL && R.drawTileSample(x, R.soilTile(P, g.iron[i], g.charge[i]), 16, 16, 80)) { x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(16, 16, 80, 80); }
+    if (c === C.T.ROCK) html = `<div class="t">かたい岩</div>何も生まれない。壊すのに ハンマー ${P.dig.cost.rock}。` + (save.settings.careful && C.canDig(g, gx, gy).ok ? '<br><span class="again">もう一度タップで壊す</span>' : '');
+    else if (c === C.T.SOIL) {
+      const k = C.previewDig(g, gx, gy);
+      if (k) R.drawMonster(x, k, 56, 56, 80, { kind: k, body: { iron: g.iron[i], charge: g.charge[i] }, dir: 1, id: 1, state: 'normal' }, now);
+      const cd = C.canDig(g, gx, gy);
+      const vein = !!k && P.monsters[k].tier >= 2;
+      html = `<div class="t">${vein ? '鉱脈（大きな結晶）' : '壁'}</div>鉄分 <b style="color:#ffb35a">${g.iron[i]}</b> ／ 電力 <b style="color:#8fe6ff">${g.charge[i]}</b><br>` +
+        (k ? `→ <b>${P.monsters[k].name}</b>が生まれそう！` : '→ 何も生まれない') +
+        (save.settings.careful && cd.ok ? `<br><span class="again">もう一度タップで壊す（ハンマー ${cd.cost}）</span>` : '');
+      if (!cd.ok && cd.reason === 'not-adjacent') html += '<br><small>まだ壊せない（通路のとなりではない）</small>';
+    } else { hideSheet(); return; }
+  } else if (tg.master) {
+    R.drawChest(x, 56, 92, 70, 'idle', now);
+    html = `<div class="t">宝箱<span class="mtag">守</span></div>中には初代マイスターの<b>図面</b>。<b>守るもの</b>。入口まで運ばれたら負け。自分では動かない。<br>状態：${MSTATE_TX[g.master.state]}`;
+  } else {
+    const m = g.monsters.find(o => o.id === tg.id), it = g.intruders.find(o => o.id === tg.id);
+    if (m) {
+      R.drawMonster(x, m.kind, 56, 56, 80, m, now);
+      const d = P.monsters[m.kind];
+      const st = m.state === 'egg' ? 'たまご' : m.state === 'pupa' ? (m.evolveTo === 'golem' ? '充電中（進化中）' : 'サナギ（進化中）') : 'げんき';
+      html = `<div class="t">${d.name}</div>HP ${Math.max(0, m.hp)}/${m.maxHp}` + (d.hunger ? `　まんぷく ${m.satiety}` : '') + `　${(m.age / 10) | 0}秒<br>` +
+        `状態：${st}　体の鉄${m.body.iron}/電${m.body.charge}<br><small>${KIND_TX[m.kind]}</small>`;
+    } else if (it) {
+      x.drawImage(R.headIcon(it.cid, 96), 8, 8, 96, 96);
+      const cl = P.classes[it.cls];
+      const tr = Object.keys(it.traits).map(k => TRAIT_TX[k] || k).join('、');
+      html = `<div class="t">${it.name} <small style="color:${it.isBoss ? '#ff6a6a' : cl.color}">【${cl.label}】</small>${it.cid === 'sora' ? '<br><small>宝箱の場所を知っている大物</small>' : ''}</div>HP ${Math.max(0, it.hp)}/${it.maxHp}　攻撃 ${Math.round(it.atk)}` + (it.def ? `　守り ${it.def}` : '') +
+        `<br>状態：${it.state === 'chase' && it.callT > 0 && !it.saw ? `仲間に聞いた宝箱の場所へ（あと${Math.ceil(it.callT / 10)}秒）` : STATE_TX[it.state]}` + (it.stamina > 0 ? `　やる気 ${Math.ceil(it.stamina / 10)}秒` : '') +
+        (C.fatigueMul(g, it) < 1 ? `<br>つかれ：攻撃 ×${C.fatigueMul(g, it).toFixed(2)}（${it.steps}マス歩いた）` : '') + (tr ? `<br><small>特性：${tr}</small>` : '');
+    } else { hideSheet(); return; }
+  }
+  $('sheetTx').innerHTML = html;
+}
+
+// ---------------------------------------------------------------- [v2.1] 決着のあと：キャンペーンで勝ったら、クリア後の会話（S6 はエンディング）→ リザルト
+function afterGame() {
+  const r = g && g.result; if (!r) return;
+  if (campMode && r.won && !demo) {
+    if (stageId === P.stages.length) { talk(STORY.ending, () => showEnding(showResult), { ending: true }); return; }
+    if (STORY.post[stageId]) { talk(STORY.post[stageId], showResult); return; }
+  }
+  showResult();
+}
+// エンディングの札（塔2の「未来の職人へ、続きをたのむ」につながる記録の言葉）
+function showEnding(done) {
+  const el = $('ending');
+  el.querySelector('.efig').innerHTML = F_IDS.map(k => `<img src="img/${FOUNDER[k].img}.webp" alt="" class="e-${k}">`).join('');
+  el.classList.add('show');
+  showEnding._done = done;
+}
+function closeEnding() { $('ending').classList.remove('show'); const f = showEnding._done; showEnding._done = null; if (f) f(); }
+
+// ---------------------------------------------------------------- リザルト
+function showResult() {
+  const r = g.result; if (!r) return;
+  const el = $('result');
+  el.classList.toggle('lose', !r.won && !g.endless);
+  if (g.endless) $('rTitle').textContent = `ウェーブ ${r.wave} まで耐えた！`;
+  else $('rTitle').textContent = r.won ? 'クリア！' : 'まだ渡すには早い！';
+  let st = '';
+  if (!g.endless) for (let i = 1; i <= 3; i++) st += `<span class="${i <= r.stars ? 'on' : ''}" style="animation-delay:${i * .25}s">★</span>`;
+  $('rStars').innerHTML = st;
+  const tk = $('rTak');
+  tk.style.display = '';
+  const hints = r.won ? [] : lossHints();
+  // [v2.1] 試練の担当（初代マイスター）のひとこと。負けたときは「まだ渡すには早い！」＋ヒント
+  const fid = founderOf(g), F = FOUNDER[fid];
+  $('rFace').innerHTML = faceHTML(fid, 'res');
+  if (r.won || g.endless) { $('rSay').innerHTML = `<b style="color:#8a5a00">${F.name}</b>「${r.won ? F.win : F.lose}」`; }
+  else {
+    const cls = g.stats.lossBy ? P.chars[g.stats.lossBy].cls : null;
+    $('rSay').innerHTML = `<b style="color:#8a5a00">${F.name}</b>「${F.lose}」<br><small>${cls ? 'ヒント：' + CLASS_HINT[cls] : 'つぎは もっと通路をのばしてみよう！'}</small>`;
+  }
+  $('rHints').innerHTML = hints.length ? `<div class="h">つぎは ここを直してみよう</div><ul>${hints.map(h => `<li>${h}</li>`).join('')}</ul>` : '';
+  $('rHints').style.display = hints.length ? '' : 'none';
+  const items = [
+    ['撃破', g.stats.kills + '人'], ['やる気切れ', g.stats.retreats + '人'],
+    ['残りハンマー', g.digPower], ['サビ', g.monsters.length + '匹'],
+    ['最大サビ数', g.stats.maxPop + '匹'], ['時間', fmt(g.tick / 10)],
+  ];
+  $('rStats').innerHTML = items.map(([a, b]) => `<div>${a}<b>${b}</b></div>`).join('');
+  campaignResult(r);
+  // L3: 負けたときはスコアを出さない（「壊さないほど高い」誤解の防止）
+  $('rScore').textContent = (r.won || g.endless) ? `スコア ${r.score}` : 'スコアはクリアしたときに出るよ';
+  $('rScore').classList.toggle('dim', !(r.won || g.endless));
+  // 保存
+  if (!ai) {
+    if (g.endless) { if (r.wave > (save.endlessBestWave || 0)) save.endlessBestWave = r.wave; }
+    else if (r.won) {
+      save.cleared[stageId] = true;
+      save.stars[stageId] = Math.max(save.stars[stageId] || 0, r.stars);
+      save.best[stageId] = Math.max(save.best[stageId] || 0, r.score);
+    }
+    persist();
+  }
+  const hasNext = !g.endless && r.won && stageId < P.stages.length && unlocked(stageId + 1);   // L2
+  $('rNext').style.display = hasNext ? '' : 'none';
+  $('rNext').textContent = '次へ'; $('rRetry').textContent = 'もう一度'; $('rSelect').textContent = 'ステージ選択';
+  $('rRetry').style.display = ''; $('rRestart').style.display = 'none';
+  if (campMode) {
+    // [v2] キャンペーン：勝ったら「次のステージへ」（塔を引き継ぐ）、負けたら「このステージをやり直す」（ステージ開始の時点から）
+    $('rSelect').textContent = 'タイトルへ';
+    if (r.won) { $('rRetry').style.display = 'none'; $('rNext').style.display = campNext ? '' : 'none'; $('rNext').textContent = '次のステージへ'; }
+    else { $('rRetry').textContent = 'このステージをやり直す'; $('rRestart').style.display = ''; }
+  }
+  show('result');
+  $('result').querySelector('.scroll').scrollTop = 0;
+  drawGraph();
+}
+// [v2] キャンペーンのステージリザルト（ハンマーボーナス・試練ボーナス・タイムボーナス → スコアとランク → 次のステージのハンマー）
+let campNext = null, campRes = null;
+function campaignResult(r) {
+  const box = $('rCamp');
+  campNext = null; campRes = null;
+  if (!campMode || !r.won) { box.classList.remove('show'); box.innerHTML = ''; return; }
+  const res = C.stageResult(g);
+  campRes = res;
+  const setup = ((camp ? camp.seed : g.seed) * 7 + g.stageId) >>> 0;
+  const next = C.nextStageSnapshot(g, setup, res);
+  campNext = next;
+  const cp = next ? next.campaign : null;
+  const row = (a, b, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td>${a}</td><td>${b}</td></tr>`;
+  let html = `<div class="rk"><div><b>ステージリザルト</b><br>スコア <b style="font-size:20px;color:#ffe08a">${res.score}</b></div><div class="rank r-${res.rank}">${res.rank}</div></div>`;
+  html += '<table>' + row(`のこりハンマー（ハンマーボーナス）`, `+${res.left}`) +
+    row(`試練ボーナス（撃破 ${res.kills}人・サビ${res.monsters}匹）`, `+${res.koboPower}`) +
+    row(`タイムボーナス（${res.fastSec > 0 ? `目安より${res.fastSec}秒はやい` : '目安どおり'}）`, `+${res.timePower}`) +
+    (res.starPower ? row(`★ボーナス（★${res.stars}）`, `+${res.starPower}`) : '');
+  if (cp) {
+    if (cp.cheer) html += row('応援（サビが少ないとき）', `+${cp.cheer}`);
+    html += row(`ステージ${cp.stage}の基本`, `+${cp.base}`) + row(`次のステージのハンマー`, `${next.digPower}`, 'next') + '</table>';
+    html += `<div class="note">塔（通路・サビ${next.monsters.length}匹・宝箱の場所）はそのまま次のステージへ。${cp.trimmed ? `サビが多すぎたので ${cp.trimmed}匹は部品にもどって壁の養分になった。` : ''}</div>`;
+  } else {
+    const total = (g.campaign && g.campaign.totalScore || 0) + res.score;
+    html += row('キャンペーン合計スコア', total, 'sum') + '</table><div class="note">全ステージクリア！ 初代マイスターから図面を託された！ 無限の試練でも遊んでみよう。</div>';
+  }
+  box.innerHTML = html; box.classList.add('show');
+  // セーブ：次のステージの開始時点（最後なら消す）
+  if (camp) {
+    if (next) { camp.snap = next; camp.savedAt = Date.now(); }
+    else { save.campaignCleared = true; save.campaignBest = Math.max(save.campaignBest || 0, (g.campaign && g.campaign.totalScore || 0) + res.score); camp = null; }
+    if (!persistCamp()) toast('セーブできなかった（ブラウザの保存がいっぱい？）', 2400);
+  }
+  if (!next) $('rTitle').textContent = '試練クリア！';
+}
+// H2: 負けたときの状況別ヒント（多くても3つ）
+function lossHints() {
+  const out = [], st = g.stats, ma = g.master;
+  const popInv = st.popAtInv >= 0 ? st.popAtInv : g.monsters.length;
+  const dig = st.spawnedBy.dig || {};
+  const tier1Only = Object.keys(dig).length > 0 && Object.keys(dig).every(k => P.monsters[k].tier === 1) && !Object.keys(st.spawnedBy.evolve || {}).length;
+  if (popInv < 8) out.push(`侵入のとき サビが ${popInv ? `<b>${popInv}匹</b> しかいなかった` : '<b>1匹もいなかった</b>'}。通路のとなりの壁をもっと壊して、仲間を増やそう。`);
+  if (tier1Only) out.push(`${MN('sabigoro')}や${MN('hibana')}しか生まれなかった。<b>大きな結晶の鉱脈</b>まで通路をのばして壊すと、強い ${MN('nejimushi')}・${MN('lamp')} が生まれるよ。`);
+  const hd = C.masterEntDist(g);   // 宝箱の「家」マスの入口からの通路距離
+  if (hd >= 0 && hd < 6) out.push(`宝箱が入口に近かった（入口から <b>${hd}マス</b>）。「宝箱いどう」で通路の奥へ動かそう。`);
+  else if (hd >= 0 && hd < 16) out.push(`宝箱まで通路 <b>${hd}マス</b> だった。通路を長く（つづら折りや行き止まり。ひよっこは突き当たりまでまっすぐ進む）すると、ひよっこが<b>歩きつかれて弱くなる</b>よ。`);
+  if (g.digPower >= (g.endless ? 30 : 10)) out.push(`ハンマーが <b>${g.digPower}</b> 残っていたよ。<b>侵入中も壊せる！</b> ひよっこが来てからも壊してサビを生み出そう。`);
+  if (g.invasionStart >= 0 && g.invasionStart < P.prepTicks - 200) out.push(`準備時間が <b>${Math.round((P.prepTicks - g.invasionStart) / 10)}秒</b> 残っていたよ。あわてず準備しよう。`);
+  return out.slice(0, 3);
+}
+const GRAPH_COL = { sabigoro: '#f0a050', nejimushi: '#ffd08a', tokage: '#c06010', hibana: '#bff4ff', lamp: '#5ad0ff', golem: '#2a7ad0' };
+function drawGraph() {
+  const cv = $('graph'), dpr = Math.min(3, window.devicePixelRatio || 1);
+  const w = cv.clientWidth || 340, h = cv.clientHeight || 150;
+  cv.width = w * dpr; cv.height = h * dpr;
+  const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const H = g.stats.popHistory; if (!H.length) return;
+  const maxT = Math.max(1, H[H.length - 1].t);
+  let maxV = 4; for (const p of H) for (const k of C.KINDS) maxV = Math.max(maxV, p[k]);
+  maxV = Math.ceil(maxV / 4) * 4;   // [QA] 目盛りを整数に（0,2,3,5,6 のようにならない）
+  const L = 26, B = 18, gw = w - L - 6, gh = h - B - 6;
+  x.strokeStyle = 'rgba(255,255,255,.2)'; x.lineWidth = 1; x.fillStyle = 'rgba(255,255,255,.6)'; x.font = '10px sans-serif';
+  for (let i = 0; i <= 4; i++) { const yy = 6 + gh * (1 - i / 4); x.beginPath(); x.moveTo(L, yy); x.lineTo(L + gw, yy); x.stroke(); x.fillText(Math.round(maxV * i / 4), 2, yy + 3); }
+  if (g.invasionStart >= 0) {
+    const xx = L + gw * g.invasionStart / maxT;
+    x.strokeStyle = 'rgba(255,90,90,.8)'; x.setLineDash([4, 3]); x.beginPath(); x.moveTo(xx, 6); x.lineTo(xx, 6 + gh); x.stroke(); x.setLineDash([]);
+    x.fillStyle = '#ff9a9a'; x.fillText('侵入', xx + 3, 16);
+  }
+  x.fillStyle = 'rgba(255,255,255,.6)'; x.fillText('0', L, h - 4); x.fillText(fmt(maxT / 10), L + gw - 24, h - 4);
+  for (const k of C.KINDS) {
+    if (!H.some(p => p[k] > 0)) continue;
+    x.strokeStyle = GRAPH_COL[k]; x.lineWidth = 2; x.beginPath();
+    H.forEach((p, i) => { const xx = L + gw * p.t / maxT, yy = 6 + gh * (1 - p[k] / maxV); if (i) x.lineTo(xx, yy); else x.moveTo(xx, yy); });
+    x.stroke();
+  }
+  // L4: 出てきた種類だけ
+  $('legend').innerHTML = C.KINDS.filter(k => H.some(p => p[k] > 0)).map(k => `<span><i style="background:${GRAPH_COL[k]}"></i>${P.monsters[k].name}</span>`).join('');
+}
+
+// ---------------------------------------------------------------- 遊び方
+let howIdx = 0, howFrom = 'title';
+function monCanvas(kind, state) {
+  const c = document.createElement('canvas'); c.width = c.height = 104;
+  const x = c.getContext('2d');
+  R.drawMonster(x, kind, 52, 54, 74, { kind, body: { iron: 5, charge: 5 }, dir: 1, id: 3, state: state || 'normal', evolveTo: kind === 'lamp' ? 'golem' : 'tokage', stateTicks: 60 }, 500);
+  return c;
+}
+function buildHowto() {
+  const sl = $('slides'); sl.innerHTML = '';
+  const pages = [];
+  // 1
+  {
+    const d = document.createElement('div'); d.className = 'slide';
+    const D = P.dig;
+    // L10: 1ページ目に目的と勝ち負けを置く
+    d.innerHTML = `<div class="goalbox"><b>目的</b>：塔に来るひよっこから <b>宝箱</b> を守る！<br><b>勝ち</b>：全員倒す（やる気切れで帰らせてもOK）<br><b>負け</b>：宝箱を入口まで運ばれる</div>` +
+      `<h3>① 壊すと生まれる</h3><p>通路のとなりの壁をタップすると壊せる（ハンマーを使う。壁${D.cost.soil}・岩${D.cost.rock}）。壁には <b style="color:#ffb35a">鉄分（オレンジの鉄のかけら）</b> と <b style="color:#8fe6ff">電力（水色の電気の結晶）</b> が入っていて、多いほうのサビが生まれる。</p>` +
+      `<div class="gemrow"><canvas class="gem" width="64" height="64"></canvas><canvas class="tiles" width="560" height="140"></canvas><div><b>大きな結晶＝鉱脈</b>：養分たっぷりの壁。強いサビが生まれる。<br><b>点滅する枠</b>：いま壊せて、何か生まれるマス。</div></div>` +
+      `<p>まちがえて壊したら、準備中なら <b>「↶ もどす」</b>で直前の1回を取り消せる（壊してから${Math.round(P.undo.ticks / 10)}秒以内。生まれたサビも消えて、ハンマーも もどる）。<br><small>1回目で選んで2回目で壊す「慎重モード」は、ポーズ画面でONにできるよ。</small></p>`;
+    // [tile] 壁の見本（タイル画像が読めていなければ図形の宝石マークと見本なし）
+    {
+      const tc = d.querySelector('canvas.tiles'), tx = tc.getContext('2d'), gem = d.querySelector('canvas.gem');
+      const smp = [['soil0', 'ふつうの壁'], ['iron2', '鉄分'], ['charge2', '電力'], ['mix3', '鉄と電力'], ['vein_iron', '鉱脈']];
+      let ok = true;
+      smp.forEach(([n, t], k) => {
+        if (!ok || !R.drawTileSample(tx, n, 8 + k * 112, 2, 96)) { ok = false; return; }
+        tx.fillStyle = '#fff'; tx.font = '800 22px sans-serif'; tx.textAlign = 'center'; tx.fillText(t, 56 + k * 112, 128);
+      });
+      if (ok) gem.remove();
+      else { tc.remove(); R.drawGem(gem.getContext('2d'), 32, 32, 22, 'nejimushi'); }
+    }
+    const rows = [['sabigoro', `鉄分 ${D.t1}〜${D.t2 - 1}`], ['nejimushi', `鉄分 ${D.t2}以上`], ['hibana', `電力 ${D.t1}〜${D.t2 - 1}`], ['lamp', `電力 ${D.t2}以上`]];
+    for (const [k, t] of rows) { const r = document.createElement('div'); r.className = 'mrow'; r.appendChild(monCanvas(k)); r.insertAdjacentHTML('beforeend', `<div><b>${P.monsters[k].name}</b>　${t}<br>${KIND_TX[k]}</div>`); d.appendChild(r); }
+    d.insertAdjacentHTML('beforeend', '<p>鉄分も電力も多い壁（混合鉱脈）は、<b>多いほう</b>のサビが生まれる（同じなら鉄）。</p><p>長押しすると、何が生まれそうか見られるよ。「養分」ボタンで数字も見える。浅いところは鉄、深いところは電気が多い。</p>');
+    pages.push(d);
+  }
+  // 2 食物連鎖
+  {
+    const d = document.createElement('div'); d.className = 'slide';
+    d.innerHTML = '<h3>② 食べて育つ（食物連鎖）</h3>';
+    const c = document.createElement('canvas'); c.className = 'chain'; c.width = 680; c.height = 640; d.appendChild(c);
+    const x = c.getContext('2d');
+    const node = (k, cx, cy) => { x.fillStyle = 'rgba(255,255,255,.08)'; x.beginPath(); x.arc(cx, cy, 50, 0, Math.PI * 2); x.fill(); R.drawMonster(x, k, cx, cy, 80, { kind: k, body: { iron: 5, charge: 5 }, dir: 1, id: 2, state: 'normal' }, 300); x.fillStyle = '#fff'; x.font = '800 24px sans-serif'; x.textAlign = 'center'; x.fillText(P.monsters[k].name, cx, cy + 78); };
+    const arrow = (x1, y1, x2, y2, col) => { x.strokeStyle = col; x.fillStyle = col; x.lineWidth = 5; x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2); x.stroke(); const a = Math.atan2(y2 - y1, x2 - x1); x.beginPath(); x.moveTo(x2, y2); x.lineTo(x2 - 18 * Math.cos(a - .5), y2 - 18 * Math.sin(a - .5)); x.lineTo(x2 - 18 * Math.cos(a + .5), y2 - 18 * Math.sin(a + .5)); x.closePath(); x.fill(); };
+    const label = (t, lx, ly, col, al) => { x.fillStyle = col; x.font = '700 20px sans-serif'; x.textAlign = al || 'left'; x.fillText(t, lx, ly); };
+    x.font = '900 28px sans-serif'; x.textAlign = 'center';
+    x.fillStyle = '#ffb35a'; x.fillText('鉄の系統', 170, 32); x.fillStyle = '#8fe6ff'; x.fillText('電気の系統', 510, 32);
+    x.fillStyle = '#e08a2c'; x.fillRect(90, 48, 160, 26); x.fillStyle = '#2aa6dc'; x.fillRect(430, 48, 160, 26);
+    x.fillStyle = '#fff'; x.font = '700 19px sans-serif'; x.fillText('壁の鉄分', 170, 68); x.fillText('壁の電力', 510, 68);
+    node('sabigoro', 170, 150); node('hibana', 510, 150);
+    node('nejimushi', 170, 355); node('lamp', 510, 355);
+    node('tokage', 170, 560); node('golem', 510, 560);
+    arrow(170, 76, 170, 96, '#e08a2c'); arrow(510, 76, 510, 96, '#2aa6dc');
+    label('吸って育つ', 154, 92, '#ffb35a', 'right'); label('吸って分裂', 526, 92, '#8fe6ff');
+    arrow(170, 240, 170, 298, '#ffe08a'); arrow(510, 240, 510, 298, '#ffe08a');
+    label('食べられる', 154, 276, '#ffe08a', 'right'); label('食べられる', 526, 276, '#ffe08a');
+    arrow(170, 444, 170, 504, '#7dff9a'); arrow(510, 444, 510, 504, '#7dff9a');
+    label(`${P.monsters.nejimushi.evolve.eatenTotal}匹食べて進化`, 154, 482, '#7dff9a', 'right'); label(`${P.monsters.lamp.evolve.eatenTotal}匹食べて進化`, 526, 482, '#7dff9a');
+    arrow(450, 395, 238, 530, '#ff9a7a');
+    label('サビ犬のごはん', 250, 415, '#ff9a7a', 'left');
+    d.insertAdjacentHTML('beforeend', '<p>サビは年をとったり、おなかがすいたり、戦ったりすると「部品にもどった」。そのとき体の養分を まわりの壁に返す。<b>その壁を壊すと、また生まれる！</b>（循環）</p><p>火花小鬼が増えすぎると壁の電力が減って、サビゴーレムがおなかをすかせる。バランスが大事。</p>');
+    pages.push(d);
+  }
+  // 3 ひよっこ
+  {
+    const d = document.createElement('div'); d.className = 'slide';
+    d.innerHTML = '<h3>③ ひよっこと対策</h3>';
+    const ex = { warrior: 'wolf', mage: 'tsukiyo', priest: 'seraph', scout: 'fox', tank: 'guardian', boss: 'lionex' };
+    for (const cls of Object.keys(ex)) {
+      const cl = P.classes[cls];
+      d.insertAdjacentHTML('beforeend', `<div class="crow"><div class="badge" style="border-color:${cls === 'boss' ? '#e02020' : cl.color};background-image:url(img/${ex[cls]}.webp)"><canvas class="cb" width="44" height="44" data-cls="${cls}"></canvas></div><div><b style="color:${cl.color}">${cl.label}</b><br>${CLASS_HINT[cls].split('→')[1]}</div></div>`);
+    }
+    const IC = P.intruderCommon;
+    const FT = IC.fatigue, BM = IC.bossMarch, CL = P.chars.mouse.traits.call;
+    const ST = IC.straight;
+    if (ST && ST.on) d.insertAdjacentHTML('beforeend', `<div class="goalbox"><b>ひよっこは突き当たりまで まっすぐ進む！</b> 分かれ道でも曲がらず、行き止まりに着いてから向きを変える（まだ行っていない道を選ぶ）。→ <b>曲がり角や行き止まりの作り方がカギ</b>。サビも突き当たりまでまっすぐ歩くよ。</div>`);
+    d.insertAdjacentHTML('beforeend', `<div class="goalbox"><b>長い通路は武器になる！</b> ひよっこは${FT.freeSteps}マスより多く歩くと <b>つかれて攻撃が弱くなる</b>（汗のしずく、最大で×${FT.minMul}）。つづら折りや行き止まりで遠回りさせよう。</div>` +
+      `<p><b>ボス</b>はサビに囲まれても、${Math.round(BM.holdTicks / 10)}秒たつと <b>戦いながら押し進んでくる</b>。足止めだけでなく、通り道にサビを重ねて倒しきろう。</p>` +
+      `<p><b>チュータ</b>（斥候）は宝箱を見つけると、通路${CL.range}マス以内の仲間に${Math.round(CL.ticks / 10)}秒間だけ宝箱の場所を知らせる。</p>`);
+    d.insertAdjacentHTML('beforeend', `<p>職業は <b>枠の色</b> と <b>右下のバッジの形</b> で見分けよう（剣士＝丸・魔法使い＝ひし形・僧侶＝四角・斥候＝三角・重装＝六角）。ボスは大きくて <b style="color:#ff6a6a">赤い枠</b>＋王冠。</p><p>ひよっこを倒すと「目を回して帰っていった」。ハンマーが ${IC.reward.normal}（ボスは${IC.reward.boss}）もらえて、壁に養分が残る。ひよっこは${Math.round(IC.stamina / 10)}秒で やる気が切れて帰ってしまう（★2にならない）。</p>`);
+    for (const cv of d.querySelectorAll('canvas.cb')) {
+      const x = cv.getContext('2d'), cls = cv.dataset.cls, col = P.classes[cls].color;
+      x.fillStyle = col; R.badgeShape(x, cls, 22, 22, 15); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke();
+      x.translate(22, 22); R.drawMark(x, { warrior: 'sword', mage: 'star', priest: 'cross', scout: 'arrow', tank: 'shield', boss: 'crown' }[cls], 13);
+    }
+    pages.push(d);
+  }
+  // 4 宝箱と初代マイスター
+  {
+    const d = document.createElement('div'); d.className = 'slide';
+    const ch = document.createElement('canvas'); ch.width = 200; ch.height = 150; ch.className = 'chestpic';
+    const fl = F_IDS.map(k => { const sk = P.founders[k]; return `<div class="frow">${faceHTML(k)}<div><b style="color:${FOUNDER[k].color}">${FOUNDER[k].name}</b>「${sk.skill}」<br><small>${sk.desc}</small></div></div>`; }).join('');
+    const tanto = P.stages.map(sd => `S${sd.id} ${FOUNDER[sd.founder].name}`).join('・');
+    d.innerHTML = `<h3>④ 宝箱を守る</h3><div class="chestbox"></div>
+      <p><b>宝箱</b>の中には、初代マイスターの<b>図面</b>が入っている。ひよっこが宝箱を持ち上げて <b>入口まで運んだら負け</b>。運んでいる途中でも、そのひよっこを倒せば宝箱はその場に落ちて、<b>そこに置かれたまま</b>になる（宝箱は自分では動かない）。</p>
+      <p>「宝箱いどう」で、宝箱を通路の奥へ置こう。動かせるのは <b>準備中</b>と、ウェーブの合間（塔の中にひよっこがいないとき）だけ。</p>
+      <div class="goalbox"><b>いちばんのコツ：侵入中も壊せる！</b><br>ひよっこが来てからも、ハンマーで枠が光る壁を壊してサビを足し続けよう。ひよっこを倒すと ハンマーが もらえる（${P.intruderCommon.reward.normal}、ボス${P.intruderCommon.reward.boss}）。</div>
+      <p>★1 クリア　★2 全員倒す　★3 一度も宝箱をつかまれない</p>
+      <div class="goalbox"><b>侵入の前に「宝箱はここでいい？」</b><br>侵入開始を押したとき（準備時間が0になったときも、時間が止まって）カメラが宝箱へ移動して、入口からの通路の長さを教えてくれる。近すぎるときは「宝箱を動かす」で奥の通路へ。ポーズ画面の設定で、ウェーブの前に毎回たしかめることもできる。</div>
+      <h3>⑤ 初代マイスターのスキル</h3>
+      <p>この塔を建てた<b>初代マイスター</b>5人が、ステージごとに1人ずつ<b>「試練の担当」</b>になる。担当のスキルは<b>1ステージ1回</b>。侵入中に「スキル」ボタン（担当の顔）を押そう。</p>
+      ${fl}
+      <p><small>担当：${tanto}（S6は5人そろって「${P.founders.all.skill}」）。無限の試練では、ボスのウェーブでスキルがもどるたびに担当が交代する。</small></p>
+      <h3>⑥ キャンペーン（塔を引き継ぐ）</h3>
+      <p>「はじめから」で始まる本編は、ステージ1〜6を<b>1つの塔</b>で続けて遊ぶ。壊した通路・壁の養分・サビ（たまご・サナギも）・宝箱の場所は、そのまま次のステージへ。ステージをクリアするとリザルトで <b>のこりハンマー＋試練ボーナス（倒したひよっこ・サビの数）＋タイムボーナス</b> がもらえて、ステージの基本の分と合わせて次のステージのハンマーになる。</p>
+      <p>サビが${P.campaign.carry.maxTotal}匹より多いと、次のステージへ行くときに多すぎる分は部品にもどる（養分は壁へ）。少ないときは応援のハンマーがもらえる。ステージの合間には、通路のまわりの壁に養分がしみ出して、新しい鉱脈も見つかる。</p>
+      <p>負けたら、そのステージの<b>はじめ</b>からやり直せる。タイトルの「つづきから」で、止めたステージのはじめから遊べるよ。</p>
+      <p><b>ミニマップ</b>（左上）：塔全体の図。白い枠が今見ているところ。赤い点＝ひよっこ、青い点＝宝箱。タップでその場所へ移動できる。</p>
+      <p><b>無限の試練</b>：キャンペーンとは別のモード。ウェーブごとに新しい鉱脈が見つかり、使わない行き止まりの通路は少しずつ壁にもどって養分がたまる。じっくり育てよう！</p>`;
+    d.querySelector('.chestbox').appendChild(ch);
+    R.drawChest(ch.getContext('2d'), 100, 132, 110, 'idle', 0);
+    pages.push(d);
+  }
+  pages.forEach(p => sl.appendChild(p));
+  $('howDots').innerHTML = pages.map(() => '<span></span>').join('');
+}
+function howGo(i) {
+  const ps = document.querySelectorAll('#slides .slide');
+  howIdx = Math.max(0, Math.min(ps.length - 1, i));
+  ps.forEach((p, k) => p.classList.toggle('active', k === howIdx));
+  document.querySelectorAll('#howDots span').forEach((p, k) => p.classList.toggle('on', k === howIdx));
+  $('howPrev').disabled = howIdx === 0;
+  $('howNext').textContent = howIdx === ps.length - 1 ? 'とじる' : 'つぎへ';
+}
+function openHowto(from) { howFrom = from; show('howto'); howGo(0); }
+function closeHowto() { if (howFrom === 'game') { show('game'); } else show('title'); }
+
+// ---------------------------------------------------------------- イベント登録
+function bind() {
+  $('btnPlay').addEventListener('click', () => { audio(); SFX.tap(); show('select'); });
+  $('btnCont').addEventListener('click', () => { audio(); SFX.tap(); continueCampaign(); });
+  $('btnNew').addEventListener('click', () => { audio(); SFX.tap(); loadCamp();
+    if (camp) askConfirmT(`キャンペーンを<b>はじめから</b>遊ぶ？<br><small>いまのセーブ（ステージ${camp.snap.stage}）は消えるよ</small>`, 'はじめから', newCampaign);
+    else newCampaign(); });
+  $('btnHow').addEventListener('click', () => { SFX.tap(); openHowto('title'); });
+  // [v2.1] ものがたり：オープニングの会話をもう一度
+  $('btnStory').addEventListener('click', () => { SFX.tap(); talk(STORY.opening, null, { force: true }); });
+  $('talk').addEventListener('click', (e) => { if (e.target.id === 'tkSkip') { SFX.tap(); talkEnd(); return; } talkNext(); });
+  $('endOk').addEventListener('click', () => { SFX.tap(); closeEnding(); });
+  $('btnDemo').addEventListener('click', () => startStage(1, { ai: 'strategic', demo: true, speed: 2, skipIntro: true }));
+  // L9: 遊び方はスワイプでも進める
+  { let sx = null, sy = 0;
+    $('slides').addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; sx = t.clientX; sy = t.clientY; }, { passive: true });
+    $('slides').addEventListener('touchend', (e) => {
+      if (sx == null) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) howGo(howIdx + (dx < 0 ? 1 : -1));
+    }, { passive: true }); }
+  $('selBack').addEventListener('click', () => show('title'));
+  $('howBack').addEventListener('click', closeHowto);
+  $('howPrev').addEventListener('click', () => howGo(howIdx - 1));
+  $('howNext').addEventListener('click', () => { if (howIdx >= document.querySelectorAll('#slides .slide').length - 1) closeHowto(); else howGo(howIdx + 1); });
+
+  const cv = $('cv');
+  cv.addEventListener('pointerdown', onDown);
+  cv.addEventListener('pointermove', onMove);
+  cv.addEventListener('pointerup', onUp);
+  cv.addEventListener('pointercancel', onCancel);
+  cv.addEventListener('wheel', onWheel, { passive: false });
+  $('zIn').addEventListener('click', () => { SFX.tap(); zoomBy(1.35); });
+  $('zOut').addEventListener('click', () => { SFX.tap(); zoomBy(1 / 1.35); });
+  $('zFit').addEventListener('click', () => { SFX.tap(); zoomFit(); });
+  $('zMaster').addEventListener('click', () => { if (!g) return; SFX.tap(); const ma = g.master; panTo(ma.x, ma.y); });
+  cv.addEventListener('contextmenu', (e) => { e.preventDefault(); if (g) { clearTimeout(lpTimer); pdown = null; longPress(evCell(e)); } });
+
+  $('btnMove').addEventListener('click', () => { SFX.tap(); setMoveMode(!rend.moveMode); });
+  $('btnSkill').addEventListener('click', () => { if (g && C.useSkill(g).ok) { /* イベントで演出 */ } });
+  $('btnUndo').addEventListener('click', doUndo);
+  $('btnView').addEventListener('click', () => { SFX.tap(); rend.view = !rend.view; $('btnView').classList.toggle('on', rend.view); });
+  // [QA] 侵入開始を連打すると、同じ場所に出てくる「はやさ」が押されてしまうので 0.6秒は無視
+  $('btnSpeed').addEventListener('click', () => { if (performance.now() - goAt < 600) return; SFX.tap(); speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; });
+  // M2: 準備時間が多く残っているときは確認する（チュートリアルの「侵入開始」手順では確認しない）
+  $('btnGo').addEventListener('click', () => {
+    if (!g || g.status !== 'prep') return;
+    // [v2] 侵入開始を押したら、まず宝箱の位置を確認（「ここで侵入開始」で始まる）。AI・デモのときはそのまま
+    if (ai || demo) { C.startInvasion(g); SFX.tap(); goAt = performance.now(); return; }
+    openMasterConfirm('go');
+  });
+  $('btnPause').addEventListener('click', () => openPause());
+  $('pResume').addEventListener('click', () => closePause());
+  $('pRetry').addEventListener('click', () => askConfirm(campMode ? 'このステージを<b>はじめから</b>やり直す？<br><small>塔はステージが始まったときの状態にもどるよ</small>' : 'はじめから<b>やり直す</b>？<br><small>いまの塔は消えるよ</small>', 'やり直す', () => { closePause(); if (campMode) retryCampaignStage(); else startStage(stageId, ai ? { ai: ai.name, demo, speed, skipIntro: true } : {}); }));
+  $('pSelect').addEventListener('click', () => askConfirm(campMode ? '<b>タイトル</b>にもどる？<br><small>「つづきから」で このステージのはじめから遊べるよ</small>' : '<b>ステージ選択</b>にもどる？<br><small>いまの塔は消えるよ</small>', 'もどる', () => { closePause(); endTut(false); const cm = campMode; g = null; show(cm ? 'title' : 'select'); }));
+  $('swConfirm').addEventListener('click', () => { save.settings.confirmEveryWave = !save.settings.confirmEveryWave; persist(); syncSwitches(); });
+  $('mcGo').addEventListener('click', () => { SFX.tap(); masterConfirmGo(); });
+  $('mcMove').addEventListener('click', () => { SFX.tap(); masterConfirmMove(); });
+  $('mcBack').addEventListener('click', () => { SFX.tap(); closeMasterConfirm(); goAt = performance.now(); });
+  $('mvBack').addEventListener('click', () => { SFX.tap(); if (mconf) { mconf.moving = false; setMoveMode(false); $('mvbar').classList.remove('show'); showMasterConfirm(); } });
+  const mini = $('mini');
+  mini.addEventListener('pointerdown', (e) => { if (!g) return; e.preventDefault(); e.stopPropagation(); miniDown = true; try { mini.setPointerCapture(e.pointerId); } catch (er) { /* */ } miniGo(e, true); });
+  mini.addEventListener('pointermove', (e) => { if (miniDown) miniGo(e, false); });
+  mini.addEventListener('pointerup', () => { miniDown = false; });
+  mini.addEventListener('pointercancel', () => { miniDown = false; });
+  $('cfYes').addEventListener('click', () => { const f = confirmCb; closeConfirm(); if (f) f(); });
+  $('cfNo').addEventListener('click', () => closeConfirm());
+  $('pHow').addEventListener('click', () => { openHowto('game'); });
+  $('swCareful').addEventListener('click', () => { save.settings.careful = !save.settings.careful; persist(); syncSwitches(); });
+  $('swSound').addEventListener('click', () => { save.settings.sound = !save.settings.sound; persist(); syncSwitches(); });
+  $('sheetX').addEventListener('click', hideSheet);
+  $('intro').addEventListener('click', () => closeIntro());
+  $('tut').addEventListener('click', (e) => { if (e.target.id === 'tutSkip') { running = true; endTut(true); return; } if (tut && tut.step === 'during') endTut(true); });
+
+  $('rRetry').addEventListener('click', () => { if (campMode) retryCampaignStage(); else startStage(stageId, ai ? { ai: ai.name, demo, speed, skipIntro: true } : {}); });
+  $('rNext').addEventListener('click', () => {
+    if (campMode) { if (campNext) HOOKS.beforeNextStage(campNext, (sn) => startStage(sn.stage, { snapshot: sn, campaign: true, story: true })); return; }
+    if (unlocked(stageId + 1)) startStage(stageId + 1);
+  });
+  $('rSelect').addEventListener('click', () => { const cm = campMode; g = null; show(ai && demo || cm ? 'title' : 'select'); });
+  $('rRestart').addEventListener('click', () => askConfirmT('キャンペーンを<b>最初から</b>やり直す？<br><small>塔は消えて、ステージ1からになるよ</small>', '最初から', newCampaign));
+
+  window.addEventListener('resize', () => { if (cur === 'game') { fitCanvas(); placeTut(); placeSheet(); } if (cur === 'result') drawGraph(); });
+  // [ls] ページ自体のピンチ拡大・ダブルタップ拡大を止める（盤面のピンチはキャンバスで処理）
+  document.addEventListener('touchmove', (e) => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  document.addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && cur === 'game' && g && running && (g.status === 'prep' || g.status === 'invasion') && !AUTO) openPause(); });
+  // iOS のピンチ防止。ダブルタップ拡大は CSS の touch-action: manipulation で止める
+  // （H1: 以前の「300ms以内の touchend を preventDefault」は連打のクリックを消していたので削除）
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
+}
+// タイトル画面などゲーム画面の外での確認（#confirm はゲーム画面の中にあるので、一時的に外へ出して使う）
+function askConfirmT(html, okLabel, cb) {
+  const el = $('confirm'), outside = cur !== 'game';
+  const back = () => { $('cfNo').removeEventListener('click', back); if (outside) { $('game').appendChild(el); el.style.zIndex = ''; } };
+  if (outside) { $('app').appendChild(el); el.style.zIndex = 60; }
+  $('cfNo').addEventListener('click', back);
+  askConfirm(html, okLabel, () => { back(); cb(); });
+}
+// 確認ダイアログ（M2）
+let confirmCb = null, confirmPaused = false;
+function askConfirm(html, okLabel, cb) {
+  confirmCb = cb; $('cfMsg').innerHTML = html; $('cfYes').textContent = okLabel || 'はい';
+  confirmPaused = !paused; paused = true;
+  $('confirm').classList.add('show');
+}
+function closeConfirm() {
+  $('confirm').classList.remove('show');
+  if (confirmPaused && !$('pause').classList.contains('show')) paused = false;
+  confirmPaused = false; confirmCb = null;
+}
+// [pt] 縦持ちが基本・横持ちにも対応（向きの案内・自動ポーズは出さない）
+function syncSwitches() { $('swCareful').classList.toggle('on', !!save.settings.careful); $('swSound').classList.toggle('on', !!save.settings.sound); $('swConfirm').classList.toggle('on', !!save.settings.confirmEveryWave); }
+function openPause() {
+  if (!g) return; paused = true; syncSwitches();
+  // M1: ポーズ画面にも目標を表示
+  const sd = g.stageDef;
+  $('pGoal').innerHTML = `<b>${stageId === 'endless' ? '無限の試練' : `${campMode ? 'キャンペーン ' : ''}ステージ${stageId}　${sd.name}`}</b><br>${GOALS[stageId]}`;
+  $('pSelect').textContent = campMode ? 'タイトルへ' : 'ステージ選択へ';
+  $('pRetry').textContent = campMode ? 'このステージをやり直す' : 'やり直す';
+  $('pause').classList.add('show');
+}
+function closePause() { paused = false; $('pause').classList.remove('show'); }
+
+// ---------------------------------------------------------------- 起動
+function boot() {
+  bind();
+  buildHowto();
+  const ids = ['bg', 'title3'].concat(F_IDS.map(k => FOUNDER[k].img));
+  if (R.chestImgOn()) ids.push('chest');   // [v2.1] 宝箱の画像（スイッチが入っているときだけ）
+  for (const k in P.chars) ids.push(k);
+  // [foe] サビの画像を先に読み、読めたら遊び方（図鑑の絵）を描き直す。読めなかった種は図形のまま
+  R.loadImages(R.FOE_IDS, () => { const i = howIdx; buildHowto(); howGo(i); });
+  // [tile] 地形のタイル画像。読めたら盤面（Renderer が自分で描き直す）と遊び方の見本を描き直す。欠けたら図形のまま
+  R.loadTiles(() => { const i = howIdx; buildHowto(); howGo(i); });
+  R.loadImages(ids, () => {
+    if (AUTO) {
+      const st = Q.get('stage') === 'endless' ? 'endless' : Number(Q.get('stage') || 1);
+      startStage(st, { ai: AUTO, speed: Number(Q.get('speed') || 1), skipIntro: true });
+    }
+  });
+  if (!AUTO) show('title');
+  // [v2.1] ?debug=ending：エンディング（会話→記録の札）を直接見る。?debug=opening：オープニング
+  const DBG = Q.get('debug');
+  if (DBG === 'ending') talk(STORY.ending, () => showEnding(() => show('title')), { ending: true });
+  else if (DBG === 'opening') talk(STORY.opening);
+  requestAnimationFrame(frame);
+  // テスト用フック
+  window.__horisugi = { get game() { return g; }, startStage, show, get speed() { return speed; }, set speed(v) { speed = v; },
+    get tut() { return tut ? { step: tut.step, target: rend.tutCell } : null; },
+    // セル中心の画面座標（テスト用）
+    // [ls] 拡大・スクロールしているので、そのマスが画面の外なら見える所までスクロールしてから座標を返す
+    // [v2] 右の拡大ボタン・左上のミニマップにかからないよう、端から2.5マスあける
+    cellPt(x, y) { if (rend.vw) { rend.ensureVisible(x, y, 2.5); if (tut && g && rend.tutCell === y * g.W + x) placeTut(); } const r = $('cv').getBoundingClientRect(), p = rend.cellPt(x, y); return [r.left + p[0], r.top + p[1]]; },
+    cellPtRaw(x, y) { const r = $('cv').getBoundingClientRect(), p = rend.cellPt(x, y); return [r.left + p[0], r.top + p[1]]; },
+    get cam() { return rend ? { S: rend.S, s: rend.s, camX: rend.camX, camY: rend.camY, vw: rend.vw, vh: rend.vh, range: rend.zoomRange() } : null; },
+    center(x, y) { rend.centerOn(x, y); return this.cellPtRaw(x, y); },
+    zoomFit, setZoom(S, px, py) { rend.zoomAt(S, px == null ? rend.vw / 2 : px, py == null ? rend.vh / 2 : py); rend.commitZoom(); syncZoomBtns(); if (tut) placeTut(); },
+    get cell() { return rend ? rend.S : 0; }, get save() { return save; },
+    // [v2] キャンペーン・宝箱の確認・ミニマップのテスト用
+    get camp() { return camp; }, get campMode() { return campMode; }, get holding() { return holding; }, get mconf() { return mconf ? { why: mconf.why, moving: mconf.moving } : null; },
+    get talk() { return talkQ ? { i: talkQ.i, n: talkQ.lines.length, who: talkQ.lines[talkQ.i][0] } : null; }, talkNext, talkEnd, STORY, FOUNDER, showEnding,
+    get rend() { return rend; }, newCampaign, continueCampaign, hooks: HOOKS, get running() { return running; },
+    setAI(name) { ai = name ? A.create(name, g) : null; },
+    runTicks(n) { for (let i = 0; i < n && g && (g.status === 'prep' || g.status === 'invasion'); i++) { if (ai && g.tick % 10 === 0) ai.think(g); C.step(g); if (g.events.length > 1500) handleEvents(performance.now()); } handleEvents(performance.now()); },
+    miniRect() { const r = $('mini').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; },
+    miniPt(x, y) { const r = $('mini').getBoundingClientRect(); return miniMap ? [r.left + miniMap.ox + (x + .5) * miniMap.k, r.top + miniMap.oy + (y + R.SKY + .5) * miniMap.k] : null; } };
+}
+boot();
+})();

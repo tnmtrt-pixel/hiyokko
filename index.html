@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0d1630">
+<meta name="robots" content="noindex, nofollow">
+<title>マイスターの塔3 ひよっこのくせになまいきだ</title>
+<meta name="description" content="初代マイスターになって、無限の塔で宝箱（図面）を守る試練のゲーム">
+<link rel="icon" href="img/icon.png">
+<link rel="apple-touch-icon" href="img/icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- タイトル -->
+  <section id="title" class="screen">
+    <!-- [pt] タイトル画像 title3.webp（ロゴは画像に描かれている）。うしろにぼかした同じ絵を敷く -->
+    <div class="tblur"></div>
+    <div class="tbg" role="img" aria-label="マイスターの塔3 ひよっこのくせになまいきだ"></div>
+    <div class="tshade"></div>
+    <h1 class="sr">マイスターの塔3 ひよっこのくせになまいきだ</h1>
+    <img class="wave-takumi" src="img/founder/soul.webp" alt="">
+    <div class="menu">
+      <!-- [v2] 本編は1本のキャンペーン（S1→S6 で塔を引き継ぐ）。セーブがあれば「つづきから」 -->
+      <button class="btn gold big" id="btnCont">つづきから<small id="contInfo"></small></button>
+      <button class="btn big" id="btnNew">はじめから</button>
+      <div class="row">
+        <button class="btn" id="btnPlay">ステージ</button>
+        <button class="btn" id="btnHow">遊び方</button>
+        <button class="btn" id="btnStory">ものがたり</button>
+      </div>
+      <button class="demo" id="btnDemo">デモを見る（AIが自動でプレイ）</button>
+    </div>
+    <div class="ver">v2.1</div>
+  </section>
+
+  <!-- ステージ選択 -->
+  <section id="select" class="screen bgdark">
+    <div class="topbar">
+      <button class="btn ghost" id="selBack">もどる</button>
+      <h2>ステージをえらぶ<small class="selsub">クリアしたステージを1つだけ遊ぶ（新しい塔で）・無限の試練</small></h2>
+    </div>
+    <div class="scroll" id="stageList"></div>
+  </section>
+
+  <!-- ゲーム -->
+  <section id="game" class="screen">
+    <!-- [pt] 縦画面が基本：上端に細いステータス帯／盤面（最大）／下端に操作ボタンを横一列。横画面では右に縦一列 -->
+    <div class="hud">
+      <div class="sname" id="hudName"></div>
+      <div class="phase" id="hudPhase"></div>
+      <div class="foes" id="hudFoes"></div>
+      <div class="pop" id="hudPop"></div>
+    </div>
+    <div class="gbody">
+    <div class="field" id="field">
+      <canvas id="cv"></canvas>
+      <!-- [v2] ミニマップ：全体図＋見ている範囲の枠。タップでその場所へ。ひよっこ（赤）・宝箱（青）の点 -->
+      <canvas id="mini" aria-label="ミニマップ"></canvas>
+      <div class="power" id="hudPower" title="ハンマー（壁を壊す力。壁1・岩3）">
+        <svg width="24" height="24" viewBox="0 0 24 24"><path d="M11 10l9 11" stroke="#b07a3a" stroke-width="3" stroke-linecap="round"/><rect x="2" y="4" width="13" height="7" rx="1.5" transform="rotate(40 8.5 7.5)" fill="#cfd8e8" stroke="#56607a" stroke-width="1"/></svg>
+        <span class="pl">ハンマー</span><span id="hudPowerV">0</span>
+      </div>
+      <div class="zoom" id="zoomBox">
+        <button class="zb" id="zIn" aria-label="拡大">＋</button>
+        <button class="zb" id="zOut" aria-label="縮小">－</button>
+        <button class="zb small" id="zFit" aria-label="全体表示">全体</button>
+        <button class="zb small" id="zMaster" aria-label="宝箱の場所へ">宝箱</button>
+      </div>
+      <div class="edgewarn" id="edgewarn"></div>
+      <div class="flash" id="flash"></div>
+      <div class="warnmsg" id="warnmsg">宝箱がつかまった！</div>
+      <div class="toast" id="toast"></div>
+      <div class="cutin" id="cutin"><div class="band"></div><img alt=""><div class="team"></div><div class="line"></div></div>
+    </div>
+    <div class="bottombar">
+      <button class="bb pause" id="btnPause" aria-label="一時停止">
+        <svg viewBox="0 0 22 22"><rect x="5" y="4" width="4" height="14" rx="1" fill="#fff"/><rect x="13" y="4" width="4" height="14" rx="1" fill="#fff"/></svg>ポーズ</button>
+      <button class="bb" id="btnMove">
+        <svg viewBox="0 0 24 24"><path d="M3 10h18v10H3z" fill="#9a5a26" stroke="#3a2210" stroke-width="1.2"/><path d="M3 10c0-4 3-6 9-6s9 2 9 6z" fill="#b8702e" stroke="#3a2210" stroke-width="1.2"/><path d="M6 6.5v13.5M18 6.5v13.5" stroke="#9aa6b8" stroke-width="2"/><rect x="10" y="9" width="4" height="5" rx="1" fill="#ffd34a" stroke="#6a4a00"/></svg>宝箱いどう</button>
+      <button class="bb undo" id="btnUndo" aria-label="直前の壊しをもどす">
+        <svg viewBox="0 0 24 24"><path d="M9 5L3 10l6 5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 10h10a6 6 0 0 1 0 12h-3" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>もどす</button>
+      <button class="bb skill" id="btnSkill">
+        <svg viewBox="0 0 24 24"><path d="M12 2l3 7 7 .6-5.3 4.7 1.7 7.2L12 17.8 5.6 21.5l1.7-7.2L2 9.6 9 9z" fill="#fff6c8" stroke="#7a4a00"/></svg>スキル</button>
+      <button class="bb" id="btnView">
+        <svg viewBox="0 0 24 24"><path d="M2 12c3-5 7-7 10-7s7 2 10 7c-3 5-7 7-10 7s-7-2-10-7z" fill="none" stroke="#fff" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="#5ad0ff"/><circle cx="12" cy="12" r="1.5" fill="#e08a2c"/></svg>養分</button>
+      <button class="bb" id="btnSpeed"><span class="spd" id="spdV">×1</span>はやさ</button>
+      <button class="bb go" id="btnGo">侵入<br>開始</button>
+    </div>
+    </div>
+    <div class="sheet" id="sheet">
+      <canvas class="ic" id="sheetIc" width="112" height="112"></canvas>
+      <div class="tx" id="sheetTx"></div>
+      <button class="iconbtn x" id="sheetX" aria-label="とじる">
+        <svg width="18" height="18" viewBox="0 0 18 18"><path d="M4 4l10 10M14 4L4 14" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg></button>
+    </div>
+    <div class="tut" id="tut"><div class="bub"><img src="img/founder/kura.webp" alt=""><span class="step" id="tutStep"></span><span id="tutTx"></span><span class="nx" id="tutNx">タップでつぎへ</span><button class="skip" id="tutSkip">スキップ</button></div></div>
+
+    <!-- [v2] 宝箱の位置の確認（侵入の前）。盤面の下に小さく出して、宝箱が見えるようにする。[v2.1] 置き直すのは初代マイスター -->
+    <div class="mconf" id="mconf"><div class="mpanel">
+      <div class="mt">宝箱はここでいい？</div>
+      <div class="md" id="mcDist"></div>
+      <div class="mw" id="mcWarn"></div>
+      <div class="row2">
+        <button class="btn ghost" id="mcMove">宝箱を動かす</button>
+        <button class="btn gold" id="mcGo">ここで侵入開始</button>
+      </div>
+      <button class="mback" id="mcBack">まだ準備する（もどる）</button>
+    </div></div>
+    <div class="mvbar" id="mvbar"><span>通路をタップして宝箱を動かそう（すぐ動く）</span><button class="btn ghost" id="mvBack">もどる</button></div>
+
+    <div class="overlay intro" id="intro"><div class="panel">
+      <h3 id="introName"></h3>
+      <p id="introPower"></p>
+      <div class="goal" id="introGoal"></div>
+      <div class="tapstart">タップでスタート</div>
+    </div></div>
+
+    <div class="overlay" id="pause"><div class="panel">
+      <h3>一時停止</h3>
+      <div class="goal pgoal" id="pGoal"></div>
+      <div class="col">
+        <button class="btn gold" id="pResume">つづける</button>
+        <div class="toggle">慎重モード（1回目で選ぶ・2回目で壊す。はじめはOFF）<button class="sw" id="swCareful" aria-label="慎重モード"></button></div>
+        <div class="toggle">効果音<button class="sw" id="swSound" aria-label="効果音"></button></div>
+        <div class="toggle">ウェーブの前に毎回 宝箱の位置を確認（OFF：各ステージの最初だけ）<button class="sw" id="swConfirm" aria-label="毎ウェーブ確認"></button></div>
+        <button class="btn ghost" id="pHow">遊び方を見る</button>
+      </div>
+      <div class="row2 sep">
+        <button class="btn ghost" id="pRetry">やり直す</button>
+        <button class="btn ghost" id="pSelect">ステージ選択へ</button>
+      </div>
+    </div></div>
+
+    <div class="overlay confirm" id="confirm"><div class="panel">
+      <p id="cfMsg"></p>
+      <div class="row2">
+        <button class="btn ghost" id="cfNo">もどる</button>
+        <button class="btn gold" id="cfYes">はい</button>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- リザルト -->
+  <section id="result" class="screen bgdark">
+    <div class="scroll" style="padding:0">
+      <div class="big">
+        <h2 id="rTitle"></h2>
+        <div class="rstars" id="rStars"></div>
+      </div>
+      <div class="rtak" id="rTak"><div class="rface" id="rFace"></div><div class="say" id="rSay"></div></div>
+      <div class="rhints" id="rHints"></div>
+      <div class="rcamp" id="rCamp"></div>
+      <div class="rstats" id="rStats"></div>
+      <div class="rscore" id="rScore"></div>
+      <div class="graphbox"><div class="gt">サビたちの数のうつりかわり</div><canvas id="graph"></canvas><div class="legend" id="legend"></div></div>
+      <div class="rbtns">
+        <button class="btn" id="rRetry">もう一度</button>
+        <button class="btn gold" id="rNext">次へ</button>
+        <button class="btn ghost" id="rSelect">ステージ選択</button>
+        <button class="btn ghost" id="rRestart">キャンペーンを最初から</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 遊び方 -->
+  <section id="howto" class="screen bgdark">
+    <div class="topbar">
+      <button class="btn ghost" id="howBack">もどる</button>
+      <h2>遊び方</h2>
+    </div>
+    <div class="slides" id="slides"></div>
+    <div class="pager">
+      <button class="btn ghost" id="howPrev">まえへ</button>
+      <div class="dots" id="howDots"></div>
+      <button class="btn ghost" id="howNext">つぎへ</button>
+    </div>
+  </section>
+
+  <!-- [v2.1] 会話ウィンドウ（初代マイスター5人のかけあい）。タップで次へ・スキップ可 -->
+  <div class="talk" id="talk">
+    <img class="fig" id="tkFig" alt="">
+    <div class="tbox">
+      <div class="tface" id="tkFace"></div>
+      <div class="tname" id="tkName"></div>
+      <div class="ttext" id="tkText"></div>
+      <div class="tnx"><span id="tkPage"></span>　タップでつぎへ ▶</div>
+      <button class="tskip" id="tkSkip">スキップ</button>
+    </div>
+  </div>
+
+  <!-- [v2.1] エンディングの札（塔2の記録の言葉につながる） -->
+  <div class="overlay ending" id="ending"><div class="panel">
+    <div class="efig"></div>
+    <div class="etitle">図面を、たくされた。</div>
+    <div class="erec">この塔は、わたしたちが建てた。<br>ひとりでは、建てられなかった。<br>わたしたちの技を、陣に刻んだ。<br>陣は、止まらずに伸びていく。<br><b>——未来の職人へ、続きをたのむ。</b><br><span class="esign">初代マイスター</span></div>
+    <div class="enext">おわり　～ マイスターの塔2 へ つづく ～</div>
+    <div class="col"><button class="btn gold" id="endOk">つづける</button></div>
+  </div></div>
+
+</div>
+<script src="core.js"></script>
+<script src="ai.js"></script>
+<script src="render.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
