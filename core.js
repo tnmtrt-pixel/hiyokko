@@ -46,7 +46,6 @@ const PARAMS = {
     // [pr] 鉄と電力が両方多い土（混合鉱脈）は、多いほうの系統が生まれる（同じなら鉄の系統）。専用の いきもの は廃止
   },
   monsterCommon: {
-    deathSpread: { mode:'cross', reach:3, rounds:3 },   // [v2.5] 死んだときの養分：十字に3マス・通路に落ちた分は消える（null で旧方式）
     capTotal: 160,       // いきもの 全体の上限（種ごとの上限は monsters[id].cap）  [v2] 大マップ 80→110
     eatBelow: 80,        // まんぷく度がこれ未満なら食べる
     eatCd: 30,
@@ -73,7 +72,7 @@ const PARAMS = {
     // サビスライム（生産者・運び屋）：壁を壊すと「サビの芽」（sprout：動けない・戦えない幼体）で生まれ、sprout.ticks で成体。
     //   まわりの壁から鉄分を吸って体にため（absorb）、移動先の壁に吐き出して鉄分を運ぶ（deposit）。体の鉄分が一定で分裂（split）
     sabigoro: { name:'サビスライム', line:'iron', tier:1,
-      hp:7,   atk:1, atkCd:15, range:1, moveTicks:8,  life:600,  cap:44,   // [v2.5] 寿命 900→600（たまりすぎ対策）
+      hp:7,   atk:1, atkCd:15, range:1, moveTicks:8,  life:900,  cap:44,
       hunger:null, aggro:0,
       sprout:{ ticks:60, hp:3 },
       absorb:{ every:20, fromMin:1, fromMax:3, bodyBelow:6 },
@@ -914,27 +913,6 @@ function pushOut(g, x, y, ir, ch) {
 // 死亡時の返却：上下左右（入らなければ距離2まで）の土のうち値の高い所へ優先して1ずつ
 function returnNutrients(g, x, y, ir, ch) {
   const max = g.P.soil.max, MC = g.P.monsterCommon;
-  // [v2.5] 原作どおり：上下左右それぞれ reach マス以内（十字）に1マス1ずつ配る。そこが通路・岩盤なら、その1は消える。
-  //        通路を広げるほど土が減り、養分が失われやすい（広間にしすぎると生態系がやせる）。
-  const DS = MC.deathSpread;
-  if (DS && DS.mode === 'cross') {
-    const cells = [];
-    for (let d = 1; d <= DS.reach; d++) for (let k = 0; k < 4; k++) cells.push([x + DX[k] * d, y + DY[k] * d]);
-    const spread = (arr, amt) => {
-      let lost = 0;
-      for (let round = 0; amt > 0 && round < (DS.rounds || 3); round++) {
-        for (const [cx, cy] of cells) {
-          if (amt <= 0) break;
-          amt--;
-          if (soilOK(g, cx, cy)) { const i = cy * g.W + cx; if (arr[i] < max) arr[i]++; else lost++; }
-          else lost++;
-        }
-      }
-      return lost + amt;
-    };
-    g.stats.nutrientLost += spread(g.iron, ir) + spread(g.charge, ch);
-    return;
-  }
   const R = Math.max(MC.depositSearchRadius, MC.depositFallbackRadius || 0);
   const give = (arr, amt) => {
     if (amt <= 0) return 0;
