@@ -1536,6 +1536,20 @@ function intruderStats(P, cid, lv, hpMul, atkMul) {
     atk: base.atk * (1 + G.atk * k) * (atkMul == null ? 1 : atkMul),
     pdef: (base.pdef || 0) + dAdd, mdef: (base.mdef || 0) + dAdd, spd: Math.round(60 / base.moveTicks) };
 }
+// [v2.5] 同じキャラが同時に塔の中にいるときは、同じ職業の別のキャラに入れかえる（ボスは入れかえない）。
+// 倒されて帰ったキャラが後のウェーブでまた来る（リベンジ）のはOK。候補は無限の試練の職業別リスト。
+function noDupUnit(g, cid) {
+  const P = g.P, ch = P.chars[cid];
+  if (!ch || ch.cls === 'boss') return cid;
+  const here = new Set();
+  for (const o of g.intruders) if (alive(o)) here.add(o.cid);
+  for (const o of g.pending) if (o.isIntruder) here.add(o.cid);
+  if (!here.has(cid)) return cid;
+  const pool = ((P.endless && P.endless.pool && P.endless.pool[ch.cls]) || []).filter(c => P.chars[c] && !here.has(c));
+  if (!pool.length) return cid;
+  return pool[Math.floor(g.rng() * pool.length)];
+}
+
 function makeIntruder(g, cid, hpMul, atkMul, lv) {
   const P = g.P, ch = P.chars[cid];
   const S = intruderStats(P, cid, lv, hpMul, atkMul), base = S.base, isBoss = S.isBoss;
@@ -2155,6 +2169,7 @@ function step(g) {
     const invT = g.tick - g.invasionStart;
     while (g.waveQueue.length && g.waveQueue[0].at <= invT) {
       const q = g.waveQueue.shift();
+      q.unit = noDupUnit(g, q.unit);   // [v2.5] 塔の中に同じキャラが2人いないようにする
       const it = makeIntruder(g, q.unit, q.hpMul, q.atkMul, q.lv);
       it.wave = q.wave;
       g.pending.push(it);
