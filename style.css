@@ -149,6 +149,7 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 .hud .foe i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid #fff; }
 .hud .foe em { display: inline-block; width: 30px; height: 5px; border-radius: 3px; background: rgba(0,0,0,.6); overflow: hidden; }
 .hud .foe em u { display: block; height: 100%; background: #ff7a5a; }
+.hud .foe .hpn { font-weight: 900; font-variant-numeric: tabular-nums; margin-left: 4px; text-shadow: 0 1px 2px #000; }
 .hud .foe.boss { background: rgba(200,30,30,.35); }
 .hud .foe.grab { background: rgba(255,40,40,.7); }
 .hud .pop { flex: none; font-weight: 800; color: #b8f0a0; }

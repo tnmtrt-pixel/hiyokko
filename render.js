@@ -460,6 +460,16 @@ function hpBar(x, cx, top, w, k, col) {
   x.fillRect(cx - w / 2, top, w * Math.max(0, k), 3);
 }
 
+function hpNum(x, cx, by, s, hp, max) {
+  const k = hp / max, v = Math.max(0, Math.ceil(hp));
+  const fs = Math.max(10, Math.min(18, s * .42));
+  x.font = `900 ${fs}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+  x.lineJoin = 'round'; x.lineWidth = Math.max(2.5, fs * .28); x.strokeStyle = 'rgba(0,0,0,.85)';
+  x.strokeText(v, cx, by + fs * .3);
+  x.fillStyle = k > .5 ? '#7dff8a' : k > .25 ? '#ffd24a' : '#ff6a5a';
+  x.fillText(v, cx, by + fs * .3);
+}
+
 // ---------------------------------------------------------------- [tile] 地形タイル画像
 // 画像生成で作った 192×192 のタイル。全部読めたときだけタイルで描き、1枚でも欠けたら今までの図形で描く（フォールバック）
 const TILE_NAMES = ['soil0', 'iron1', 'iron2', 'iron3', 'charge1', 'charge2', 'charge3', 'mix3', 'rock', 'bedrock',
@@ -1146,7 +1156,7 @@ Renderer.prototype.draw = function (rt, now) {
     if (it.state === 'grab') bob = Math.sin(now * .05) * 1.5;
     drawIntruder(x, it, cx + bob, cy, s, now, true);
     this.hits.push({ x: cx + this.ox, y: cy, tg: { id: it.id } });
-    hpBar(x, cx, cy - s * (it.isBoss ? 1.02 : .78), s * .9, it.hp / it.maxHp, '#ff7a5a');
+    hpNum(x, cx, cy - s * (it.isBoss ? 1.02 : .78), s, it.hp, it.maxHp);   // ひよっこのHPは数字で表示
     if (it.state === 'grab' || it.state === 'carry') {
       if (it.state === 'carry') drawChest(x, cx, cy - s * .38, s * .8, 'carried', now);   // [v2.1] 宝箱を頭の上に持ち上げて運ぶ
       x.fillStyle = '#ff3a3a'; x.font = `900 ${s * .8}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'alphabetic';

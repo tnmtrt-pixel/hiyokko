@@ -597,7 +597,7 @@ function updateHud() {
     const its = g.intruders.filter(it => it.hp > 0 && !it.gone);
     const html = its.slice(0, 8).map(it => {
       const col = it.isBoss ? '#f0c040' : P.classes[it.cls].color, hp = Math.max(0, Math.round(100 * it.hp / it.maxHp));
-      return `<span class="foe${it.isBoss ? ' boss' : ''}${it.state === 'grab' || it.state === 'carry' ? ' grab' : ''}"><i style="background:${col}"></i>${it.name}<em><u style="width:${hp}%"></u></em></span>`;
+      return `<span class="foe${it.isBoss ? ' boss' : ''}${it.state === 'grab' || it.state === 'carry' ? ' grab' : ''}"><i style="background:${col}"></i>${it.name}<b class="hpn" style="color:${hp > 50 ? '#7dff8a' : hp > 25 ? '#ffd24a' : '#ff6a5a'}">♥${Math.max(0, Math.ceil(it.hp))}</b></span>`;
     }).join('') + (its.length > 8 ? `<span class="foe">ほか${its.length - 8}人</span>` : '');
     setText('hudFoes', html);
   }
