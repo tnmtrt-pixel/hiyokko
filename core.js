@@ -20,7 +20,7 @@ const PARAMS = {
   // [v2] 横長の大きな地下（原作のような広さ）。入口は上端の中央（w の半分）。両端の列と最下段は岩盤。
   //      entrance / preDug / masterStart は null なら w,h から自動（gridInfo）。小さい盤面のテストは grid.w/h を変えるだけでよい
   grid: {
-    w: 56, h: 36,
+    w: 100, h: 70,   // [v2.5] 依頼者の要望で 56×36 → 100×70（約3.5倍）
     entrance: null, preDug: null, masterStart: null, preDugLen: 3,
   },
   soil: {
@@ -46,7 +46,7 @@ const PARAMS = {
     // [pr] 鉄と電力が両方多い土（混合鉱脈）は、多いほうの系統が生まれる（同じなら鉄の系統）。専用の いきもの は廃止
   },
   monsterCommon: {
-    capTotal: 110,       // いきもの 全体の上限（種ごとの上限は monsters[id].cap）  [v2] 大マップ 80→110
+    capTotal: 160,       // いきもの 全体の上限（種ごとの上限は monsters[id].cap）  [v2] 大マップ 80→110
     eatBelow: 80,        // まんぷく度がこれ未満なら食べる
     eatCd: 30,
     bodyMax: 18,         // body.iron / body.charge それぞれの上限
@@ -72,7 +72,7 @@ const PARAMS = {
     // サビスライム（生産者・運び屋）：壁を壊すと「サビの芽」（sprout：動けない・戦えない幼体）で生まれ、sprout.ticks で成体。
     //   まわりの壁から鉄分を吸って体にため（absorb）、移動先の壁に吐き出して鉄分を運ぶ（deposit）。体の鉄分が一定で分裂（split）
     sabigoro: { name:'サビスライム', line:'iron', tier:1,
-      hp:7,   atk:1, atkCd:15, range:1, moveTicks:8,  life:900,  cap:30,
+      hp:7,   atk:1, atkCd:15, range:1, moveTicks:8,  life:900,  cap:44,
       hunger:null, aggro:0,
       sprout:{ ticks:60, hp:3 },
       absorb:{ every:20, fromMin:1, fromMax:3, bodyBelow:6 },
@@ -81,7 +81,7 @@ const PARAMS = {
     // ボルトワーム：幼虫→（eatenTotal 食べる）→サナギ→成虫（adult：大きく強い・中堅の壁役）。成虫だけが卵を産む。
     //   食べる：サビスライム（芽も）と、サビ犬の卵（eatsEgg）
     nejimushi:{ name:'ボルトワーム', line:'iron', tier:2,
-      hp:18,  atk:3, atkCd:10, range:1, moveTicks:5,  life:1600, cap:18,
+      hp:18,  atk:3, atkCd:10, range:1, moveTicks:5,  life:1600, cap:27,
       hunger:{ start:60, ticks:6, starveTicks:10 }, aggro:3,
       eats:{ sabigoro:40 }, eatsEgg:{ tokage:60 },
       adult:{ hp:44, atk:6, pdef:1, moveTicks:6, size:1.25 },
@@ -91,7 +91,7 @@ const PARAMS = {
     //   巣（nest）：気に入った広さ（まわり3×3の通路が room 以上の部屋、または行き止まり）でだけ卵を産む。巣の場所が無いと増えない。
     //   ひよっこを見つける（aggro マス以内）と足が速くなる（dashMul）
     tokage:   { name:'サビ犬', line:'iron', tier:3,
-      hp:60,  atk:7, pdef:1, atkCd:12, range:1, moveTicks:6,  life:2400, cap:9,
+      hp:60,  atk:7, pdef:1, atkCd:12, range:1, moveTicks:6,  life:2400, cap:13,
       hunger:{ start:70, ticks:8, starveTicks:10 }, aggro:5, dashMul:0.5,
       eats:{ nejimushi:50 },
       nest:{ room:7, deadEnd:true, search:8 },
@@ -99,7 +99,7 @@ const PARAMS = {
     // 火花小鬼（電気の運び屋）：壁の電力を吸い（absorb）、運んで吐き出し（deposit）、たまると分裂。
     //   攻撃（魔法）でひよっこの MP を drainMp 減らす（魔法使い・僧侶に強い）
     hibana:   { name:'火花小鬼', line:'charge', tier:1,
-      hp:5,   atk:2, magic:true, drainMp:4, atkCd:10, range:1, moveTicks:3,  life:600,  cap:22,
+      hp:5,   atk:2, magic:true, drainMp:4, atkCd:10, range:1, moveTicks:3,  life:600,  cap:33,
       hunger:null, aggro:0,
       absorb:{ every:30, fromMin:1, fromMax:9, bodyBelow:8 },
       deposit:{ bodyAtLeast:5, chance:0.4, toMin:2, toMax:5 },
@@ -108,7 +108,7 @@ const PARAMS = {
     //   火花小鬼・ボルトワームを食べる。体の電力が breed.chargeAtLeast たまると卵を産む（増える）。
     //   体の鉄分が flicker.ironAtLeast 以上だと「ちらつき光」：となりのひよっこを ticks のあいだ動けなくする（cd ごと）
     lamp:     { name:'サビ電灯', line:'charge', tier:2,
-      hp:14,  atk:6, magic:true, atkCd:14, range:3, moveTicks:5,  life:1500, cap:15,
+      hp:14,  atk:6, magic:true, atkCd:14, range:3, moveTicks:5,  life:1500, cap:22,
       hunger:{ start:60, ticks:7, starveTicks:10 }, aggro:0,
       eats:{ hibana:35, nejimushi:45 },
       breed:{ chargeAtLeast:10, satietyAtLeast:50, eggTicks:60, eggHp:8, satietyCost:30 },
@@ -117,7 +117,7 @@ const PARAMS = {
     // サビゴーレム（切り札）：電気の鉱脈を壊すと生まれる（まれ）。サビ犬・サビ電灯を食べる。まわり1マスをまとめて殴る（物理）。
     //   戦ってHPが layEgg.hpBelow を切ると、卵を産んで倒れる。卵の強さ（boost）は体の鉄分＋電力で決まる
     golem:    { name:'サビゴーレム', line:'charge', tier:3,
-      hp:120, atk:9, pdef:2, atkCd:20, range:1, moveTicks:12, life:3000, cap:5, aoe:true,
+      hp:120, atk:9, pdef:2, atkCd:20, range:1, moveTicks:12, life:3000, cap:7, aoe:true,
       hunger:{ start:100, ticks:20, starveTicks:15 }, aggro:2,
       eats:{ tokage:60, lamp:50 },
       layEgg:{ hpBelow:0.3, eggTicks:120, eggHp:30, boostPer:0.02, boostMax:1.6 } },
@@ -249,7 +249,7 @@ const PARAMS = {
     //   maxTotal をこえた分は、段の低い・年をとった順に「部品にもどる」（体の養分は土へ返す）
     //   minTotal より少なければ、足りない1匹につき powerPerMissing のほりパワーを「応援」として足す
     //   ageKeep：引き継いだ いきもの の年齢をこの割合にもどす（次のステージの始めに寿命でいっせいに減らないように）
-    carry: { maxTotal: 70, minTotal: 8, powerPerMissing: 2, ageKeep: 0.5, satietyMin: 60, healFull: true },
+    carry: { maxTotal: 100, minTotal: 8, powerPerMissing: 2, ageKeep: 0.5, satietyMin: 60, healFull: true },
     // リザルトのボーナス（ほりパワー）：次のステージのほりパワー ＝ のこり ＋ 工房ボーナス ＋ タイムボーナス ＋ 応援 ＋ stages[].carryDig
     bonus: { killPower: 1, monsterPer: 5, monsterPower: 1, monsterPowerMax: 8, timePowerMax: 6, starPower: 1 },
     // スコア：のこりほりパワー×digLeft ＋ 撃破×kill ＋ いきもの×monster ＋ ★×star ＋ タイム（parSec より早いほど、1秒 timePerSec）
