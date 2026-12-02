@@ -52,6 +52,23 @@ function loadImages(ids, done) {
     im.src = 'img/' + id + '.webp';
   }
 }
+// [v2.3] UIアイコン（依頼者の画像 img/ui/*.webp）。アイコンはここ1か所で管理する。
+//   UI_ICONS の名前だけ読む（無い名前は読まない＝404を出さない）。読めなかったら uiIcon() は null → 呼ぶ側は今までの Canvas/SVG の絵で描く
+const UI_ICONS = ['hammer', 'hammer_bag', 'pickhammer', 'recover', 'levelup', 'chest', 'chest_open', 'chest_move', 'scroll', 'blueprint',
+  'egg_iron', 'egg_charge', 'pupa', 'pause', 'fast', 'eye', 'undo', 'zoom', 'cls_warrior', 'cls_mage', 'cls_priest', 'cls_scout', 'cls_tank', 'cls_boss'];
+const UI_ICON_ON = !/[?&]uiimg=0/.test((typeof location !== 'undefined' && location.search) || '');   // ?uiimg=0 で画像を使わない（フォールバックの確認用）
+function loadUiIcons(done) { if (!UI_ICON_ON) { done && done(); return; } loadImages(UI_ICONS.map(n => 'ui/' + n), done); }
+function uiIcon(name) { return IMG['ui/' + name] || null; }
+function uiIconURL(name) { return uiIcon(name) ? 'img/ui/' + name + '.webp' : null; }
+const UI_CACHE = {};
+function uiSprite(name, px) {   // 縮小ずみ（盤面で毎フレーム192pxから縮めない）
+  const im = uiIcon(name); if (!im) return null;
+  px = Math.max(8, Math.round(px));
+  const key = name + ':' + px;
+  let cv = UI_CACHE[key];
+  if (!cv) { cv = document.createElement('canvas'); cv.width = cv.height = px; const x = cv.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, px, px); UI_CACHE[key] = cv; }
+  return cv;
+}
 // キャラの顔アイコン（丸く切り抜き）を作ってキャッシュ
 function headIcon(cid, size) {
   size = size || 96;
@@ -284,6 +301,8 @@ function drawMonster(x, kind, cx, cy, s, m, t, mv) {
 function drawEgg(x, kind, s, t, id) {
   const line = C.PARAMS.monsters[kind].line;
   x.rotate(Math.sin(t * 0.008 + id) * 0.15);
+  const sp = uiSprite(line === 'iron' ? 'egg_iron' : 'egg_charge', s * .72 * (window.devicePixelRatio || 1));   // [v2.3] 卵の画像
+  if (sp) { const w = s * .72; x.drawImage(sp, -w / 2, -w / 2, w, w); return; }
   const r = s * 0.2;
   x.fillStyle = line === 'iron' ? '#b8c0cc' : '#8fe0ff';
   x.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + Math.PI / 6; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); x.fill();
@@ -302,6 +321,8 @@ function drawPupa(x, kind, s, t, m) {
     x.fillStyle = '#ffe14a'; x.beginPath(); x.moveTo(s * .04, -s * .14); x.lineTo(-s * .06, s * .02); x.lineTo(0, s * .02); x.lineTo(-s * .04, s * .15); x.lineTo(s * .07, -s * .02); x.lineTo(0, -s * .02); x.closePath(); x.fill();
   } else {
     x.rotate(Math.sin(t * 0.006) * 0.1);
+    const sp = uiSprite('pupa', s * .78 * (window.devicePixelRatio || 1));   // [v2.3] サナギの画像
+    if (sp) { const w = s * .78; x.drawImage(sp, -w / 2, -w / 2, w, w); return; }
     const gr = x.createLinearGradient(-s * .2, 0, s * .2, 0);
     gr.addColorStop(0, '#6c7686'); gr.addColorStop(.5, '#d6dce6'); gr.addColorStop(1, '#6c7686');
     x.fillStyle = gr; x.beginPath(); x.ellipse(0, 0, s * .2, s * .32, 0, 0, TAU); x.fill();
@@ -314,8 +335,10 @@ function drawPupa(x, kind, s, t, m) {
 // ---------------------------------------------------------------- [v2.1] 宝箱（守るもの。中身は図面＝青焼きの紙）
 // 画像ができたら img/chest.webp を置いて CHEST_IMG を true にする（または URL に ?chestimg=1）。
 //   自動で探すと、画像がないときに 404 が出るので、スイッチで切り替える。読めなければ Canvas の絵のまま
+// [v2.3] img/ui/chest.webp（UIアイコンとして読む）があれば使う。CHEST_IMG / ?chestimg=1 は旧スイッチ（img/chest.webp）
 const CHEST_IMG = false;
 function chestImgOn() { try { return CHEST_IMG || /[?&]chestimg=1/.test(location.search); } catch (e) { return CHEST_IMG; } }
+function chestImage() { return uiIcon('chest') || (chestImgOn() ? IMG.chest : null); }
 // footY：宝箱の底の位置。state：idle / dropped / carried / grabbed。tag：守るもののしるし（青い光と「守」）
 function drawChest(x, cx, footY, s, state, t, tag) {
   const w = s * .88, bh = s * .38, lh = s * .17;
@@ -328,10 +351,13 @@ function drawChest(x, cx, footY, s, state, t, tag) {
     x.fillStyle = gr; x.beginPath(); x.ellipse(cx, footY, s * .62, s * .2, 0, 0, TAU); x.fill();
   } else if (state !== 'carried') { x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); x.ellipse(cx, footY, w * .55, s * .09, 0, 0, TAU); x.fill(); }
   if (lift) { x.translate(cx, footY - bh * .5); x.rotate(lift); x.translate(-cx, -(footY - bh * .5)); }
-  const im = chestImgOn() ? IMG.chest : null;
+  const im = chestImage();
   if (im) {
-    const h = s * .78, ww = h * im.naturalWidth / im.naturalHeight;
-    x.drawImage(im, cx - ww / 2, footY - h, ww, h);
+    // 画像は正方形（透明の余白込み）。盤面では小さいので、白い縁取り（8方向に少しずらした影）と黒い影で見やすく
+    const h = s * 1.0, dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+    const top = footY - h * .9;
+    const sp = s < 40 ? chestOutlined(Math.round(h * dpr)) : (uiSprite('chest', h * dpr) || im);
+    x.drawImage(sp || im, cx - h / 2, top, h, h);
   } else {
     const L = cx - w / 2, top = footY - bh, lw = Math.max(1, s * .03);
     // ふた（開いて後ろに立っている：内側が見える）
@@ -391,6 +417,18 @@ function drawChest(x, cx, footY, s, state, t, tag) {
     x.restore();
   }
 }
+// 白い縁取りつきの宝箱（盤面で小さいとき用）。大きさごとに1回だけ作る（毎フレーム filter を使うと重い）
+function chestOutlined(px) {
+  const key = 'chestO:' + px; if (UI_CACHE[key]) return UI_CACHE[key];
+  const base = uiSprite('chest', px); if (!base) return null;
+  const cv = document.createElement('canvas'); cv.width = cv.height = px;
+  const x = cv.getContext('2d'), o = Math.max(1, Math.round(px * .03));
+  const w = document.createElement('canvas'); w.width = w.height = px;
+  const wx = w.getContext('2d'); wx.drawImage(base, 0, 0); wx.globalCompositeOperation = 'source-in'; wx.fillStyle = 'rgba(255,255,255,.9)'; wx.fillRect(0, 0, px, px);
+  for (const [dx, dy] of [[-o, 0], [o, 0], [0, -o], [0, o]]) x.drawImage(w, dx, dy);
+  x.drawImage(base, 0, 0);
+  UI_CACHE[key] = cv; return cv;
+}
 // 旧名（互換）：drawMaster(x, cx, footY, s, state, t, tag)
 function drawMaster(x, cx, footY, s, state, t, tag) { drawChest(x, cx, footY, s, state, t, tag); }
 
@@ -411,9 +449,16 @@ function drawIntruder(x, it, cx, cy, s, t, tag) {
   x.lineWidth = boss ? 3 : 2; x.strokeStyle = col; x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.stroke();
   // 職業マーク（M7: 大きく。形でも見分けられるよう、バッジの外形も職業ごとに変える）
   const br = s * (boss ? .3 : .27), bx = cx + r * .74, by = cy + r * .74;
-  x.fillStyle = col; badgeShape(x, it.cls, bx, by, br); x.fill();
-  x.strokeStyle = '#fff'; x.lineWidth = 1.5; x.stroke();
-  x.translate(bx, by); drawMark(x, CLASS_MARK[it.cls], br * .85);
+  const bimg = uiSprite('cls_' + it.cls, br * 2.6 * ((typeof window !== 'undefined' && window.devicePixelRatio) || 1));   // [v2.3] 職業バッジの画像
+  if (bimg) {
+    const bw = br * 2.6;
+    x.fillStyle = col; x.beginPath(); x.arc(bx, by, bw * .5, 0, TAU); x.fill();   // 職業の色の縁（画像の歯車の外側にのぞく）
+    x.drawImage(bimg, bx - bw / 2, by - bw / 2, bw, bw);
+  } else {
+    x.fillStyle = col; badgeShape(x, it.cls, bx, by, br); x.fill();
+    x.strokeStyle = '#fff'; x.lineWidth = 1.5; x.stroke();
+    x.translate(bx, by); drawMark(x, CLASS_MARK[it.cls], br * .85);
+  }
   x.restore();
   if (boss) {
     x.save(); x.translate(cx, cy - r - s * .14); x.fillStyle = '#ffd24a'; x.strokeStyle = '#5a3a00'; x.lineWidth = 1; drawMark(x, 'crown', s * .3); x.restore();
@@ -453,6 +498,14 @@ function drawGem(x, cx, cy, r, kind) {
   x.beginPath(); x.moveTo(-r, -r * .3); x.lineTo(r, -r * .3); x.moveTo(-r * .35, -r * .3); x.lineTo(0, r * .95); x.lineTo(r * .35, -r * .3); x.lineWidth = Math.max(.8, r * .07); x.stroke();
   x.fillStyle = hi; x.beginPath(); x.moveTo(-r * .55, -r * .8); x.lineTo(-r * .2, -r * .8); x.lineTo(-r * .4, -r * .3); x.lineTo(-r * .85, -r * .3); x.closePath(); x.fill();
   x.restore();
+}
+function lvTag(x, cx, cy, s, lv) {
+  const fs = Math.max(8, s * .26), t = 'Lv' + lv;
+  x.font = `900 ${fs}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  const w = x.measureText(t).width + fs * .5, h = fs * 1.15;
+  x.fillStyle = 'rgba(20,14,0,.78)'; x.beginPath(); x.roundRect ? x.roundRect(cx - w / 2, cy - h / 2, w, h, h / 2) : x.rect(cx - w / 2, cy - h / 2, w, h); x.fill();
+  x.fillStyle = '#ffe08a'; x.fillText(t, cx, cy + fs * .05);
+  x.textBaseline = 'alphabetic';
 }
 function hpBar(x, cx, top, w, k, col) {
   x.fillStyle = 'rgba(0,0,0,.7)'; x.fillRect(cx - w / 2 - 1, top - 1, w + 2, 5);
@@ -1110,6 +1163,8 @@ Renderer.prototype.draw = function (rt, now) {
     if (g.skillTicks > 0 && m.state === 'normal' && skMon) { x.strokeStyle = `rgba(255,220,80,${.5 + .4 * Math.sin(now * .02 + m.id)})`; x.lineWidth = 1.5; x.beginPath(); x.arc(cx, cy, s * .42, 0, TAU); x.stroke(); }
     if (m.stun > 0) { x.fillStyle = '#fff'; x.font = `900 ${s * .4}px sans-serif`; x.textAlign = 'center'; x.fillText('★', cx + Math.sin(now * .01) * s * .2, cy - s * .4); }
     if (m.hp < m.maxHp) hpBar(x, cx, cy - s * .5, s * .7, m.hp / m.maxHp);
+    // [v2.3] 強化LV（Lv2以上・1マス18px以上のときだけ。全体表示では省略）
+    if (s >= 18 && m.state === 'normal' && g.um && g.um[m.kind] && g.um[m.kind].lv > 1) lvTag(x, cx, cy + s * .46, s, g.um[m.kind].lv);
     if (this.sel && this.sel.id === m.id) { x.strokeStyle = '#fff'; x.lineWidth = 2; x.setLineDash([3, 3]); x.beginPath(); x.arc(cx, cy, s * .5, 0, TAU); x.stroke(); x.setLineDash([]); }
   }
   // [v2.1] 初代マイスターのスキルの演出（効果中）
@@ -1468,5 +1523,5 @@ Renderer.prototype.drawSkillAura = function (g, SK, now, inView, interp, rt) {
 };
 function drawMarkStar(x, r) { x.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * .35 : r; x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } x.closePath(); x.fill(); }
 
-root.DigRender = { SKY, EDGE_K, KIND_COLOR, IMG, FOE, FOE_IDS, TILE, TILE_IDS, loadTiles, soilTile, drawTileSample, loadImages, headIcon, drawMonster, drawMaster, drawChest, chestImgOn, drawIntruder, drawMark, drawGem, badgeShape, Renderer };
+root.DigRender = { UI_ICONS, loadUiIcons, uiIcon, uiIconURL, uiSprite, SKY, EDGE_K, KIND_COLOR, IMG, FOE, FOE_IDS, TILE, TILE_IDS, loadTiles, soilTile, drawTileSample, loadImages, headIcon, drawMonster, drawMaster, drawChest, chestImgOn, drawIntruder, drawMark, drawGem, badgeShape, Renderer };
 })(typeof self !== 'undefined' ? self : this);

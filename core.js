@@ -230,6 +230,27 @@ const PARAMS = {
     //   → 前のステージで掘りつくした通路のまわりでも、また いきもの が生まれる土ができる
     regrow: { count: 14, amount: [2, 4], maxDist: 2 },
   },
+  // [v2.3] 試練の強化（ステージリザルトのあとの画面）。あまったハンマーを、サビ（種ごと）とハンマーそのものに注いで LV を上げる。
+  //   LV は 1 から。cost[段][LV-1] ＝ そのLVから次のLVに上げるのに必要なハンマー（上位の段ほど高い・LVが上がるほど増える）。
+  //   サビ：HP・攻撃が LV1→2 ごとに hpPer / atkPer ずつ上がる（P.monsters[id] の数値に倍率）。trait＝種族の特徴が1つ伸びる
+  //     key: absorb（養分を集める間隔×）／life（寿命×）／atkCd（攻撃の間隔×）／drain（電力で回復する量＋）。per は LV1 あたり
+  //   ハンマー：bag＝リザルトで次のステージにもらえる基本ハンマー +per×(LV-1)（買った次のリザルトから）
+  //             reward＝ひよっこを倒したときの回収 +per×(LV-1)（ボスは×bossMul）／rock＝かたい岩のコスト -per×(LV-1)（最低 min）
+  //   endless：無限の試練は、ボスを倒したあとに強化画面（every ボスごと）
+  upgrade: {
+    on: true,
+    hpPer: 0.15, atkPer: 0.15,
+    maxLv: { 1: 8, 2: 6, 3: 5 },
+    cost: { 1: [1, 1, 2, 2, 3, 3, 4], 2: [2, 3, 4, 5, 6], 3: [4, 6, 8, 10] },
+    trait: {},   // 種族ごとの伸び（例 sabigoro:{ key:'absorb', per:-0.08, label:'…' }）。サビの作り直し予定のため今は空（HP・攻撃の倍率だけ）
+    ham: {
+      bag:    { name: 'ハンマー袋',   maxLv: 5, cost: [4, 6, 8, 10], per: 4, desc: 'リザルトでもらえる次のステージの基本ハンマーが増える（次のリザルトから）' },
+      reward: { name: '回収ハンマー', maxLv: 4, cost: [5, 8, 12],    per: 1, bossMul: 3, desc: 'ひよっこを倒したときにもらえるハンマーが増える' },
+      rock:   { name: '岩くだき',     maxLv: 3, cost: [3, 5],        per: 1, min: 1, desc: 'かたい岩を壊すハンマーが少なくてすむ' },
+    },
+    hamOrder: ['bag', 'reward', 'rock'],
+    endless: { every: 1 },
+  },
   // [pr] 6種化（混合のいきもの廃止）で S3/S4/S5 がやさしくなったので dig を S3 60→58、S4 56→52、S5 67→59
   // [mv] 直進移動の導入で S3/S5 がやさしくなったので dig を S3 80→60、S5 77→67、無限工房 dig 100→110
   // [bal] 2026-12 バランス調整：ウェーブを3〜4回に延ばし（1試合 3〜4.5分）、ほりパワーを再配分。詳細 docs/balance_report.md
@@ -351,6 +372,8 @@ function createGame(opts) {
     _mark: new Int32Array(N), _markS: 0,
     lastVisit: new Int32Array(N),   // [r2] セルにだれかが最後にいた tick（無限工房の埋め戻り用）
   };
+  g.upg = normUpg(P, opts.upg || (snap && snap.upg));   // [v2.3] 強化LV（キャンペーンはスナップショットから）
+  refreshUpg(g);
   if (snap) loadSnapshot(g, snap);
   else {
     g.dotBase = (seed ^ 0x5bd1e995) >>> 0;
@@ -517,6 +540,7 @@ function exportSnapshot(g, extra) {
     v: SNAP_V, stage: g.stageId, W: g.W, H: g.H, digPower: g.digPower,
     cells: rle(g.cells), iron: rle(g.iron), charge: rle(g.charge), dotBase: g.dotBase, nextId: g.nextId,
     master: { x: ma.homeX, y: ma.homeY }, monsters: mons, campaign: g.campaign ? JSON.parse(JSON.stringify(g.campaign)) : null,
+    upg: g.upg ? JSON.parse(JSON.stringify(g.upg)) : null,
   }, extra || {});
 }
 function loadSnapshot(g, sn) {
@@ -587,7 +611,8 @@ function nextStageSnapshot(g, setupSeed, res) {
   }
   const n = w.monsters.length;
   const cheer = n < CR.minTotal ? (CR.minTotal - n) * CR.powerPerMissing : 0;
-  const nextDig = res.left + res.koboPower + res.timePower + res.starPower + cheer + (next.carryDig || 0);
+  const bag = bagBonus(P, g.upg);   // [v2.3] ハンマー袋
+  const nextDig = res.left + res.koboPower + res.timePower + res.starPower + cheer + bag + (next.carryDig || 0);
   w.digPower = nextDig;
   // ステージの鉱脈（通路の近くに見つかる）と、通路のまわりの養分のしみ出し
   let veins = 0;
@@ -595,7 +620,7 @@ function nextStageSnapshot(g, setupSeed, res) {
   const regrown = regrow(w, CP.regrow, rng);
   const hist = (g.campaign && g.campaign.history ? g.campaign.history.slice() : []);
   hist.push({ stage: g.stageId, rank: res.rank, score: res.score, left: res.left, kills: res.kills, monsters: res.monsters, nextDig });
-  w.campaign = { stage: next.id, startDig: nextDig, carried: n, trimmed, cheer, veins, regrown,
+  w.campaign = { stage: next.id, startDig: nextDig, carried: n, trimmed, cheer, bag, veins, regrown,
     base: next.carryDig || 0, from: { left: res.left, kobo: res.koboPower, time: res.timePower, star: res.starPower }, history: hist,
     totalScore: hist.reduce((a, h) => a + h.score, 0) };
   return exportSnapshot(w);
@@ -621,6 +646,115 @@ function campaignStart(seed, P) {
   const g = createGame({ stage: 1, seed, params: P });
   g.campaign = { stage: 1, startDig: g.digPower, carried: 0, trimmed: 0, cheer: 0, veins: 0, base: 0, from: null, history: [], totalScore: 0 };
   return exportSnapshot(g);
+}
+
+// ---------------------------------------------------------------- [v2.3] 試練の強化（サビ6種＋ハンマー）
+// upg ＝ { mon:{ 種ID:{lv,pts} }, ham:{ bag/reward/rock:{lv,pts} }, spent }。pts＝今のLVに注いだ量（次のLVに必要な量に届いたら LV+1、pts は 0 から）
+//   spent＝これまでに注いだハンマーの合計（スナップショットのハンマーを減らす量の計算に使う＝ハンマーは増えも消えもしない）
+function newUpg(P) {
+  P = P || PARAMS;
+  const u = { mon: {}, ham: {}, spent: 0 };
+  for (const k of KINDS) u.mon[k] = { lv: 1, pts: 0 };
+  for (const k of P.upgrade.hamOrder) u.ham[k] = { lv: 1, pts: 0 };
+  return u;
+}
+function normUpg(P, u) {
+  const n = newUpg(P);
+  if (!u) return n;
+  for (const cat of ['mon', 'ham']) for (const k in n[cat]) {
+    const e = u[cat] && u[cat][k];
+    if (e) n[cat][k] = { lv: Math.max(1, Math.min(upgMax(P, cat, k), e.lv | 0)), pts: Math.max(0, e.pts | 0) };
+  }
+  n.spent = Math.max(0, u.spent | 0);
+  return n;
+}
+function upgMax(P, cat, id) {
+  const U = P.upgrade;
+  return cat === 'mon' ? (U.maxLv[P.monsters[id].tier] || 1) : U.ham[id].maxLv;
+}
+// LV lv から lv+1 に上げるのに必要なハンマー（最大LVなら 0）
+function upgNeed(P, cat, id, lv) {
+  if (lv >= upgMax(P, cat, id)) return 0;
+  const U = P.upgrade, arr = cat === 'mon' ? U.cost[P.monsters[id].tier] : U.ham[id].cost;
+  return arr[Math.min(arr.length - 1, lv - 1)] || 1;
+}
+// n だけ注ぐ（budget があれば その範囲で）。返り値 { used, ups, lv }
+function upgPour(P, u, cat, id, n) {
+  const e = u[cat][id]; let used = 0, ups = 0;
+  while (used < n) {
+    const need = upgNeed(P, cat, id, e.lv);
+    if (!need) break;
+    e.pts++; used++;
+    if (e.pts >= need) { e.pts = 0; e.lv++; ups++; }
+  }
+  u.spent += used;
+  return { used, ups, lv: e.lv };
+}
+// サビの倍率（LV から）。hp/atk は数値に掛ける、cd＝攻撃の間隔、life＝寿命、absorb＝養分を集める間隔の倍率、drain＝電力で回復する量の加算
+function monMul(P, u, kind, lvOver) {
+  const U = P.upgrade, lv = lvOver || (u && u.mon[kind] ? u.mon[kind].lv : 1), k = lv - 1;
+  const o = { lv, hp: 1 + U.hpPer * k, atk: 1 + U.atkPer * k, cd: 1, life: 1, absorb: 1, drain: 0 };
+  const t = U.trait[kind];
+  if (t && k > 0) {
+    if (t.key === 'absorb') o.absorb = Math.max(0.3, 1 + t.per * k);
+    else if (t.key === 'life') o.life = 1 + t.per * k;
+    else if (t.key === 'atkCd') o.cd = Math.max(0.4, 1 + t.per * k);
+    else if (t.key === 'drain') o.drain = t.per * k;
+  }
+  return o;
+}
+function hamLv(u, id) { return u && u.ham[id] ? u.ham[id].lv : 1; }
+function bagBonus(P, u) { return P.upgrade.ham.bag.per * (hamLv(u, 'bag') - 1); }
+function rewardBonus(P, u, boss) { const H = P.upgrade.ham.reward, b = H.per * (hamLv(u, 'reward') - 1); return boss ? b * (H.bossMul || 1) : b; }
+function rockCostOf(P, u) { const H = P.upgrade.ham.rock; return Math.max(H.min || 1, P.dig.cost.rock - H.per * (hamLv(u, 'rock') - 1)); }
+function refreshUpg(g) {
+  g.um = {};
+  for (const k of KINDS) g.um[k] = monMul(g.P, g.upg, k);
+}
+function monHpOf(g, kind) { return Math.max(1, Math.round(g.P.monsters[kind].hp * g.um[kind].hp)); }
+// 強化した LV を、今いるサビにも反映する（HP の割合は保つ）。oldUm は前の倍率
+function rescaleMon(P, kind, state, hp, maxHp, life, oldM, newM) {
+  const d = P.monsters[kind];
+  let nh = hp, nm = maxHp, nl = life;
+  if (state === 'normal' && oldM.hp !== newM.hp) {
+    nm = Math.max(1, Math.round(d.hp * newM.hp));
+    nh = Math.max(1, Math.min(nm, Math.round(hp / Math.max(1, maxHp) * nm)));
+  }
+  if (oldM.life !== newM.life) nl = Math.round(life * newM.life / oldM.life);
+  return [nh, nm, nl];
+}
+// ゲーム中（無限の試練）に強化を反映。spent＝今回注いだハンマー（g.digPower から引く）
+function applyUpgGame(g, u) {
+  const nu = normUpg(g.P, u), spent = nu.spent - (g.upg ? g.upg.spent : 0);
+  if (spent < 0 || spent > g.digPower) return { ok: false, reason: 'budget' };
+  const old = g.um;
+  g.upg = nu; refreshUpg(g);
+  const all = g.monsters.concat(g.pending.filter(e => e.isMonster));
+  for (const m of all) {
+    if (m.hp <= 0) continue;
+    const r = rescaleMon(g.P, m.kind, m.state, m.hp, m.maxHp, m.life, old[m.kind], g.um[m.kind]);
+    m.hp = r[0]; m.maxHp = r[1]; m.life = r[2];
+  }
+  g.digPower -= spent;
+  ev(g, { type: 'upgrade', spent });
+  return { ok: true, spent };
+}
+// スナップショット（次のステージの開始時点）に強化を反映した新しいスナップショットを返す。注いだ分だけハンマーが減る
+function upgradeSnapshot(snap, u, P) {
+  P = P || PARAMS;
+  const ou = normUpg(P, snap.upg), nu = normUpg(P, u);
+  const spent = nu.spent - ou.spent;
+  if (spent < 0 || spent > snap.digPower) throw new Error('upgrade budget ' + spent + ' / ' + snap.digPower);
+  const out = JSON.parse(JSON.stringify(snap));
+  out.upg = nu; out.digPower = snap.digPower - spent;
+  const ki = MON_KEYS.indexOf('kind'), hi = MON_KEYS.indexOf('hp'), mi = MON_KEYS.indexOf('maxHp'), li = MON_KEYS.indexOf('life'), si = MON_KEYS.indexOf('state');
+  for (const r of out.monsters) {
+    const kind = r[ki];
+    const x = rescaleMon(P, kind, STATE_CODE[r[si]] || 'normal', r[hi], r[mi], r[li], monMul(P, ou, kind), monMul(P, nu, kind));
+    r[hi] = x[0]; r[mi] = x[1]; r[li] = x[2];
+  }
+  if (out.campaign) out.campaign.upgSpent = (out.campaign.upgSpent || 0) + spent;
+  return out;
 }
 
 function nutrientTotal(g) {
@@ -785,7 +919,7 @@ function makeMonster(g, kind, x, y, body, how) {
   const d = g.P.monsters[kind];
   const m = {
     id: g.nextId++, isMonster: true, kind, x, y, px: x, py: y, mvTick: g.tick, mvDur: d.moveTicks,
-    hp: d.hp, maxHp: d.hp, age: 0, satiety: d.hunger ? d.hunger.start : 100,
+    hp: monHpOf(g, kind), maxHp: monHpOf(g, kind), age: 0, satiety: d.hunger ? d.hunger.start : 100,
     body: { iron: body.iron || 0, charge: body.charge || 0 },
     state: 'normal', stateTicks: 0, evolveTo: null,
     moveCd: d.moveTicks, atkT: 0, actT: 0, eatCd: 0, hungerT: 0, starveT: 0,
@@ -799,7 +933,7 @@ function makeMonster(g, kind, x, y, body, how) {
 }
 // [r2] 寿命のばらつき（同世代の一斉死を防ぐ）
 function lifeFor(g, kind) {
-  const j = g.P.monsterCommon.lifeJitter || 0, L = g.P.monsters[kind].life;
+  const j = g.P.monsterCommon.lifeJitter || 0, L = g.P.monsters[kind].life * (g.um ? g.um[kind].life : 1);
   return j > 0 ? Math.round(L * (1 + j * (2 * g.rng() - 1))) : L;
 }
 function previewDig(g, x, y) {
@@ -826,7 +960,7 @@ function canDig(g, x, y) {
   let adj = false;
   for (let k = 0; k < 4; k++) { const n = cellAt(g, x + DX[k], y + DY[k]); if (n === T.DUG || n === T.ENTRANCE) adj = true; }
   if (!adj) return { ok: false, reason: 'not-adjacent' };
-  const cost = c === T.ROCK ? g.P.dig.cost.rock : g.P.dig.cost.soil;
+  const cost = c === T.ROCK ? rockCostOf(g.P, g.upg) : g.P.dig.cost.soil;   // [v2.3] 岩くだき
   if (g.digPower < cost) return { ok: false, reason: 'no-power', cost };
   return { ok: true, cost };
 }
@@ -945,7 +1079,7 @@ function monsterTargets(g, m, d) {
 
 function monsterAtkValue(g, m, d) {
   const r = g.P.monsterCommon.dmgRand;
-  let a = d.atk * (r[0] + g.rng() * (r[1] - r[0]));
+  let a = d.atk * g.um[m.kind].atk * (r[0] + g.rng() * (r[1] - r[0]));
   if (g.skillTicks > 0) { const sk = g.P.founders[g.skillKind]; if (sk && sk.monAtkMul) a *= sk.monAtkMul; }
   return Math.round(a);
 }
@@ -1073,7 +1207,7 @@ function monsterUpdate(g, m) {
         ev(g, { type: 'birth', id: m.id, kind: m.kind, x: m.x, y: m.y });
       }
       const d = P.monsters[m.kind];
-      m.state = 'normal'; m.hp = d.hp; m.maxHp = d.hp; m.satiety = d.hunger ? d.hunger.start : 100; m.moveCd = d.moveTicks;
+      m.state = 'normal'; m.hp = monHpOf(g, m.kind); m.maxHp = m.hp; m.satiety = d.hunger ? d.hunger.start : 100; m.moveCd = d.moveTicks;
     }
     return;
   }
@@ -1097,7 +1231,7 @@ function monsterUpdate(g, m) {
 
   // 種固有
   if (d.absorb) {
-    if (++m.actT >= d.absorb.every) {
+    if (++m.actT >= Math.max(1, Math.round(d.absorb.every * g.um[m.kind].absorb))) {
       m.actT = 0;
       const arr = d.line === 'iron' ? g.iron : g.charge, key = d.line;
       if (m.body[key] < d.absorb.bodyBelow) {
@@ -1128,7 +1262,7 @@ function monsterUpdate(g, m) {
       if (bi >= 0) {
         g.charge[bi]--;
         if (m.body.charge < C.bodyMax) m.body.charge++; else g.stats.nutrientLost++;
-        m.hp = Math.min(m.maxHp, m.hp + d.drain.healOk);
+        m.hp = Math.min(m.maxHp, m.hp + d.drain.healOk + g.um[m.kind].drain);
       } else {
         m.hp -= d.drain.dmgNg;
         if (m.hp <= 0) { m.cause = 'starve'; return; }
@@ -1174,7 +1308,7 @@ function monsterUpdate(g, m) {
   const engaged = targets.length > 0;
   if (m.atkT > 0) m.atkT -= 1 / slowMul;
   if (engaged && m.atkT <= 0) {
-    m.atkT = d.atkCd;
+    m.atkT = d.atkCd * g.um[m.kind].cd;
     if (d.aoe) {
       for (const it of targets) hitIntruder(g, it, monsterAtkValue(g, m, d), m);
       ev(g, { type: 'aoe', id: m.id, x: m.x, y: m.y });
@@ -1804,7 +1938,8 @@ function processDeaths(g) {
       const dep = it.isBoss ? IC.bossKnockoutDeposit : IC.knockoutDeposit;
       returnNutrients(g, it.x, it.y, dep.iron, dep.charge);
       g.stats.nutrientIn += dep.iron + dep.charge;
-      const rw = it.isBoss ? IC.reward.boss : IC.reward.normal;
+      const rw = (it.isBoss ? IC.reward.boss : IC.reward.normal) + rewardBonus(P, g.upg, it.isBoss);   // [v2.3] 回収ハンマー
+      if (it.isBoss && g.endless && P.upgrade.on) g.upgDue = (g.upgDue || 0) + 1;   // [v2.3] 無限の試練：ボスを倒したら強化画面
       g.digPower += rw;
       g.stats.kills++;
       g.stats.knockedBy[it.cid] = (g.stats.knockedBy[it.cid] || 0) + 1;
@@ -1926,5 +2061,6 @@ return {
   mulberry32, createGame, step, run, intruderAtkBase, canDig, previewDig, previewVals, dig, canUndo, undoDig, moveMaster, startInvasion, useSkill, fatigueMul,
   distMap, bfsFind, passI, passM, nutrientTotal, hashGame, waveInfo, countAll, simulateExplore, inLine, capOf, pathWithin,
   gridInfo, exportSnapshot, stageResult, nextStageSnapshot, campaignStart, canTeleportMaster, masterEntDist, prepEndsNext, nextEntry, soilDepthMap, rle, unrle,
+  newUpg, normUpg, upgMax, upgNeed, upgPour, monMul, bagBonus, rewardBonus, rockCostOf, applyUpgGame, upgradeSnapshot,
 };
 }));

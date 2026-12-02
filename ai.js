@@ -122,7 +122,7 @@ function strategic(g, rng) {
   // 無限工房：土（＝養分のたまる壁）を残す。土が少ないときは「何も生まれない土」を掘って通路をのばさない
   const LOW_SOIL = Number((typeof process !== 'undefined' && process.env && process.env.LOWSOIL) || 140);
   function lowSoil(g) { return g.endless && soilLeft(g) < LOW_SOIL; }
-  function costOf(x, y) { return g.cells[y * g.W + x] === T.ROCK ? P.dig.cost.rock : P.dig.cost.soil; }
+  function costOf(x, y) { return g.cells[y * g.W + x] === T.ROCK ? C.rockCostOf(P, g.upg) : P.dig.cost.soil; }
 
   function doTunnel(g) {
     for (const [px, py] of plan) {
@@ -511,5 +511,53 @@ function strategic(g, rng) {
   return ai;
 }
 
-return { NAMES, create, diggables, farthestCell };
+
+// ---------------------------------------------------------------- [v2.3] 試練の強化の割り振り
+// planUpgrade(name, P, upg, budget, info, seed) -> 新しい upg（upg は書きかえない）
+//   info = { stage: 次のステージ（無限の試練は 'endless'）, counts: { 種ID: 数 } }
+//   strategic：ステージの前半はハンマー袋・回収（長く得をする投資）→ 残りは「いる数×段」の多い系統のサビに（ハンマーは spendFrac だけ使い、残りは壊す分にとっておく）
+//   greedy：spendFrac の半分を、いる数の多いサビへ均等に。random：ランダムな量をランダムな所へ。none：何もしない
+const UPG_POLICY = { spendFrac: Number(ENV.UPGFRAC || 0.3), bagUntil: 3, rewardUntil: 4 };
+function planUpgrade(name, P, upg, budget, info, seed) {
+  const u = C.normUpg(P, upg), rng = C.mulberry32(((seed || 1) ^ 0x51ed27) >>> 0);
+  info = info || {}; const counts = info.counts || {};
+  if (!P.upgrade || !P.upgrade.on || name === 'none' || budget <= 0) return u;
+  const items = [];
+  for (const k of C.KINDS) items.push(['mon', k]);
+  for (const k of P.upgrade.hamOrder) items.push(['ham', k]);
+  const canPour = ([c, k]) => C.upgNeed(P, c, k, u[c][k].lv) > 0;
+  if (name === 'random') {
+    let left = Math.floor(budget * rng() * 0.6);
+    while (left > 0) { const av = items.filter(canPour); if (!av.length) break; const it = av[Math.floor(rng() * av.length)]; left -= C.upgPour(P, u, it[0], it[1], 1 + Math.floor(rng() * 3)).used; }
+    return u;
+  }
+  const frac = name === 'greedy' ? UPG_POLICY.spendFrac / 2 : UPG_POLICY.spendFrac;
+  let left = Math.floor(budget * frac);
+  const stg = info.stage === 'endless' ? 99 : (info.stage || 1);
+  const pourTo = (c, k, lv) => { while (left > 0 && u[c][k].lv < lv && C.upgNeed(P, c, k, u[c][k].lv) > 0) left -= C.upgPour(P, u, c, k, 1).used; };
+  if (name === 'strategic') {
+    if (stg <= UPG_POLICY.bagUntil && P.upgrade.ham.bag) pourTo('ham', 'bag', 2);
+    if (stg <= UPG_POLICY.rewardUntil && P.upgrade.ham.reward) pourTo('ham', 'reward', 2);
+  }
+  // サビ：重み（いる数×段）÷ 次のLVまでの残り、の大きい種から1ずつ
+  while (left > 0) {
+    let best = null, bv = 0;
+    for (const k of C.KINDS) {
+      const e = u.mon[k], need = C.upgNeed(P, 'mon', k, e.lv); if (!need) continue;
+      const n = counts[k] || 0; if (!n) continue;
+      const w = name === 'strategic' ? n * P.monsters[k].tier / (need - e.pts) : n / (e.lv);
+      if (w > bv) { bv = w; best = k; }
+    }
+    if (!best) break;
+    left -= C.upgPour(P, u, 'mon', best, 1).used;
+  }
+  return u;
+}
+function countKinds(list) {   // スナップショットの monsters の行 or ゲームの monsters
+  const o = {};
+  for (const m of list) { const k = Array.isArray(m) ? (m[13] || m[1]) : (m.evolveTo || m.kind); o[k] = (o[k] || 0) + 1; }
+  return o;
+}
+
+return { NAMES, create, diggables, farthestCell, planUpgrade, countKinds, UPG_POLICY };
 }));

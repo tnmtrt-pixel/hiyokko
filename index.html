@@ -35,7 +35,7 @@
       </div>
       <button class="demo" id="btnDemo">デモを見る（AIが自動でプレイ）</button>
     </div>
-    <div class="ver">v2.1</div>
+    <div class="ver">v2.3</div>
   </section>
 
   <!-- ステージ選択 -->
@@ -61,7 +61,7 @@
       <canvas id="cv"></canvas>
       <!-- [v2] ミニマップ：全体図＋見ている範囲の枠。タップでその場所へ。ひよっこ（赤）・宝箱（青）の点 -->
       <canvas id="mini" aria-label="ミニマップ"></canvas>
-      <div class="power" id="hudPower" title="ハンマー（壁を壊す力。壁1・岩3）">
+      <div class="power" id="hudPower" data-ic="hammer" title="ハンマー（壁を壊す力。壁1・岩3）">
         <svg width="24" height="24" viewBox="0 0 24 24"><path d="M11 10l9 11" stroke="#b07a3a" stroke-width="3" stroke-linecap="round"/><rect x="2" y="4" width="13" height="7" rx="1.5" transform="rotate(40 8.5 7.5)" fill="#cfd8e8" stroke="#56607a" stroke-width="1"/></svg>
         <span class="pl">ハンマー</span><span id="hudPowerV">0</span>
       </div>
@@ -78,15 +78,15 @@
       <div class="cutin" id="cutin"><div class="band"></div><img alt=""><div class="team"></div><div class="line"></div></div>
     </div>
     <div class="bottombar">
-      <button class="bb pause" id="btnPause" aria-label="一時停止">
+      <button class="bb pause" id="btnPause" data-ic="pause" aria-label="一時停止">
         <svg viewBox="0 0 22 22"><rect x="5" y="4" width="4" height="14" rx="1" fill="#fff"/><rect x="13" y="4" width="4" height="14" rx="1" fill="#fff"/></svg>ポーズ</button>
-      <button class="bb" id="btnMove">
+      <button class="bb" id="btnMove" data-ic="chest_move">
         <svg viewBox="0 0 24 24"><path d="M3 10h18v10H3z" fill="#9a5a26" stroke="#3a2210" stroke-width="1.2"/><path d="M3 10c0-4 3-6 9-6s9 2 9 6z" fill="#b8702e" stroke="#3a2210" stroke-width="1.2"/><path d="M6 6.5v13.5M18 6.5v13.5" stroke="#9aa6b8" stroke-width="2"/><rect x="10" y="9" width="4" height="5" rx="1" fill="#ffd34a" stroke="#6a4a00"/></svg>宝箱いどう</button>
-      <button class="bb undo" id="btnUndo" aria-label="直前の壊しをもどす">
+      <button class="bb undo" id="btnUndo" data-ic="undo" aria-label="直前の壊しをもどす">
         <svg viewBox="0 0 24 24"><path d="M9 5L3 10l6 5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 10h10a6 6 0 0 1 0 12h-3" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>もどす</button>
       <button class="bb skill" id="btnSkill">
         <svg viewBox="0 0 24 24"><path d="M12 2l3 7 7 .6-5.3 4.7 1.7 7.2L12 17.8 5.6 21.5l1.7-7.2L2 9.6 9 9z" fill="#fff6c8" stroke="#7a4a00"/></svg>スキル</button>
-      <button class="bb" id="btnView">
+      <button class="bb" id="btnView" data-ic="eye">
         <svg viewBox="0 0 24 24"><path d="M2 12c3-5 7-7 10-7s7 2 10 7c-3 5-7 7-10 7s-7-2-10-7z" fill="none" stroke="#fff" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="#5ad0ff"/><circle cx="12" cy="12" r="1.5" fill="#e08a2c"/></svg>養分</button>
       <button class="bb" id="btnSpeed"><span class="spd" id="spdV">×1</span>はやさ</button>
       <button class="bb go" id="btnGo">侵入<br>開始</button>
@@ -163,8 +163,31 @@
         <button class="btn gold" id="rNext">次へ</button>
         <button class="btn ghost" id="rSelect">ステージ選択</button>
         <button class="btn ghost" id="rRestart">キャンペーンを最初から</button>
+        <button class="btn ghost" id="rUpg">強化からやり直す</button>
       </div>
     </div>
+  </section>
+
+  <!-- [v2.3] 試練の強化（ステージリザルトのあと／無限の試練はボスを倒したあと）。のこりハンマーをサビ・ハンマーに注いで LV アップ -->
+  <section id="upgrade" class="screen bgdark">
+    <div class="uhead">
+      <h2>試練の強化</h2>
+      <div class="ubudget" id="upBudget"><span class="uic" data-ic="hammer"></span><span class="ul">のこりハンマー</span><b id="upLeft">0</b></div>
+    </div>
+    <div class="uguide" id="upGuide"></div>
+    <div class="utabs" role="tablist">
+      <button class="utab on" id="upTabMon" role="tab">サビ</button>
+      <button class="utab" id="upTabHam" role="tab">ハンマー</button>
+    </div>
+    <div class="ugrid" id="upGrid"></div>
+    <div class="ufoot">
+      <div class="unote" id="upNote"></div>
+      <div class="row2">
+        <button class="btn ghost" id="upReset">やり直し</button>
+        <button class="btn gold" id="upOk">決定</button>
+      </div>
+    </div>
+    <div class="ulvup" id="upFx"></div>
   </section>
 
   <!-- 遊び方 -->

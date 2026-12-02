@@ -597,7 +597,8 @@ function updateHud() {
     const its = g.intruders.filter(it => it.hp > 0 && !it.gone);
     const html = its.slice(0, 8).map(it => {
       const col = it.isBoss ? '#f0c040' : P.classes[it.cls].color, hp = Math.max(0, Math.round(100 * it.hp / it.maxHp));
-      return `<span class="foe${it.isBoss ? ' boss' : ''}${it.state === 'grab' || it.state === 'carry' ? ' grab' : ''}"><i style="background:${col}"></i>${it.name}<b class="hpn" style="color:${hp > 50 ? '#7dff8a' : hp > 25 ? '#ffd24a' : '#ff6a5a'}">♥${Math.max(0, Math.ceil(it.hp))}</b></span>`;
+      const ci = R.uiIconURL('cls_' + it.cls);   // [v2.3] 職業バッジの画像
+      return `<span class="foe${it.isBoss ? ' boss' : ''}${it.state === 'grab' || it.state === 'carry' ? ' grab' : ''}">${ci ? `<i class="ci" style="background-image:url(${ci});border-color:${col}"></i>` : `<i style="background:${col}"></i>`}${it.name}<b class="hpn" style="color:${hp > 50 ? '#7dff8a' : hp > 25 ? '#ffd24a' : '#ff6a5a'}">♥${Math.max(0, Math.ceil(it.hp))}</b></span>`;
     }).join('') + (its.length > 8 ? `<span class="foe">ほか${its.length - 8}人</span>` : '');
     setText('hudFoes', html);
   }
@@ -721,6 +722,7 @@ function frame(now) {
       if (ai && g.tick % 10 === 0) ai.think(g);
       C.step(g); acc -= P.tickMs; n++;
       if (g.status === 'won' || g.status === 'lost') { acc = 0; break; }
+      if (g.upgDue > 0) { acc = 0; endlessUpgrade(); break; }   // [v2.3] 無限の試練：ボスを倒したら強化画面
     }
     if (n >= 80) acc = 0;
   }
@@ -970,7 +972,158 @@ function miniGo(e, smooth) {
 // ---------------------------------------------------------------- [v2] キャンペーン
 // 将来「サビ強化画面（余ったハンマーで LV アップ）」をリザルトのあとに入れるための差し込み口。
 //   HOOKS.beforeNextStage(snap, done)：次のステージを始める前に呼ぶ。中で画面を出して、終わったら done(snap) を呼ぶ（snap を書きかえてもよい）
-const HOOKS = { beforeNextStage: (snap, done) => done(snap) };
+const HOOKS = { beforeNextStage: (snap, done) => campUpgrade(snap, done) };
+
+// ---------------------------------------------------------------- [v2.3] 試練の強化（ステージリザルトのあと／無限の試練はボスを倒したあと）
+// のこりハンマーを、サビ（6種）とハンマー（袋・回収・岩くだき）に「1ずつ（タップ）／長押しで連続」注ぐ。必要量に届くと LV アップ。
+// 注いだ分は戻せない。ただし画面を閉じる前なら「やり直し」で全部もどせる。決定でスナップショット（またはゲーム）に反映する
+const HAM_IC = { bag: 'hammer_bag', reward: 'recover', rock: 'pickhammer' };
+// アイコンの絵：img/ui の画像（R.uiIconURL）があればそれ、なければ CSS/SVG の代わりの絵
+const IC_FB = {
+  hammer: '<svg viewBox="0 0 24 24" width="100%" height="100%"><path d="M11 10l9 11" stroke="#b07a3a" stroke-width="3" stroke-linecap="round"/><rect x="2" y="4" width="13" height="7" rx="1.5" transform="rotate(40 8.5 7.5)" fill="#cfd8e8" stroke="#56607a" stroke-width="1"/></svg>',
+  hammer_bag: '<svg viewBox="0 0 24 24" width="100%" height="100%"><path d="M5 10h14l-2 11H7z" fill="#9a5a26" stroke="#3a2210"/><path d="M8 10l1-6M12 10V3M16 10l-1-6" stroke="#cfd8e8" stroke-width="2.4"/></svg>',
+  recover: '<svg viewBox="0 0 24 24" width="100%" height="100%"><path d="M5 12a7 7 0 0 1 12-5l2-2v6h-6l2-2a4.5 4.5 0 0 0-7.5 3z" fill="#5ad0ff"/><path d="M19 12a7 7 0 0 1-12 5l-2 2v-6h6l-2 2a4.5 4.5 0 0 0 7.5-3z" fill="#5ad0ff"/></svg>',
+  pickhammer: '<svg viewBox="0 0 24 24" width="100%" height="100%"><path d="M10 11l9 10" stroke="#b07a3a" stroke-width="3" stroke-linecap="round"/><path d="M3 9q6-8 14-3l-3 3q-5-3-9 2z" fill="#cfd8e8" stroke="#56607a"/></svg>',
+  levelup: '<svg viewBox="0 0 24 24" width="100%" height="100%"><path d="M12 2l7 9h-4v8H9v-8H5z" fill="#ffd34a" stroke="#7a4f00"/></svg>',
+};
+function icHTML(name, cls) {
+  const u = R.uiIconURL(name);
+  return u ? `<span class="uic ${cls || ''}" style="background-image:url(${u})"></span>` : `<span class="uic uic-fb ${cls || ''}">${IC_FB[name] || ''}</span>`;
+}
+// data-ic の要素（HTML 側）に絵を入れる。下の操作ボタンなどは、画像が読めたときだけ SVG を画像に置きかえる
+function applyIcons() {
+  for (const el of document.querySelectorAll('[data-ic]')) {
+    const n = el.dataset.ic, u = R.uiIconURL(n);
+    if (el.classList.contains('uic')) { if (u) { el.style.backgroundImage = `url(${u})`; el.classList.remove('uic-fb'); el.innerHTML = ''; } else if (!el.innerHTML) { el.classList.add('uic-fb'); el.innerHTML = IC_FB[n] || ''; } continue; }
+    if (!u) continue;
+    const svg = el.querySelector(':scope > svg'); if (!svg) continue;
+    const sp = document.createElement('span'); sp.className = 'uic bbic'; sp.style.backgroundImage = `url(${u})`;
+    svg.replaceWith(sp);
+  }
+  // はやさ・全体表示：画像が読めたときだけアイコンを足す
+  const sp = $('btnSpeed'), zf = $('zFit');
+  if (R.uiIconURL('fast') && sp && !sp.querySelector('.bbic')) sp.insertAdjacentHTML('afterbegin', `<span class="uic bbic" style="background-image:url(${R.uiIconURL('fast')})"></span>`), sp.classList.add('hasic');
+  if (R.uiIconURL('zoom') && zf && !zf.querySelector('.uic')) { zf.innerHTML = `<span class="uic" style="background-image:url(${R.uiIconURL('zoom')})"></span><small>全体</small>`; zf.classList.add('hasic'); }
+}
+let up = null, upHold = null;
+function upLeft() { return up ? up.budget - (up.u.spent - up.start.spent) : 0; }
+function openUpgrade(o) {
+  up = { start: C.normUpg(P, o.upg), u: C.normUpg(P, o.upg), budget: o.budget, counts: o.counts || {}, done: o.done, tab: up && up.keepTab ? up.tab : 'mon', fid: o.founder || 'kura', endless: !!o.endless };
+  const F = FOUNDER[up.fid] || FOUNDER.kura;
+  $('upGuide').innerHTML = faceHTML(up.fid) + `<div><b>${F.name}</b>「あまったハンマーで、試練をきたえよう」<br><small>タップで1ずつ・長押しで連続。${o.endless ? '使わなかった分はこのまま使える。' : 'のこりは次のステージで壁を壊すのに使える。'}</small></div>`;
+  $('upOk').innerHTML = `決定<small>${o.endless ? 'つづける' : '次のステージへ'}</small>`;
+  show('upgrade');
+  upTab(up.tab);
+}
+function upTab(t) {
+  up.tab = t;
+  $('upTabMon').classList.toggle('on', t === 'mon'); $('upTabHam').classList.toggle('on', t === 'ham');
+  $('upTabMon').setAttribute('aria-selected', t === 'mon'); $('upTabHam').setAttribute('aria-selected', t === 'ham');
+  const grid = $('upGrid'); grid.classList.toggle('ham', t === 'ham');
+  const ids = t === 'mon' ? C.KINDS : P.upgrade.hamOrder;
+  grid.innerHTML = ids.map(id => `<button class="ucard${t === 'ham' ? ' ham' : ''}" data-cat="${t}" data-id="${id}"></button>`).join('');
+  for (const el of grid.children) renderUpCard(el);
+  renderUpHead();
+}
+const f1 = (v) => (Math.round(v * 10) / 10).toString();
+function hamEff(id, lv) {
+  const H = P.upgrade.ham[id], u = { ham: { [id]: { lv } } };
+  if (id === 'bag') return `次のステージの基本 +${C.bagBonus(P, u)}`;
+  if (id === 'reward') return `倒すと +${P.intruderCommon.reward.normal + C.rewardBonus(P, u, false)}（ボス +${P.intruderCommon.reward.boss + C.rewardBonus(P, u, true)}）`;
+  if (id === 'rock') return `かたい岩 ハンマー ${C.rockCostOf(P, u)}`;
+  return H.desc;
+}
+function renderUpCard(el) {
+  const cat = el.dataset.cat, id = el.dataset.id, e = up.u[cat][id], max = C.upgMax(P, cat, id), need = C.upgNeed(P, cat, id, e.lv);
+  const isMax = !need, gp = isMax ? 100 : Math.round(100 * e.pts / need);
+  let pic, nm, eff;
+  if (cat === 'mon') {
+    const d = P.monsters[id], a = C.monMul(P, up.u, id), b = isMax ? null : C.monMul(P, up.u, id, e.lv + 1);
+    const fimg = R.FOE[id] && R.FOE[id].img;
+    pic = `<span class="pic" style="background-image:url(img/${fimg}.webp)"></span>`;
+    nm = `<span class="nn">${d.name}</span><small>${d.tier}段目・塔に${up.counts[id] || 0}匹</small>`;
+    const hp = (m) => Math.round(d.hp * m.hp), at = (m) => f1(d.atk * m.atk);
+    eff = b ? `HP ${hp(a)}→<b>${hp(b)}</b>　攻撃 ${at(a)}→<b>${at(b)}</b>` : `HP <b>${hp(a)}</b>　攻撃 <b>${at(a)}</b>（最大）`;
+    const t = P.upgrade.trait[id]; if (t && t.label) eff += `<br><small>${t.label}ものびる</small>`;
+  } else {
+    const H = P.upgrade.ham[id];
+    pic = `<span class="pic">${icHTML(HAM_IC[id] || 'hammer')}</span>`;
+    nm = `<span class="nn">${H.name}</span><small>${H.desc}</small>`;
+    eff = isMax ? `<b>${hamEff(id, e.lv)}</b>（最大）` : `${hamEff(id, e.lv)} → <b>${hamEff(id, e.lv + 1)}</b>`;
+  }
+  el.classList.toggle('max', isMax); el.classList.toggle('off', !isMax && upLeft() <= 0);
+  el.setAttribute('aria-label', `${cat === 'mon' ? P.monsters[id].name : P.upgrade.ham[id].name} Lv${e.lv}`);
+  el.innerHTML = `<div class="top">${pic}<div class="nm">${nm}</div></div>` +
+    `<div class="lvrow"><div class="lv">Lv${e.lv}<small>/${max}</small></div><div class="gauge"><i style="width:${gp}%"></i><span>${isMax ? 'MAX' : `${e.pts}/${need}`}</span></div></div><div class="eff">${eff}</div><span class="tap">${isMax ? 'MAX' : '＋注ぐ'}</span>`;
+}
+function renderUpHead() {
+  $('upLeft').textContent = upLeft();
+  const sp = up.u.spent - up.start.spent;
+  $('upNote').innerHTML = sp ? `注いだハンマー <b>${sp}</b>（決定するまでは「やり直し」でもどせる）` : (up.endless ? '使わなかったハンマーは、そのまま壁を壊すのに使える' : `のこりハンマーは <b>次のステージ</b>で使える。注ぐと減るよ`);
+  $('upReset').disabled = !sp;
+}
+function upPour(el) {
+  if (!up || !el) return false;
+  const cat = el.dataset.cat, id = el.dataset.id;
+  if (!C.upgNeed(P, cat, id, up.u[cat][id].lv)) { SFX.ng(); return false; }
+  if (upLeft() <= 0) { SFX.ng(); toast('ハンマーが もうないよ'); return false; }
+  const r = C.upgPour(P, up.u, cat, id, 1);
+  if (!r.used) return false;
+  SFX.tap();
+  el.insertAdjacentHTML('beforeend', '<span class="plus">+1</span>');
+  const pl = el.querySelectorAll('.plus'); if (pl.length > 3) pl[0].remove();
+  if (r.ups) upLvFx(el, r.lv);
+  for (const c of $('upGrid').children) if (c === el || r.ups || upLeft() <= 0) renderUpCard(c);
+  if (r.ups) renderUpCard(el);
+  renderUpHead();
+  const b = $('upBudget'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump');
+  return true;
+}
+function upLvFx(el, lv) {
+  SFX.birth(); setTimeout(() => beep(1046, 0.18, 'triangle', 0.06, 1568), 90);
+  el.classList.remove('lvup'); void el.offsetWidth; el.classList.add('lvup');
+  const fx = $('upFx'), r = el.getBoundingClientRect(), pr = $('upgrade').getBoundingClientRect();
+  fx.style.left = (r.left + r.width / 2 - pr.left) + 'px'; fx.style.top = (r.top + r.height / 2 - pr.top) + 'px';
+  fx.innerHTML = `<div class="fx">${icHTML('levelup')}<b>LV ${lv}！</b></div>`;
+  clearTimeout(upLvFx.t); upLvFx.t = setTimeout(() => { fx.innerHTML = ''; }, 1000);
+}
+function upHoldStop() { if (upHold) { clearTimeout(upHold.t); if (upHold.el) upHold.el.classList.remove('pour'); upHold = null; } }
+function upHoldStart(el) {
+  upHoldStop();
+  if (!upPour(el)) return;
+  upHold = { el, n: 0 }; el.classList.add('pour');
+  const tick = () => { if (!upHold) return; if (!upPour(upHold.el)) { upHoldStop(); return; } upHold.n++; upHold.t = setTimeout(tick, Math.max(45, 130 - upHold.n * 8)); };
+  upHold.t = setTimeout(tick, 380);
+}
+function upReset() { if (!up) return; upHoldStop(); up.u = C.normUpg(P, up.start); upTab(up.tab); toast('注いだハンマーを全部もどした'); }
+function upOk() { if (!up) return; upHoldStop(); const o = up; up = null; o.done(o.u); }
+// キャンペーン：次のステージのスナップショットに強化を反映（ハンマーは注いだ分だけ減る）。AI のデモ・?upg=auto は自動で割り振る（?upg=show で AI でも画面を出す）
+function campUpgrade(snap, done) {
+  const mode = Q.get('upg');
+  if (!P.upgrade.on || mode === 'skip') { if (camp && camp.upgPending) { camp.upgPending = false; persistCamp(); } done(snap); return; }
+  const fin = (u) => {
+    const sn = C.upgradeSnapshot(snap, u, P);
+    if (camp && camp.snap && camp.snap.stage === sn.stage) { camp.snap = sn; camp.upgPending = false; camp.savedAt = Date.now(); if (!persistCamp()) toast('セーブできなかった（ブラウザの保存がいっぱい？）', 2400); }
+    done(sn);
+  };
+  const counts = A.countKinds(snap.monsters), sd = P.stages.find(x => x.id === snap.stage);
+  if ((ai && mode !== 'show') || mode === 'auto') { fin(A.planUpgrade(ai ? ai.name : 'strategic', P, snap.upg, snap.digPower, { stage: snap.stage, counts }, snap.stage)); return; }
+  openUpgrade({ upg: snap.upg, budget: snap.digPower, counts, founder: sd ? sd.founder : 'kura', done: fin });
+}
+// 無限の試練：ボスを倒したら時間を止めて強化画面（今いるサビにもすぐ反映）
+function endlessUpgrade() {
+  const n = g.upgDue; g.upgDue = 0;
+  if (!n || !P.upgrade.on) return;
+  if (ai || Q.get('upg') === 'auto') { const u = A.planUpgrade(ai ? ai.name : 'strategic', P, g.upg, g.digPower, { stage: 'endless', counts: A.countKinds(g.monsters) }, g.tick); C.applyUpgGame(g, u); toast('サビたちを強化した！'); return; }
+  const wasRunning = running; running = false; hideSheet();
+  const gg = g;
+  openUpgrade({ upg: g.upg, budget: g.digPower, counts: A.countKinds(g.monsters), founder: g.founder, endless: true, done: (u) => {
+    if (g !== gg) return;
+    const r = C.applyUpgGame(g, u);
+    show('game'); fitCanvas(false); running = wasRunning || true; last = 0;
+    if (r.ok && r.spent) toast(`サビたちを強化した！（ハンマー -${r.spent}）`);
+  } });
+}
 function newCampaign() {
   const seed = Q.get('seed') ? Number(Q.get('seed')) : (Math.random() * 1e9) >>> 0;
   camp = { v: 1, seed, snap: C.campaignStart(seed), savedAt: Date.now() };
@@ -981,7 +1134,16 @@ function newCampaign() {
 function continueCampaign() {
   loadCamp();
   if (!camp) { newCampaign(); return; }
+  // [v2.3] リザルトのあと強化画面の途中で閉じたときは、強化画面から
+  if (camp.upgPending && camp.pre && camp.pre.stage === camp.snap.stage) { HOOKS.beforeNextStage(camp.pre, (sn) => startStage(sn.stage, { snapshot: sn, campaign: true, story: true })); return; }
   startStage(camp.snap.stage, { snapshot: camp.snap, campaign: true, story: true });
+}
+// [v2.3] 負けたとき「強化からやり直す」：そのステージの強化の前（リザルトの直後）にもどって、強化を選び直す
+function canRedoUpgrade() { return !!(P.upgrade.on && camp && camp.pre && camp.snap && camp.pre.stage === camp.snap.stage && camp.pre.stage > 1); }
+function redoUpgrade() {
+  if (!canRedoUpgrade()) { retryCampaignStage(); return; }
+  camp.snap = camp.pre; camp.upgPending = true; persistCamp();
+  HOOKS.beforeNextStage(camp.pre, (sn) => startStage(sn.stage, { snapshot: sn, campaign: true }));
 }
 function retryCampaignStage() {
   if (!camp) { newCampaign(); return; }
@@ -1021,7 +1183,7 @@ function renderSheet() {
     x.fillStyle = c === C.T.ROCK ? '#6f7378' : '#5a3e28'; x.fillRect(16, 16, 80, 80);
     if (c === C.T.ROCK) R.drawTileSample(x, 'rock', 16, 16, 80);
     else if (c === C.T.SOIL && R.drawTileSample(x, R.soilTile(P, g.iron[i], g.charge[i]), 16, 16, 80)) { x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(16, 16, 80, 80); }
-    if (c === C.T.ROCK) html = `<div class="t">かたい岩</div>何も生まれない。壊すのに ハンマー ${P.dig.cost.rock}。` + (save.settings.careful && C.canDig(g, gx, gy).ok ? '<br><span class="again">もう一度タップで壊す</span>' : '');
+    if (c === C.T.ROCK) html = `<div class="t">かたい岩</div>何も生まれない。壊すのに ハンマー ${C.rockCostOf(P, g.upg)}。` + (save.settings.careful && C.canDig(g, gx, gy).ok ? '<br><span class="again">もう一度タップで壊す</span>' : '');
     else if (c === C.T.SOIL) {
       const k = C.previewDig(g, gx, gy);
       if (k) R.drawMonster(x, k, 56, 56, 80, { kind: k, body: { iron: g.iron[i], charge: g.charge[i] }, dir: 1, id: 1, state: 'normal' }, now);
@@ -1041,13 +1203,15 @@ function renderSheet() {
       R.drawMonster(x, m.kind, 56, 56, 80, m, now);
       const d = P.monsters[m.kind];
       const st = m.state === 'egg' ? 'たまご' : m.state === 'pupa' ? (m.evolveTo === 'golem' ? '充電中（進化中）' : 'サナギ（進化中）') : 'げんき';
-      html = `<div class="t">${d.name}</div>HP ${Math.max(0, m.hp)}/${m.maxHp}` + (d.hunger ? `　まんぷく ${m.satiety}` : '') + `　${(m.age / 10) | 0}秒<br>` +
+      const mlv = g.um && g.um[m.kind] ? g.um[m.kind].lv : 1;
+      html = `<div class="t">${d.name} <span class="lvb">Lv${mlv}</span></div>HP ${Math.max(0, m.hp)}/${m.maxHp}　攻撃 ${f1(d.atk * (g.um ? g.um[m.kind].atk : 1))}　` + (d.hunger ? `　まんぷく ${m.satiety}` : '') + `　${(m.age / 10) | 0}秒<br>` +
         `状態：${st}　体の鉄${m.body.iron}/電${m.body.charge}<br><small>${KIND_TX[m.kind]}</small>`;
     } else if (it) {
       x.drawImage(R.headIcon(it.cid, 96), 8, 8, 96, 96);
       const cl = P.classes[it.cls];
       const tr = Object.keys(it.traits).map(k => TRAIT_TX[k] || k).join('、');
-      html = `<div class="t">${it.name} <small style="color:${it.isBoss ? '#ff6a6a' : cl.color}">【${cl.label}】</small>${it.cid === 'sora' ? '<br><small>宝箱の場所を知っている大物</small>' : ''}</div>HP ${Math.max(0, it.hp)}/${it.maxHp}　攻撃 ${Math.round(it.atk)}` + (it.def ? `　守り ${it.def}` : '') +
+      const ci = R.uiIconURL('cls_' + it.cls);
+      html = `<div class="t">${it.name} ${ci ? `<span class="uic clsic" style="background-image:url(${ci})"></span>` : ''}<small style="color:${it.isBoss ? '#ff6a6a' : cl.color}">【${cl.label}】</small>${it.cid === 'sora' ? '<br><small>宝箱の場所を知っている大物</small>' : ''}</div>HP ${Math.max(0, it.hp)}/${it.maxHp}　攻撃 ${Math.round(it.atk)}` + (it.def ? `　守り ${it.def}` : '') +
         `<br>状態：${it.state === 'chase' && it.callT > 0 && !it.saw ? `仲間に聞いた宝箱の場所へ（あと${Math.ceil(it.callT / 10)}秒）` : STATE_TX[it.state]}` + (it.stamina > 0 ? `　やる気 ${Math.ceil(it.stamina / 10)}秒` : '') +
         (C.fatigueMul(g, it) < 1 ? `<br>つかれ：攻撃 ×${C.fatigueMul(g, it).toFixed(2)}（${it.steps}マス歩いた）` : '') + (tr ? `<br><small>特性：${tr}</small>` : '');
     } else { hideSheet(); return; }
@@ -1068,6 +1232,10 @@ function afterGame() {
 function showEnding(done) {
   const el = $('ending');
   el.querySelector('.efig').innerHTML = F_IDS.map(k => `<img src="img/${FOUNDER[k].img}.webp" alt="" class="e-${k}">`).join('');
+  // [v2.3] 図面を託す場面：開いた宝箱と図面の画像（読めなければ文字だけ）
+  const et = el.querySelector('.etitle'); et.querySelectorAll('.uic').forEach(e => e.remove());
+  if (R.uiIconURL('chest_open')) et.insertAdjacentHTML('afterbegin', icHTML('chest_open', 'eic'));
+  if (R.uiIconURL('blueprint')) et.insertAdjacentHTML('beforeend', icHTML('blueprint', 'eic'));
   el.classList.add('show');
   showEnding._done = done;
 }
@@ -1119,12 +1287,12 @@ function showResult() {
   const hasNext = !g.endless && r.won && stageId < P.stages.length && unlocked(stageId + 1);   // L2
   $('rNext').style.display = hasNext ? '' : 'none';
   $('rNext').textContent = '次へ'; $('rRetry').textContent = 'もう一度'; $('rSelect').textContent = 'ステージ選択';
-  $('rRetry').style.display = ''; $('rRestart').style.display = 'none';
+  $('rRetry').style.display = ''; $('rRestart').style.display = 'none'; $('rUpg').style.display = 'none';
   if (campMode) {
     // [v2] キャンペーン：勝ったら「次のステージへ」（塔を引き継ぐ）、負けたら「このステージをやり直す」（ステージ開始の時点から）
     $('rSelect').textContent = 'タイトルへ';
     if (r.won) { $('rRetry').style.display = 'none'; $('rNext').style.display = campNext ? '' : 'none'; $('rNext').textContent = '次のステージへ'; }
-    else { $('rRetry').textContent = 'このステージをやり直す'; $('rRestart').style.display = ''; }
+    else { $('rRetry').textContent = 'このステージをやり直す'; $('rRestart').style.display = ''; $('rUpg').style.display = canRedoUpgrade() ? '' : 'none'; }
   }
   show('result');
   $('result').querySelector('.scroll').scrollTop = 0;
@@ -1150,16 +1318,17 @@ function campaignResult(r) {
     (res.starPower ? row(`★ボーナス（★${res.stars}）`, `+${res.starPower}`) : '');
   if (cp) {
     if (cp.cheer) html += row('応援（サビが少ないとき）', `+${cp.cheer}`);
+    if (cp.bag) html += row(`${icHTML('hammer_bag', 'tic')}ハンマー袋（強化）`, `+${cp.bag}`);
     html += row(`ステージ${cp.stage}の基本`, `+${cp.base}`) + row(`次のステージのハンマー`, `${next.digPower}`, 'next') + '</table>';
     html += `<div class="note">塔（通路・サビ${next.monsters.length}匹・宝箱の場所）はそのまま次のステージへ。${cp.trimmed ? `サビが多すぎたので ${cp.trimmed}匹は部品にもどって壁の養分になった。` : ''}</div>`;
   } else {
     const total = (g.campaign && g.campaign.totalScore || 0) + res.score;
-    html += row('キャンペーン合計スコア', total, 'sum') + '</table><div class="note">全ステージクリア！ 初代マイスターから図面を託された！ 無限の試練でも遊んでみよう。</div>';
+    html += row('キャンペーン合計スコア', total, 'sum') + `</table><div class="note">${R.uiIconURL('chest_open') ? icHTML('chest_open', 'rcic') + icHTML('scroll', 'rcic') : ''}全ステージクリア！ 初代マイスターから図面を託された！ 無限の試練でも遊んでみよう。</div>`;
   }
   box.innerHTML = html; box.classList.add('show');
   // セーブ：次のステージの開始時点（最後なら消す）
   if (camp) {
-    if (next) { camp.snap = next; camp.savedAt = Date.now(); }
+    if (next) { camp.snap = next; camp.pre = next; camp.upgPending = !!P.upgrade.on; camp.savedAt = Date.now(); }   // [v2.3] pre＝強化の前（強化からやり直す用）
     else { save.campaignCleared = true; save.campaignBest = Math.max(save.campaignBest || 0, (g.campaign && g.campaign.totalScore || 0) + res.score); camp = null; }
     if (!persistCamp()) toast('セーブできなかった（ブラウザの保存がいっぱい？）', 2400);
   }
@@ -1289,9 +1458,11 @@ function buildHowto() {
     d.insertAdjacentHTML('beforeend', `<div class="goalbox"><b>長い通路は武器になる！</b> ひよっこは${FT.freeSteps}マスより多く歩くと <b>つかれて攻撃が弱くなる</b>（汗のしずく、最大で×${FT.minMul}）。つづら折りや行き止まりで遠回りさせよう。</div>` +
       `<p><b>ボス</b>はサビに囲まれても、${Math.round(BM.holdTicks / 10)}秒たつと <b>戦いながら押し進んでくる</b>。足止めだけでなく、通り道にサビを重ねて倒しきろう。</p>` +
       `<p><b>チュータ</b>（斥候）は宝箱を見つけると、通路${CL.range}マス以内の仲間に${Math.round(CL.ticks / 10)}秒間だけ宝箱の場所を知らせる。</p>`);
-    d.insertAdjacentHTML('beforeend', `<p>職業は <b>枠の色</b> と <b>右下のバッジの形</b> で見分けよう（剣士＝丸・魔法使い＝ひし形・僧侶＝四角・斥候＝三角・重装＝六角）。ボスは大きくて <b style="color:#ff6a6a">赤い枠</b>＋王冠。</p><p>ひよっこを倒すと「目を回して帰っていった」。ハンマーが ${IC.reward.normal}（ボスは${IC.reward.boss}）もらえて、壁に養分が残る。ひよっこは${Math.round(IC.stamina / 10)}秒で やる気が切れて帰ってしまう（★2にならない）。</p>`);
+    d.insertAdjacentHTML('beforeend', `<p>職業は <b>枠の色</b> と <b>右下のバッジ</b> で見分けよう（剣士＝剣・魔法使い＝杖・僧侶＝葉っぱ・斥候＝望遠鏡・重装＝盾・ボス＝王冠）。ボスは大きくて <b style="color:#ff6a6a">赤い枠</b>＋王冠。</p><p>ひよっこを倒すと「目を回して帰っていった」。ハンマーが ${IC.reward.normal}（ボスは${IC.reward.boss}）もらえて、壁に養分が残る。ひよっこは${Math.round(IC.stamina / 10)}秒で やる気が切れて帰ってしまう（★2にならない）。</p>`);
     for (const cv of d.querySelectorAll('canvas.cb')) {
       const x = cv.getContext('2d'), cls = cv.dataset.cls, col = P.classes[cls].color;
+      const bi = R.uiIcon('cls_' + cls);   // [v2.3] 職業バッジの画像
+      if (bi) { x.fillStyle = col; x.beginPath(); x.arc(22, 22, 21, 0, Math.PI * 2); x.fill(); x.drawImage(bi, 2, 2, 40, 40); continue; }
       x.fillStyle = col; R.badgeShape(x, cls, 22, 22, 15); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke();
       x.translate(22, 22); R.drawMark(x, { warrior: 'sword', mage: 'star', priest: 'cross', scout: 'arrow', tank: 'shield', boss: 'crown' }[cls], 13);
     }
@@ -1321,6 +1492,19 @@ function buildHowto() {
       <p><b>無限の試練</b>：キャンペーンとは別のモード。ウェーブごとに新しい鉱脈が見つかり、使わない行き止まりの通路は少しずつ壁にもどって養分がたまる。じっくり育てよう！</p>`;
     d.querySelector('.chestbox').appendChild(ch);
     R.drawChest(ch.getContext('2d'), 100, 132, 110, 'idle', 0);
+    pages.push(d);
+  }
+  // [v2.3] 試練の強化
+  if (P.upgrade.on) {
+    const d = document.createElement('div'); d.className = 'slide';
+    const U = P.upgrade, H = U.ham;
+    const cur = camp && camp.snap && camp.snap.upg ? C.normUpg(P, camp.snap.upg) : null;
+    d.innerHTML = `<h3>⑥ 試練の強化</h3><div class="goalbox"><b>ステージをクリアしたら、あまったハンマーで試練をきたえよう！</b><br>リザルトのあとの「試練の強化」画面で、サビやハンマーを <b>タップ（1ずつ）／長押し（連続）</b>。ゲージがいっぱいになると <b>LVアップ</b>。</div>` +
+      `<p><b>サビ</b>：LVが1上がるごとに HP と攻撃が <b>${Math.round(U.hpPer * 100)}%</b> ずつアップ（今いるサビも、これから生まれるサビも）。必要なハンマーは 1段目 ${U.cost[1][0]}〜、2段目 ${U.cost[2][0]}〜、3段目 ${U.cost[3][0]}〜（LVが上がるほど増える）。盤面のサビの足もとに「Lv3」のように出るよ。</p>` +
+      `<div class="uhow">${U.hamOrder.map(k => `<div>${icHTML(HAM_IC[k] || 'hammer')}<span><b>${H[k].name}</b>：${H[k].desc}</span></div>`).join('')}</div>` +
+      `<p><b>なやみどころ</b>：注いだハンマーは、次のステージで壁を壊すのに使えなくなる。今すぐ守りを強くする？ あとで得するハンマーを育てる？</p>` +
+      `<p><small>決定するまでは「やり直し」で全部もどせる。負けたときは「強化からやり直す」で選び直せる。無限の試練では、ボスを倒したあとに強化できる。</small></p>` +
+      (cur ? `<p>いまのキャンペーンのLV：${C.KINDS.map(k => `${P.monsters[k].name} <b>Lv${cur.mon[k].lv}</b>`).join('・')}／${U.hamOrder.map(k => `${H[k].name} <b>Lv${cur.ham[k].lv}</b>`).join('・')}</p>` : '');
     pages.push(d);
   }
   pages.forEach(p => sl.appendChild(p));
@@ -1416,6 +1600,17 @@ function bind() {
     if (unlocked(stageId + 1)) startStage(stageId + 1);
   });
   $('rSelect').addEventListener('click', () => { const cm = campMode; g = null; show(ai && demo || cm ? 'title' : 'select'); });
+  $('rUpg').addEventListener('click', () => redoUpgrade());
+  // [v2.3] 強化画面
+  $('upTabMon').addEventListener('click', () => { upHoldStop(); upTab('mon'); });
+  $('upTabHam').addEventListener('click', () => { upHoldStop(); upTab('ham'); });
+  $('upReset').addEventListener('click', upReset);
+  $('upOk').addEventListener('click', upOk);
+  $('upGrid').addEventListener('pointerdown', (e) => { const el = e.target.closest('.ucard'); if (!el) return; e.preventDefault(); upHoldStart(el); });
+  for (const t of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(t, upHoldStop);
+  $('upGrid').addEventListener('pointerleave', upHoldStop);
+  $('upGrid').addEventListener('contextmenu', (e) => e.preventDefault());
+  $('upGrid').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.ucard')) { e.preventDefault(); upPour(e.target.closest('.ucard')); } });
   $('rRestart').addEventListener('click', () => askConfirmT('キャンペーンを<b>最初から</b>やり直す？<br><small>塔は消えて、ステージ1からになるよ</small>', '最初から', newCampaign));
 
   window.addEventListener('resize', () => { if (cur === 'game') { fitCanvas(); placeTut(); placeSheet(); } if (cur === 'result') drawGraph(); });
@@ -1471,6 +1666,7 @@ function boot() {
   R.loadImages(R.FOE_IDS, () => { const i = howIdx; buildHowto(); howGo(i); });
   // [tile] 地形のタイル画像。読めたら盤面（Renderer が自分で描き直す）と遊び方の見本を描き直す。欠けたら図形のまま
   R.loadTiles(() => { const i = howIdx; buildHowto(); howGo(i); });
+  R.loadUiIcons(() => { applyIcons(); const i = howIdx; buildHowto(); howGo(i); });   // [v2.3] UIアイコン（img/ui）。読めなければ今の SVG/Canvas の絵のまま
   R.loadImages(ids, () => {
     if (AUTO) {
       const st = Q.get('stage') === 'endless' ? 'endless' : Number(Q.get('stage') || 1);
@@ -1500,7 +1696,8 @@ function boot() {
     get talk() { return talkQ ? { i: talkQ.i, n: talkQ.lines.length, who: talkQ.lines[talkQ.i][0] } : null; }, talkNext, talkEnd, STORY, FOUNDER, showEnding,
     get rend() { return rend; }, newCampaign, continueCampaign, hooks: HOOKS, get running() { return running; },
     setAI(name) { ai = name ? A.create(name, g) : null; },
-    runTicks(n) { for (let i = 0; i < n && g && (g.status === 'prep' || g.status === 'invasion'); i++) { if (ai && g.tick % 10 === 0) ai.think(g); C.step(g); if (g.events.length > 1500) handleEvents(performance.now()); } handleEvents(performance.now()); },
+    runTicks(n) { for (let i = 0; i < n && g && (g.status === 'prep' || g.status === 'invasion'); i++) { if (ai && g.tick % 10 === 0) ai.think(g); C.step(g); if (g.events.length > 1500) handleEvents(performance.now()); if (g.upgDue > 0) { endlessUpgrade(); break; } } handleEvents(performance.now()); },
+    get upState() { return up ? { left: upLeft(), spent: up.u.spent - up.start.spent, u: JSON.parse(JSON.stringify(up.u)), tab: up.tab } : null; },
     miniRect() { const r = $('mini').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; },
     miniPt(x, y) { const r = $('mini').getBoundingClientRect(); return miniMap ? [r.left + miniMap.ox + (x + .5) * miniMap.k, r.top + miniMap.oy + (y + R.SKY + .5) * miniMap.k] : null; } };
 }
