@@ -40,8 +40,9 @@ const PARAMS = {
   },
   dig: {
     cost: { soil: 1, rock: 3 },
-    t1: 3,           // これ以上でTier1誕生
-    t2: 7,           // これ以上でTier2誕生
+    t1: 3,           // これ以上で1段目（サビスライム／火花小鬼）
+    t2: 6,           // これ以上で2段目（ボルトワーム／サビ電灯）
+    t3: { iron: 9, charge: 9 },   // [v2.4] これ以上で3段目＝鉱脈（鉄の鉱脈→サビ犬、電気の鉱脈→サビゴーレム。電気はまれ）
     // [pr] 鉄と電力が両方多い土（混合鉱脈）は、多いほうの系統が生まれる（同じなら鉄の系統）。専用の いきもの は廃止
   },
   monsterCommon: {
@@ -64,46 +65,62 @@ const PARAMS = {
     iron:   ['sabigoro', 'nejimushi', 'tokage'],   // 鉄（養分）系：サビスライム → ボルトワーム → サビ犬
     charge: ['hibana',   'lamp',      'golem'],    // 電気（魔分）系：火花小鬼 → サビ電灯 → サビゴーレム
   },
-  // 種ごとの数値はすべて monsters[id] にまとめる。先頭の行＝基本ステータス（今後の強化LVはこの行に倍率を掛ける想定）、
-  // 2行目以降＝その種のふるまい。cap＝この種の上限数
+  // 種ごとの数値はすべて monsters[id] にまとめる。先頭の行＝基本ステータス（強化LVはこの行の hp/atk に倍率を掛ける）、
+  // 2行目以降＝その種のふるまい。cap＝この種の上限数。
+  // [v2.4] 作り直し：magic:true＝魔法攻撃（ひよっこの魔防で減る。ほかは物理＝物防で減る）。pdef＝サビの物防（ひよっこの攻撃から引く）
   monsters: {
+    // サビスライム（生産者・運び屋）：壁を壊すと「サビの芽」（sprout：動けない・戦えない幼体）で生まれ、sprout.ticks で成体。
+    //   まわりの壁から鉄分を吸って体にため（absorb）、移動先の壁に吐き出して鉄分を運ぶ（deposit）。体の鉄分が一定で分裂（split）
     sabigoro: { name:'サビスライム', line:'iron', tier:1,
-      hp:6,   atk:1, atkCd:15, range:1, moveTicks:8,  life:900,  cap:30,
+      hp:7,   atk:1, atkCd:15, range:1, moveTicks:8,  life:900,  cap:30,
       hunger:null, aggro:0,
+      sprout:{ ticks:60, hp:3 },
       absorb:{ every:20, fromMin:1, fromMax:3, bodyBelow:6 },
-      deposit:{ bodyAtLeast:4, chance:0.5, toMin:4, toMax:8 },
+      deposit:{ bodyAtLeast:3, chance:0.5, toMin:3, toMax:5 },
       split:{ bodyAtLeast:6, ageAtLeast:150, chance:0.25 } },
+    // ボルトワーム：幼虫→（eatenTotal 食べる）→サナギ→成虫（adult：大きく強い・中堅の壁役）。成虫だけが卵を産む。
+    //   食べる：サビスライム（芽も）と、サビ犬の卵（eatsEgg）
     nejimushi:{ name:'ボルトワーム', line:'iron', tier:2,
-      hp:24,  atk:3, atkCd:10, range:1, moveTicks:5,  life:1500, cap:18,   // [v2] hp 20→24
+      hp:18,  atk:3, atkCd:10, range:1, moveTicks:5,  life:1600, cap:18,
       hunger:{ start:60, ticks:6, starveTicks:10 }, aggro:3,
-      eats:{ sabigoro:40 },
-      breed:{ satietyAtLeast:90, eatenSince:2, eggTicks:50, eggHp:8, satietyCost:50 },
-      evolve:{ to:'tokage', eatenTotal:4, ageAtLeast:300, pupaTicks:120, pupaHp:15 } },
+      eats:{ sabigoro:40 }, eatsEgg:{ tokage:60 },
+      adult:{ hp:44, atk:6, pdef:1, moveTicks:6, size:1.25 },
+      evolve:{ to:'nejimushi', eatenTotal:3, ageAtLeast:200, pupaTicks:100, pupaHp:15 },
+      breed:{ adultOnly:true, satietyAtLeast:85, eatenSince:2, eggTicks:50, eggHp:8, satietyCost:45 } },
+    // サビ犬（2次消費者）：鉄の鉱脈を壊すと生まれる。ボルトワーム（幼虫・成虫）を食べる。
+    //   巣（nest）：気に入った広さ（まわり3×3の通路が room 以上の部屋、または行き止まり）でだけ卵を産む。巣の場所が無いと増えない。
+    //   ひよっこを見つける（aggro マス以内）と足が速くなる（dashMul）
     tokage:   { name:'サビ犬', line:'iron', tier:3,
-      hp:60,  atk:8, atkCd:12, range:1, moveTicks:6,  life:2400, cap:9,
-      hunger:{ start:70, ticks:8, starveTicks:10 }, aggro:4,
-      eats:{ nejimushi:50, lamp:40 },
-      breed:{ satietyAtLeast:90, eatenSince:3, eggTicks:80, eggHp:15, satietyCost:50,
-              preyPerHead:0 } },   // [r2] 繁殖抑制（えさ数 ≥（サビ犬の数+1）×preyPerHead のときだけ産卵）。試したがサビ犬が減りすぎて全体が弱るので 0（無効）
+      hp:60,  atk:7, pdef:1, atkCd:12, range:1, moveTicks:6,  life:2400, cap:9,
+      hunger:{ start:70, ticks:8, starveTicks:10 }, aggro:5, dashMul:0.5,
+      eats:{ nejimushi:50 },
+      nest:{ room:7, deadEnd:true, search:8 },
+      breed:{ nest:true, satietyAtLeast:85, eatenSince:3, eggTicks:80, eggHp:15, satietyCost:50 } },
+    // 火花小鬼（電気の運び屋）：壁の電力を吸い（absorb）、運んで吐き出し（deposit）、たまると分裂。
+    //   攻撃（魔法）でひよっこの MP を drainMp 減らす（魔法使い・僧侶に強い）
     hibana:   { name:'火花小鬼', line:'charge', tier:1,
-      hp:4,   atk:2, atkCd:10, range:1, moveTicks:3,  life:600,  cap:22,   // [bal] cap 20→14
+      hp:5,   atk:2, magic:true, drainMp:4, atkCd:10, range:1, moveTicks:3,  life:600,  cap:22,
       hunger:null, aggro:0,
-      absorb:{ every:30, fromMin:1, fromMax:9, bodyBelow:8 },          // [bal] every 25→30, bodyBelow 6→8
-      split:{ bodyAtLeast:8, ageAtLeast:0, chance:1.0 } },              // [bal] 6→8（4+4に分裂。準備中に上限へ即到達しないように）
-    // [pr] サビ電灯（電気系2段目の役割を引き継ぐ。旧ID から lamp に変更）：天井からぶら下がって浮かぶ電灯。
-    //      落雷 bolt：射程 range 以内なら、通路の曲がり角の先（通路ぞいに range 歩以内）にも雷を落とせる。
-    //      当たった挑戦者は numbTicks のあいだ しびれて、移動が numbMul 倍おそくなる（0＝しびれなし）
+      absorb:{ every:30, fromMin:1, fromMax:9, bodyBelow:8 },
+      deposit:{ bodyAtLeast:5, chance:0.4, toMin:2, toMax:5 },
+      split:{ bodyAtLeast:8, ageAtLeast:0, chance:1.0 } },
+    // サビ電灯（狙撃手）：上下左右の直線 range マス以内（通路ごし）のひよっこへ雷（魔法）。体は弱い。
+    //   火花小鬼・ボルトワームを食べる。体の電力が breed.chargeAtLeast たまると卵を産む（増える）。
+    //   体の鉄分が flicker.ironAtLeast 以上だと「ちらつき光」：となりのひよっこを ticks のあいだ動けなくする（cd ごと）
     lamp:     { name:'サビ電灯', line:'charge', tier:2,
-      hp:20,  atk:4, atkCd:14, range:2, moveTicks:5,  life:1500, cap:15,   // [pr] hp 14→20（混合のいきもの廃止で守りが細るので）
+      hp:14,  atk:6, magic:true, atkCd:14, range:3, moveTicks:5,  life:1500, cap:15,
       hunger:{ start:60, ticks:7, starveTicks:10 }, aggro:0,
-      eats:{ hibana:35 },
-      breed:{ satietyAtLeast:90, eatenSince:3, eggTicks:60, eggHp:8, satietyCost:50 },
-      evolve:{ to:'golem', eatenTotal:5, ageAtLeast:300, pupaTicks:150, pupaHp:20 },
-      bolt:{ bend:true, numbTicks:0, numbMul:2 } },
+      eats:{ hibana:35, nejimushi:45 },
+      breed:{ chargeAtLeast:10, satietyAtLeast:50, eggTicks:60, eggHp:8, satietyCost:30 },
+      bolt:{ line:true },
+      flicker:{ ironAtLeast:3, cd:60, ticks:15 } },
+    // サビゴーレム（切り札）：電気の鉱脈を壊すと生まれる（まれ）。サビ犬・サビ電灯を食べる。まわり1マスをまとめて殴る（物理）。
+    //   戦ってHPが layEgg.hpBelow を切ると、卵を産んで倒れる。卵の強さ（boost）は体の鉄分＋電力で決まる
     golem:    { name:'サビゴーレム', line:'charge', tier:3,
-      hp:120, atk:9, atkCd:20, range:1, moveTicks:12, life:3000, cap:5, aoe:true,
-      hunger:null, aggro:2,
-      drain:{ every:30, healOk:2, dmgNg:2 } },
+      hp:120, atk:9, pdef:2, atkCd:20, range:1, moveTicks:12, life:3000, cap:5, aoe:true,
+      hunger:{ start:100, ticks:20, starveTicks:15 }, aggro:2,
+      eats:{ tokage:60, lamp:50 },
+      layEgg:{ hpBelow:0.3, eggTicks:120, eggHp:30, boostPer:0.02, boostMax:1.6 } },
   },
   intruderCommon: {
     stamina: 1800, vision: 5, grabTicks: 20, carryMul: 1.3, bossCarryMul: 1.3,   // [pr] carryMul 1.5→1.3  [v2] bossCarryMul 1.0→1.3（大マップ・キャンペーンでボスが強すぎたので）
@@ -124,15 +141,30 @@ const PARAMS = {
     //  revisitTurn：前のマスの訪問回数がこれ以上（もう通った道）で、横にそれより訪問の少ない道があれば、分かれ道でもそちらへ曲がる
     //               （行き止まりから引き返す帰り道で、まだ見ていない枝に入る／広間で往復し続けない。0＝無効で、完全に直進のみ）
     straight: { on: true, revisitTurn: 1 },
+    // [v2.4] ステータス：ダメージ＝攻撃−防御（物理は物防 pdef、魔法は魔防 mdef。最低1）。
+    //   lvGrow：ステージのLV（stages[].lv）が1上がるごとに HP・MP・攻撃 が ×(1+値)、防御は defEvery LVごとに +1（ボスは成長しない）
+    //   mpRegen：every tick ごとに MP が amt もどる
+    lvGrow: { hp: 0.25, mp: 0.05, atk: 0.15, defEvery: 2 },
+    mpRegen: { every: 40, amt: 1 },
   },
+  // [v2.4] 職業の基本値（LV1）。spd（はやさ）は表示用＝ 60÷moveTicks。skill＝MPを使うスキル
+  //   warrior 回転斬り spin：となり（mul）のサビ全部に攻撃。minFoes 体以上いるとき
+  //   mage    通常攻撃が魔法（spellMp 消費。MPが足りないと weakMul 倍の弱い杖の一撃・射程1）。スキル 貫通の雷 bolt：直線 len マスをつらぬく
+  //   priest  回復 heal：MP を mp 使って仲間を回復（MPが無いと回復できない）
+  //   scout   気配さがし sense：afterSteps 歩いたら、ticks のあいだ宝箱の方向へまっすぐ向かう
+  //   tank    守りの構え guard：サビと戦い始めたら ticks のあいだ 物防 +add
   classes: {
-    // [bal] HP/攻撃を底上げ（warrior 40/6→46/7, mage 22→25, priest 28→30, scout 18→20, tank 90→100）
-    warrior:{ label:'剣士',   color:'#e04848', hp:46, atk:7, atkCd:12, range:1, moveTicks:6,  def:0 },
-    mage:   { label:'魔法使い', color:'#9a5ad8', hp:25, atk:5, atkCd:18, range:2, moveTicks:7,  def:0, aoe:1 },
-    priest: { label:'僧侶',   color:'#3fbf6a', hp:30, atk:2, atkCd:15, range:1, moveTicks:7,  def:0, heal:6, healCd:30, healRange:3 },
-    scout:  { label:'斥候',   color:'#e0b400', hp:20, atk:3, atkCd:10, range:1, moveTicks:3,  def:0, vision:8 },
-    tank:   { label:'重装',   color:'#8a96a6', hp:100, atk:5, atkCd:14, range:1, moveTicks:10, def:2 },
-    boss:   { label:'ボス',   color:'#f0c040' },
+    warrior:{ label:'剣士',   color:'#e04848', hp:46, mp:12, atk:7, pdef:1, mdef:0, atkCd:12, range:1, moveTicks:6,
+      skill:{ id:'spin', name:'回転斬り', mp:4, cd:50, minFoes:2, mul:1.0 } },
+    mage:   { label:'魔法使い', color:'#9a5ad8', hp:25, mp:24, atk:6, pdef:0, mdef:3, atkCd:18, range:2, moveTicks:7, aoe:1, magic:true, spellMp:2, weakMul:0.4,
+      skill:{ id:'bolt', name:'貫通の雷', mp:6, cd:60, len:4, mul:1.5 } },
+    priest: { label:'僧侶',   color:'#3fbf6a', hp:30, mp:30, atk:2, pdef:1, mdef:3, atkCd:15, range:1, moveTicks:7, heal:6, healCd:30, healRange:3,
+      skill:{ id:'heal', name:'回復', mp:3 } },
+    scout:  { label:'斥候',   color:'#e0b400', hp:20, mp:10, atk:3, pdef:0, mdef:0, atkCd:10, range:1, moveTicks:3, vision:8,
+      skill:{ id:'sense', name:'気配さがし', mp:5, cd:200, ticks:50, afterSteps:25 } },
+    tank:   { label:'重装',   color:'#8a96a6', hp:100, mp:8, atk:5, pdef:4, mdef:0, atkCd:14, range:1, moveTicks:10,
+      skill:{ id:'guard', name:'守りの構え', mp:3, cd:90, ticks:50, add:4 } },
+    boss:   { label:'ボス',   color:'#f0c040', mp:0, pdef:0, mdef:0 },
   },
   // 個別キャラ。指定した項目だけクラス値を上書き
   chars: {
@@ -165,21 +197,21 @@ const PARAMS = {
     kurogane:{cls:'tank', name:'クロガネ', traits:{guts:{}}},
     raiga:{cls:'tank', name:'雷牙', hp:120, moveTicks:12},
     safegear:{cls:'tank', name:'セーフ・ギア', traits:{grow:{add:1, max:5}}},
-    hakurou:{cls:'tank', name:'ハクロウ', def:3},
+    hakurou:{cls:'tank', name:'ハクロウ', pdef:6},
     spino:{cls:'tank', name:'スピノボーン', hp:70, atk:12, atkCd:20},
     // ボス
     // [bal] lionex hp 200→320, 雷 15→18 ／ sora hp 260→430, 移動 6→5, ドローン 80→60tick
-    lionex:{cls:'boss', name:'ライオネクス', hp:300,   // [v2] 420→300
-      atk:8, atkCd:12, range:1, moveTicks:7, def:0,
-      traits:{thunder:{every:80, radius:3, dmg:18}}},   // [v2] 雷 60→80tick
-    sora:{cls:'boss', name:'匠空', hp:280, atk:6, atkCd:12, range:3, moveTicks:6,   // [v2] hp 500→280, 移動 5→6
-      def:0,
-      traits:{knowsMaster:{}, droneStrike:{every:60, radius:5, dmg:12}}},
-    eclipse:{cls:'boss', name:'エクリプス', hp:400, atk:10, atkCd:14, range:1, moveTicks:7, def:0,
+    // [v2.4] ボスは個別のステータス（lv は表示用。ステージのLVで成長しない）。雷・ドローンは MP を mp 使う（火花小鬼で止められる）
+    lionex:{cls:'boss', name:'ライオネクス', lv:5, hp:300, mp:40,   // [v2] 420→300
+      atk:8, pdef:2, mdef:1, atkCd:12, range:1, moveTicks:7,
+      traits:{thunder:{every:80, radius:3, dmg:18, mp:5}}},   // [v2] 雷 60→80tick
+    sora:{cls:'boss', name:'匠空', lv:8, hp:280, mp:40, atk:6, pdef:1, mdef:3, atkCd:12, range:3, moveTicks:6,   // [v2] hp 500→280, 移動 5→6
+      traits:{knowsMaster:{}, droneStrike:{every:60, radius:5, dmg:12, mp:5}}},
+    eclipse:{cls:'boss', name:'エクリプス', lv:9, hp:400, mp:20, atk:10, pdef:2, mdef:2, atkCd:14, range:1, moveTicks:7,
       traits:{invert:{every:100, radius:3}}},
-    nox:{cls:'boss', name:'ノクス', hp:300, atk:9, atkCd:12, range:1, moveTicks:7, def:3, traits:{thorns:{dmg:4}}},
-    aurum:{cls:'boss', name:'アウルム', hp:350, atk:8, atkCd:12, range:2, moveTicks:8, def:0, traits:{regen:{every:30, hp:5}}},
-    verdict:{cls:'boss', name:'ヴェルディクト', hp:280, atk:7, atkCd:12, range:2, moveTicks:6, def:0, traits:{call:{range:10, ticks:200}}},
+    nox:{cls:'boss', name:'ノクス', lv:9, hp:300, mp:20, atk:9, pdef:4, mdef:1, atkCd:12, range:1, moveTicks:7, traits:{thorns:{dmg:4}}},
+    aurum:{cls:'boss', name:'アウルム', lv:9, hp:350, mp:20, atk:8, pdef:1, mdef:4, atkCd:12, range:2, moveTicks:8, traits:{regen:{every:30, hp:5}}},
+    verdict:{cls:'boss', name:'ヴェルディクト', lv:9, hp:280, mp:20, atk:7, pdef:2, mdef:2, atkCd:12, range:2, moveTicks:6, traits:{call:{range:10, ticks:200}}},
   },
   master: {
     confirmNear: 12,   // [v2] 侵入前の「匠はここでいい？」で、入口からの通路の距離がこれより近いと注意を出す
@@ -242,7 +274,7 @@ const PARAMS = {
     hpPer: 0.15, atkPer: 0.15,
     maxLv: { 1: 8, 2: 6, 3: 5 },
     cost: { 1: [1, 1, 2, 2, 3, 3, 4], 2: [2, 3, 4, 5, 6], 3: [4, 6, 8, 10] },
-    trait: {},   // 種族ごとの伸び（例 sabigoro:{ key:'absorb', per:-0.08, label:'…' }）。サビの作り直し予定のため今は空（HP・攻撃の倍率だけ）
+    trait: {},   // 種族ごとの伸び（例 sabigoro:{ key:'absorb', per:-0.08, label:'…' }）。[v2.4] 作り直し後も HP・攻撃の倍率だけで目標に届いたので空のまま
     ham: {
       bag:    { name: 'ハンマー袋',   maxLv: 5, cost: [4, 6, 8, 10], per: 4, desc: 'リザルトでもらえる次のステージの基本ハンマーが増える（次のリザルトから）' },
       reward: { name: '回収ハンマー', maxLv: 4, cost: [5, 8, 12],    per: 1, bossMul: 3, desc: 'ひよっこを倒したときにもらえるハンマーが増える' },
@@ -256,20 +288,22 @@ const PARAMS = {
   // [bal] 2026-12 バランス調整：ウェーブを3〜4回に延ばし（1試合 3〜4.5分）、ほりパワーを再配分。詳細 docs/balance_report.md
   // [v2] dig＝そのステージを単独で（新しい工房で）遊ぶときのほりパワー。キャンペーンでは S1 だけ dig、S2 以降は
   //      「前のステージののこり＋ボーナス＋carryDig」。parSec＝タイムボーナスの基準（侵入開始からクリアまでの秒）
+  // [v2.4] lv＝そのステージのひよっこのLV（S4 から1つ飛ばしで上がる）。carryDig を S4 62→48、S5 48→45、S6 80→60（作り直しでサビが強くなったので）。
+  //   freshLv・dig＝新しい塔で1ステージだけ遊ぶとき（ステージ選択）の強化LVとハンマー（キャンペーンには関係ない）
   stages: [
-    { id:1, founder:'kura', name:'はじめての試練', dig:55, carryDig:0,  parSec:210, veins:{iron:4, charge:1, mix:0}, rockRate:0.03,
+    { id:1, lv:1, founder:'kura', name:'はじめての試練', dig:55, carryDig:0,  parSec:210, veins:{iron:4, charge:1, mix:0}, rockRate:0.03,
       waves:[ {at:40, units:['wolf']}, {at:90, units:['gorilla']}, {at:150, units:['wolf','gorilla']} ] },
-    { id:2, founder:'shadow', name:'火花の階', dig:60, carryDig:42, parSec:210, veins:{iron:3, charge:3, mix:0}, rockRate:0.05,
+    { id:2, lv:2, founder:'shadow', name:'火花の階', dig:60, carryDig:42, parSec:210, veins:{iron:3, charge:3, mix:0}, rockRate:0.05,
       waves:[ {at:0, units:['rocker','tsukiyo']}, {at:70, units:['onmyo','rocker']}, {at:145, units:['tsukiyo','onmyo','rocker','shion','rocker']} ] },
-    { id:3, founder:'soul', name:'回復するひよっこ', dig:58, carryDig:56, parSec:220, veins:{iron:3, charge:3, mix:1}, rockRate:0.05,
+    { id:3, lv:3, founder:'soul', name:'回復するひよっこ', dig:58, carryDig:56, parSec:220, veins:{iron:3, charge:3, mix:1}, rockRate:0.05,
       waves:[ {at:0, units:['wolf','dodo']}, {at:70, units:['gorilla','nero','seraph']}, {at:130, units:['wolf','gorilla','nero','dodo','seraph']} ] },
-    { id:4, founder:'fairy', name:'雷獅子来襲', dig:52, carryDig:62, parSec:260, veins:{iron:3, charge:3, mix:1}, rockRate:0.05,
+    { id:4, lv:5, freshLv:3, founder:'fairy', name:'雷獅子来襲', dig:75, carryDig:48, parSec:260, veins:{iron:3, charge:3, mix:1}, rockRate:0.05,
       waves:[ {at:0, units:['fox','mouse']}, {at:60, units:['robot','owl']}, {at:130, units:['fox','gorilla','robot']},
               {at:200, units:['lionex','shiranagi','mouse']} ] },
-    { id:5, founder:'tako', name:'鉄壁の行軍', dig:59, carryDig:48, parSec:280, veins:{iron:3, charge:4, mix:2}, rockRate:0.06,
+    { id:5, lv:6, freshLv:5, founder:'tako', name:'鉄壁の行軍', dig:100, carryDig:45, parSec:280, veins:{iron:3, charge:4, mix:2}, rockRate:0.06,
       waves:[ {at:0, units:['guardian','kurogane','dodo']}, {at:70, units:['tsubasa','kuromio']},
               {at:140, units:['raiga','seraph','safegear','sakamata']}, {at:215, units:['guardian','kuromio','tsubasa','seraph']} ] },
-    { id:6, founder:'all', name:'匠空、飛来', dig:80, carryDig:80, parSec:270, veins:{iron:4, charge:4, mix:2}, rockRate:0.06,
+    { id:6, lv:7, freshLv:4, founder:'all', name:'匠空、飛来', dig:100, carryDig:60, parSec:270, veins:{iron:4, charge:4, mix:2}, rockRate:0.06,
       waves:[ {at:0, units:['hayate','fox']}, {at:60, units:['gorilla','shion','shiranagi']},
               {at:130, units:['kurogane','guardian','owl']}, {at:200, units:['sora','wolf','seraph','shiranagi','hayate']} ] },
   ],
@@ -277,7 +311,7 @@ const PARAMS = {
     id:'endless', founder:'kura', name:'無限の試練',
     // [r2] 生態系が続く仕組みを入れたので、ウェーブは「大きめ・ゆっくり」に戻した（数字合わせの 35秒小ウェーブは廃止）
     dig:110, digPerWave:15, interval:70, veins:{iron:6, charge:6, mix:3}, rockRate:0.05,   // [mv] dig 100→110
-    countBase:1, countPer2Waves:1, countMax:5,
+    countBase:1, countPer2Waves:1, countMax:5, lvEvery:3, lvMax:8,   // [v2.4] ひよっこのLV：3ウェーブごとに+1（最大8）
     classWeights:(n)=>({ warrior:4, mage:3, priest:2, scout:1+Math.floor(n/4), tank:1+Math.floor(n/3) }),
     hpMulPerWave:0.04, atkMulPerWave:0.03,
     bossEvery:5, bossOrder:['verdict','eclipse','nox','aurum','lionex','sora'],
@@ -372,7 +406,8 @@ function createGame(opts) {
     _mark: new Int32Array(N), _markS: 0,
     lastVisit: new Int32Array(N),   // [r2] セルにだれかが最後にいた tick（無限工房の埋め戻り用）
   };
-  g.upg = normUpg(P, opts.upg || (snap && snap.upg));   // [v2.3] 強化LV（キャンペーンはスナップショットから）
+  // [v2.4] 新しい塔で1ステージだけ遊ぶとき（キャンペーンでない）は、キャンペーンで育っているはずの強化LV（stages[].freshLv）から始める
+  g.upg = normUpg(P, opts.upg || (snap && snap.upg) || freshUpg(P, stageDef));   // [v2.3] 強化LV（キャンペーンはスナップショットから）
   refreshUpg(g);
   if (snap) loadSnapshot(g, snap);
   else {
@@ -387,7 +422,7 @@ function createGame(opts) {
   if (!endless) {
     for (let wi = 0; wi < stageDef.waves.length; wi++) {
       const w = stageDef.waves[wi];
-      w.units.forEach((u, k) => g.waveQueue.push({ at: w.at * 10 + k * P.entryInterval, unit: u, wave: wi + 1, hpMul: 1, atkMul: 1 }));
+      w.units.forEach((u, k) => g.waveQueue.push({ at: w.at * 10 + k * P.entryInterval, unit: u, wave: wi + 1, hpMul: 1, atkMul: 1, lv: stageDef.lv || 1 }));
       g.waveTotal += w.units.length;
     }
     g.waveQueue.sort((a, b) => a.at - b.at);
@@ -508,8 +543,8 @@ function stageVeins(g, veins, rng, count, reach, evs) {
 // スナップショット＝「ステージ開始時点の工房」。createGame({ stage, seed, snapshot }) で、そのまま読み込んで始める。
 //   { v, stage, W, H, digPower, cells, iron, charge (数字の文字列を RLE), dotBase, nextId, master:{x,y}, monsters:[[...]], campaign:{...} }
 const SNAP_V = 1;
-const MON_KEYS = ['id', 'kind', 'x', 'y', 'hp', 'maxHp', 'age', 'life', 'satiety', 'bi', 'bc', 'state', 'stateTicks', 'evolveTo', 'eatenSince', 'eatenTotal', 'dir'];
-const STATE_CODE = ['normal', 'egg', 'pupa'];
+const MON_KEYS = ['id', 'kind', 'x', 'y', 'hp', 'maxHp', 'age', 'life', 'satiety', 'bi', 'bc', 'state', 'stateTicks', 'evolveTo', 'eatenSince', 'eatenTotal', 'dir', 'form', 'boost'];
+const STATE_CODE = ['normal', 'egg', 'pupa', 'sprout'];   // [v2.4] sprout＝サビの芽
 function rle(arr) {
   let out = '', i = 0;
   while (i < arr.length) {
@@ -534,7 +569,7 @@ function exportSnapshot(g, extra) {
   for (const m of g.monsters.concat(g.pending.filter(e => e.isMonster))) {
     if (m.hp <= 0) continue;
     mons.push([m.id, m.kind, m.x, m.y, m.hp, m.maxHp, m.age, m.life, m.satiety, m.body.iron, m.body.charge,
-      STATE_CODE.indexOf(m.state), m.stateTicks, m.evolveTo || 0, m.eatenSince, m.eatenTotal, m.dir]);
+      STATE_CODE.indexOf(m.state), m.stateTicks, m.evolveTo || 0, m.eatenSince, m.eatenTotal, m.dir, m.form || 0, m.boost || 1]);
   }
   return Object.assign({
     v: SNAP_V, stage: g.stageId, W: g.W, H: g.H, digPower: g.digPower,
@@ -554,7 +589,7 @@ function loadSnapshot(g, sn) {
     const o = {}; MON_KEYS.forEach((k, j) => { o[k] = r[j]; });
     const d = g.P.monsters[o.kind];
     g.monsters.push({
-      id: o.id, isMonster: true, kind: o.kind, x: o.x, y: o.y, px: o.x, py: o.y, mvTick: 0, mvDur: d.moveTicks,
+      id: o.id, isMonster: true, kind: o.kind, x: o.x, y: o.y, px: o.x, py: o.y, mvTick: 0, mvDur: d.moveTicks, form: o.form || 0, boost: o.boost || 1, flT: 0,
       hp: o.hp, maxHp: o.maxHp, age: o.age, satiety: o.satiety, body: { iron: o.bi, charge: o.bc },
       state: STATE_CODE[o.state] || 'normal', stateTicks: o.stateTicks, evolveTo: o.evolveTo || null,
       moveCd: d.moveTicks, atkT: 0, actT: 0, eatCd: 0, hungerT: 0, starveT: 0,
@@ -658,6 +693,12 @@ function newUpg(P) {
   for (const k of P.upgrade.hamOrder) u.ham[k] = { lv: 1, pts: 0 };
   return u;
 }
+function freshUpg(P, sd) {
+  const L = sd && sd.freshLv; if (!L) return null;
+  const u = newUpg(P);
+  for (const k of KINDS) u.mon[k].lv = Math.min(upgMax(P, 'mon', k), L);
+  return u;
+}
 function normUpg(P, u) {
   const n = newUpg(P);
   if (!u) return n;
@@ -711,13 +752,17 @@ function refreshUpg(g) {
   g.um = {};
   for (const k of KINDS) g.um[k] = monMul(g.P, g.upg, k);
 }
-function monHpOf(g, kind) { return Math.max(1, Math.round(g.P.monsters[kind].hp * g.um[kind].hp)); }
+// [v2.4] 形（form：0＝ふつう・幼虫、1＝ボルトワームの成虫）と卵の強さ（boost：サビゴーレム）を入れた基本値
+function baseHp(P, kind, form, boost) { const d = P.monsters[kind]; return (form && d.adult ? d.adult.hp : d.hp) * (boost || 1); }
+function monAtkBase(P, m) { const d = P.monsters[m.kind]; return (m.form && d.adult ? d.adult.atk : d.atk) * (m.boost || 1); }
+function monDef(P, m) { const d = P.monsters[m.kind]; return m.form && d.adult ? (d.adult.pdef || 0) : (d.pdef || 0); }
+function monMove(P, m) { const d = P.monsters[m.kind]; return m.form && d.adult ? d.adult.moveTicks : d.moveTicks; }
+function monHpOf(g, kind, form, boost) { return Math.max(1, Math.round(baseHp(g.P, kind, form, boost) * g.um[kind].hp)); }
 // 強化した LV を、今いるサビにも反映する（HP の割合は保つ）。oldUm は前の倍率
-function rescaleMon(P, kind, state, hp, maxHp, life, oldM, newM) {
-  const d = P.monsters[kind];
+function rescaleMon(P, kind, state, hp, maxHp, life, oldM, newM, form, boost) {
   let nh = hp, nm = maxHp, nl = life;
   if (state === 'normal' && oldM.hp !== newM.hp) {
-    nm = Math.max(1, Math.round(d.hp * newM.hp));
+    nm = Math.max(1, Math.round(baseHp(P, kind, form, boost) * newM.hp));
     nh = Math.max(1, Math.min(nm, Math.round(hp / Math.max(1, maxHp) * nm)));
   }
   if (oldM.life !== newM.life) nl = Math.round(life * newM.life / oldM.life);
@@ -732,7 +777,7 @@ function applyUpgGame(g, u) {
   const all = g.monsters.concat(g.pending.filter(e => e.isMonster));
   for (const m of all) {
     if (m.hp <= 0) continue;
-    const r = rescaleMon(g.P, m.kind, m.state, m.hp, m.maxHp, m.life, old[m.kind], g.um[m.kind]);
+    const r = rescaleMon(g.P, m.kind, m.state, m.hp, m.maxHp, m.life, old[m.kind], g.um[m.kind], m.form, m.boost);
     m.hp = r[0]; m.maxHp = r[1]; m.life = r[2];
   }
   g.digPower -= spent;
@@ -747,10 +792,11 @@ function upgradeSnapshot(snap, u, P) {
   if (spent < 0 || spent > snap.digPower) throw new Error('upgrade budget ' + spent + ' / ' + snap.digPower);
   const out = JSON.parse(JSON.stringify(snap));
   out.upg = nu; out.digPower = snap.digPower - spent;
-  const ki = MON_KEYS.indexOf('kind'), hi = MON_KEYS.indexOf('hp'), mi = MON_KEYS.indexOf('maxHp'), li = MON_KEYS.indexOf('life'), si = MON_KEYS.indexOf('state');
+  const ki = MON_KEYS.indexOf('kind'), hi = MON_KEYS.indexOf('hp'), mi = MON_KEYS.indexOf('maxHp'), li = MON_KEYS.indexOf('life'), si = MON_KEYS.indexOf('state'),
+    fi = MON_KEYS.indexOf('form'), bi = MON_KEYS.indexOf('boost');
   for (const r of out.monsters) {
     const kind = r[ki];
-    const x = rescaleMon(P, kind, STATE_CODE[r[si]] || 'normal', r[hi], r[mi], r[li], monMul(P, ou, kind), monMul(P, nu, kind));
+    const x = rescaleMon(P, kind, STATE_CODE[r[si]] || 'normal', r[hi], r[mi], r[li], monMul(P, ou, kind), monMul(P, nu, kind), r[fi] || 0, r[bi] || 1);
     r[hi] = x[0]; r[mi] = x[1]; r[li] = x[2];
   }
   if (out.campaign) out.campaign.upgSpent = (out.campaign.upgSpent || 0) + spent;
@@ -925,8 +971,10 @@ function makeMonster(g, kind, x, y, body, how) {
     moveCd: d.moveTicks, atkT: 0, actT: 0, eatCd: 0, hungerT: 0, starveT: 0,
     eatenSince: 0, eatenTotal: 0, lastIdx: -1, dir: 2,
     stun: 0, slow: 0, burnLeft: 0, burnT: 0, burnDmg: 0, burnEvery: 0, eaten: false,
-    life: lifeFor(g, kind),
+    life: lifeFor(g, kind), form: 0, boost: 1, flT: 0,
   };
+  // [v2.4] 壁を壊して生まれたサビスライムは「サビの芽」（動けない・戦えない）から
+  if (how === 'dig' && d.sprout) { m.state = 'sprout'; m.stateTicks = d.sprout.ticks; m.hp = d.sprout.hp; m.maxHp = d.sprout.hp; }
   const st = g.stats.spawnedBy[how] || (g.stats.spawnedBy[how] = {});
   st[kind] = (st[kind] || 0) + 1;
   return m;
@@ -947,6 +995,7 @@ function kindFor(g, ir, ch) { return previewVals(g.P, ir, ch); }
 function previewVals(P, ir, ch) {
   const D = P.dig, line = ir >= ch ? 'iron' : 'charge', v = Math.max(ir, ch);
   const L = P.lines[line];
+  if (D.t3 && v >= D.t3[line]) return L[2];   // [v2.4] 鉱脈 → 3段目（サビ犬／サビゴーレム）
   if (v >= D.t2) return L[1];
   if (v >= D.t1) return L[0];
   return null;
@@ -1071,6 +1120,7 @@ function monsterTargets(g, m, d) {
   for (const it of g.intruders) {
     if (!alive(it)) continue;
     if (d.aoe ? man(m.x, m.y, it.x, it.y) <= d.range
+        : d.bolt && d.bolt.line ? inLine(g, m.x, m.y, it.x, it.y, d.range, passI)   // [v2.4] サビ電灯：上下左右の直線
         : d.bolt && d.bolt.bend ? pathWithin(g, m.x, m.y, it.x, it.y, d.range)
         : inRange(g, m.x, m.y, it.x, it.y, d.range, passI)) out.push(it);
   }
@@ -1079,7 +1129,7 @@ function monsterTargets(g, m, d) {
 
 function monsterAtkValue(g, m, d) {
   const r = g.P.monsterCommon.dmgRand;
-  let a = d.atk * g.um[m.kind].atk * (r[0] + g.rng() * (r[1] - r[0]));
+  let a = monAtkBase(g.P, m) * g.um[m.kind].atk * (r[0] + g.rng() * (r[1] - r[0]));
   if (g.skillTicks > 0) { const sk = g.P.founders[g.skillKind]; if (sk && sk.monAtkMul) a *= sk.monAtkMul; }
   return Math.round(a);
 }
@@ -1100,34 +1150,55 @@ function auraAtk(g, it) {
   }
   return add;
 }
+// [v2.4] ひよっこの防御（物防は守りの構えで上がる）
+function intruderDef(g, it, magic) {
+  if (magic) return it.mdef + auraDef(g, it);
+  return it.pdef + (it.guardT > 0 && it.skill ? it.skill.add || 0 : 0) + auraDef(g, it);
+}
 
-// 挑戦者がダメージを受ける
-function hitIntruder(g, it, raw, src) {
-  if (!alive(it)) return;
+// 挑戦者がダメージを受ける。opt.magic＝魔法（魔防で減る）、opt.trueDmg＝防御を無視
+function hitIntruder(g, it, raw, src, opt) {
+  if (!alive(it)) return 0;
+  opt = opt || {};
   const tr = it.traits;
-  if (tr.dodge && g.rng() < tr.dodge.chance) { ev(g, { type: 'attack', from: src ? src.id : 0, to: it.id, dmg: 0, x: it.x, y: it.y, dodge: true }); return; }
-  let dmg = Math.max(1, raw - (it.def + auraDef(g, it)));
+  if (tr.dodge && g.rng() < tr.dodge.chance) { ev(g, { type: 'attack', from: src ? src.id : 0, to: it.id, dmg: 0, x: it.x, y: it.y, dodge: true }); return 0; }
+  const dmg = Math.max(1, Math.round(raw) - (opt.trueDmg ? 0 : intruderDef(g, it, !!opt.magic)));
   it.hp -= dmg;
   if (it.hp <= 0 && tr.guts && !it.ts.guts) { it.hp = 1; it.ts.guts = true; }
   if (it.hp > 0 && tr.comeback && !it.ts.comeback && it.hp <= it.maxHp * tr.comeback.hpBelow) {
     it.ts.comeback = true; it.hp = Math.min(it.maxHp, it.hp + Math.round(it.maxHp * tr.comeback.heal));
     ev(g, { type: 'heal', to: it.id, amt: Math.round(it.maxHp * tr.comeback.heal), x: it.x, y: it.y });
   }
-  ev(g, { type: 'attack', from: src ? src.id : 0, to: it.id, dmg, x: it.x, y: it.y, fx: src ? src.x : it.x, fy: src ? src.y : it.y, kind: src ? src.kind : null });
+  ev(g, { type: 'attack', from: src ? src.id : 0, to: it.id, dmg, x: it.x, y: it.y, fx: src ? src.x : it.x, fy: src ? src.y : it.y, kind: src ? src.kind : null, magic: !!opt.magic });
   if (src && alive(src)) {
     if (tr.thorns) { src.hp -= tr.thorns.dmg; ev(g, { type: 'attack', from: it.id, to: src.id, dmg: tr.thorns.dmg, x: src.x, y: src.y, thorns: true }); }
     if (tr.counter && it.hp > 0 && it.state !== 'carry' && g.rng() < tr.counter.chance) {
       intruderHitMonster(g, it, src, 1);
     }
   }
+  return dmg;
 }
 
-// モンスターがダメージを受ける
+// モンスターがダメージを受ける（ひよっこからの物理は サビの物防 を引く。最低1）
 function hitMonster(g, m, dmg, it, extra) {
   if (m.hp <= 0) return;
+  if (it && !(extra && (extra.magic || extra.thunder || extra.drone))) dmg = Math.max(1, dmg - monDef(g.P, m));
   m.hp -= dmg;
   ev(g, { type: 'attack', from: it ? it.id : 0, to: m.id, dmg, x: m.x, y: m.y, fx: it ? it.x : m.x, fy: it ? it.y : m.y, cls: it ? it.cls : null, ...(extra || {}) });
   if (m.hp <= 0) { m.killer = it ? it.id : 0; if (it && it.traits.grow) { it.growBonus = Math.min(it.traits.grow.max, (it.growBonus || 0) + it.traits.grow.add); } }
+  else layEggCheck(g, m);
+}
+// [v2.4] サビゴーレム：戦ってHPが減ると、卵を産んで倒れる（体の鉄分・電力は卵へ）
+function layEggCheck(g, m) {
+  const d = g.P.monsters[m.kind], L = d.layEgg;
+  if (!L || m.state !== 'normal' || m.hp > m.maxHp * L.hpBelow) return;
+  const hp0 = m.hp; m.hp = 0;
+  if (!capOK(g, m.kind)) { m.hp = hp0; return; }
+  const e = makeMonster(g, m.kind, m.x, m.y, { iron: m.body.iron, charge: m.body.charge }, 'egg');
+  m.body.iron = 0; m.body.charge = 0; m.cause = 'egg'; m.eaten = true;   // 養分は卵が持つので土には返さない
+  e.state = 'egg'; e.stateTicks = L.eggTicks; e.hp = L.eggHp; e.maxHp = L.eggHp;
+  g.pending.push(e);
+  ev(g, { type: 'egg', id: e.id, kind: m.kind, x: m.x, y: m.y, golem: true });
 }
 
 // [r2] 疲れ：歩いたマス数に応じて攻撃が下がる（1.0〜minMul）
@@ -1156,13 +1227,22 @@ function applyOnHit(g, it, m) {
   if (tr.stun) m.stun = Math.max(m.stun, tr.stun.ticks);
   if (tr.burn) { m.burnLeft = tr.burn.times; m.burnEvery = tr.burn.every; m.burnDmg = tr.burn.dmg; m.burnT = tr.burn.every; m.burnBy = it.id; }
 }
+// [v2.4] 魔法使いは MP が spellMp 以上あるときだけ魔法（射程・範囲・貫通）。無いと弱い杖の一撃（射程1）
+function canCast(it) { return !it.spellMp || it.mp >= it.spellMp; }
+function rangeOf(it) { return canCast(it) ? it.range : 1; }
 // 挑戦者→モンスターの1回の攻撃（範囲・貫通・連鎖を含む）
 function intruderHitMonster(g, it, target, mulExtra) {
   const tr = it.traits;
+  let weak = false;
+  if (it.spellMp) { if (it.mp >= it.spellMp) it.mp -= it.spellMp; else weak = true; }
   const hits = tr.double ? 2 : 1;
   for (let h = 0; h < hits; h++) {
     if (target.hp <= 0 && !it.aoe && !tr.pierce) break;
     let base = intruderAtkBase(g, it) * (mulExtra || 1) * (tr.double ? tr.double.mul : 1);
+    if (weak) {
+      hitMonster(g, target, rollDmg(g, base * (it.weakMul || 0.4)), it, { weak: true });
+      continue;
+    }
     if (tr.pierce) {
       // 対象方向へ直線 len マス貫通
       const sx = Math.sign(target.x - it.x), sy = Math.sign(target.y - it.y);
@@ -1181,7 +1261,7 @@ function intruderHitMonster(g, it, target, mulExtra) {
       for (const m of g.monsters) if (m.hp > 0 && man(m.x, m.y, tx, ty) <= it.aoe) { hitMonster(g, m, rollDmg(g, base), it, { magic: true }); applyOnHit(g, it, m); }
       ev(g, { type: 'magic', from: it.id, x: tx, y: ty, r: it.aoe });
     } else {
-      hitMonster(g, target, rollDmg(g, base), it, it.cls === 'mage' ? { magic: true } : null);
+      hitMonster(g, target, rollDmg(g, base), it, it.magic ? { magic: true } : null);
       applyOnHit(g, it, target);
       if (tr.chain) {
         let other = null;
@@ -1191,23 +1271,55 @@ function intruderHitMonster(g, it, target, mulExtra) {
     }
   }
 }
+// [v2.4] ひよっこのスキル（交戦中、通常攻撃の代わり）。使ったら true
+function intruderSkill(g, it, ms) {
+  const sk = it.skill;
+  if (!sk || it.skillCd > 0 || it.mp < sk.mp) return false;
+  if (sk.id === 'spin') {
+    const near = g.monsters.filter(m => m.hp > 0 && man(m.x, m.y, it.x, it.y) <= 1);
+    if (near.length < sk.minFoes) return false;
+    it.mp -= sk.mp; it.skillCd = sk.cd;
+    ev(g, { type: 'spin', id: it.id, x: it.x, y: it.y });
+    const base = intruderAtkBase(g, it) * sk.mul;
+    for (const m of near) hitMonster(g, m, rollDmg(g, base), it, { spin: true });
+    return true;
+  }
+  if (sk.id === 'bolt') {
+    let t = null;
+    for (const m of ms) if (m.x === it.x || m.y === it.y) { if (!t || m.hp > t.hp) t = m; }
+    if (!t || (t.x === it.x && t.y === it.y)) return false;
+    it.mp -= sk.mp; it.skillCd = sk.cd;
+    const sx = Math.sign(t.x - it.x), sy = Math.sign(t.y - it.y), cells = new Set();
+    let ex = it.x, ey = it.y;
+    for (let k = 1; k <= sk.len; k++) { const x = it.x + sx * k, y = it.y + sy * k; if (!passI(g, x, y)) break; cells.add(y * g.W + x); ex = x; ey = y; }
+    ev(g, { type: 'bolt', id: it.id, x: it.x, y: it.y, tx: ex, ty: ey });
+    const base = intruderAtkBase(g, it) * sk.mul;
+    for (const m of g.monsters) if (m.hp > 0 && cells.has(m.y * g.W + m.x)) { hitMonster(g, m, rollDmg(g, base), it, { magic: true, skill: true }); applyOnHit(g, it, m); }
+    return true;
+  }
+  return false;
+}
 
 function monsterUpdate(g, m) {
   const P = g.P, C = P.monsterCommon;
-  // 卵・サナギ
-  if (m.state === 'egg' || m.state === 'pupa') {
+  // 卵・サナギ・サビの芽
+  if (m.state === 'egg' || m.state === 'pupa' || m.state === 'sprout') {
     if (--m.stateTicks <= 0) {
       if (m.state === 'pupa') {
-        const to = m.evolveTo, d = P.monsters[to];
-        m.kind = to; m.evolveTo = null;
+        const to = m.evolveTo;
         const st = g.stats.spawnedBy.evolve; st[to] = (st[to] || 0) + 1;
-        m.age = 0; m.eatenSince = 0; m.eatenTotal = 0; m.life = lifeFor(g, to);
-        ev(g, { type: 'evolve', id: m.id, kind: to, x: m.x, y: m.y });
-      } else {
+        if (to === m.kind) m.form = 1;   // [v2.4] ボルトワームの成虫
+        else { m.kind = to; m.form = 0; }
+        m.evolveTo = null;
+        m.age = 0; m.eatenSince = 0; m.eatenTotal = 0; m.life = lifeFor(g, m.kind);
+        ev(g, { type: 'evolve', id: m.id, kind: m.kind, x: m.x, y: m.y, adult: !!m.form });
+      } else if (m.state === 'egg') {
+        const L = P.monsters[m.kind].layEgg;
+        if (L) m.boost = Math.min(L.boostMax, 1 + L.boostPer * (m.body.iron + m.body.charge));   // [v2.4] ゴーレムの卵の強さ
         ev(g, { type: 'birth', id: m.id, kind: m.kind, x: m.x, y: m.y });
-      }
+      } else ev(g, { type: 'grow', id: m.id, kind: m.kind, x: m.x, y: m.y });
       const d = P.monsters[m.kind];
-      m.state = 'normal'; m.hp = monHpOf(g, m.kind); m.maxHp = m.hp; m.satiety = d.hunger ? d.hunger.start : 100; m.moveCd = d.moveTicks;
+      m.state = 'normal'; m.hp = monHpOf(g, m.kind, m.form, m.boost); m.maxHp = m.hp; m.satiety = d.hunger ? d.hunger.start : 100; m.moveCd = monMove(P, m);
     }
     return;
   }
@@ -1226,6 +1338,7 @@ function monsterUpdate(g, m) {
   }
   if (m.eatCd > 0) m.eatCd--;
   if (m.slow > 0) m.slow--;
+  if (m.flT > 0) m.flT--;
   if (m.stun > 0) { m.stun--; return; }
   const slowMul = m.slow > 0 ? 2 : 1;
 
@@ -1254,54 +1367,51 @@ function monsterUpdate(g, m) {
       }
     }
   }
-  if (d.drain) {
-    if (++m.actT >= d.drain.every) {
-      m.actT = 0;
-      let bi = -1, bv = 0;
-      for (let k = 0; k < 4; k++) { const x = m.x + DX[k], y = m.y + DY[k]; if (soilOK(g, x, y)) { const i = y * g.W + x; if (g.charge[i] > bv) { bv = g.charge[i]; bi = i; } } }
-      if (bi >= 0) {
-        g.charge[bi]--;
-        if (m.body.charge < C.bodyMax) m.body.charge++; else g.stats.nutrientLost++;
-        m.hp = Math.min(m.maxHp, m.hp + d.drain.healOk + g.um[m.kind].drain);
-      } else {
-        m.hp -= d.drain.dmgNg;
-        if (m.hp <= 0) { m.cause = 'starve'; return; }
-      }
-    }
-  }
-  // 食事
+  // 食事（[v2.4] サビの芽も食べられる。eatsEgg＝その種の卵も食べる）
   if (d.eats && m.satiety < C.eatBelow && m.eatCd <= 0) {
     let prey = null;
     for (const o of g.monsters) {
-      if (o === m || o.hp <= 0 || o.state !== 'normal' || !d.eats[o.kind]) continue;
+      if (o === m || o.hp <= 0 || !isPrey(d, o)) continue;
       if (man(o.x, o.y, m.x, m.y) <= 1) { prey = o; break; }
     }
     if (prey) {
       prey.hp = 0; prey.eaten = true; prey.cause = 'eaten';
-      m.satiety = Math.min(C.satietyMax, m.satiety + d.eats[prey.kind]);
+      m.satiety = Math.min(C.satietyMax, m.satiety + (prey.state === 'egg' ? d.eatsEgg[prey.kind] : d.eats[prey.kind]));
       let exI = 0, exC = 0;
       m.body.iron += prey.body.iron; m.body.charge += prey.body.charge;
       if (m.body.iron > C.bodyMax) { exI = m.body.iron - C.bodyMax; m.body.iron = C.bodyMax; }
       if (m.body.charge > C.bodyMax) { exC = m.body.charge - C.bodyMax; m.body.charge = C.bodyMax; }
       if (exI || exC) returnNutrients(g, m.x, m.y, exI, exC);
       m.eatCd = C.eatCd; m.eatenSince++; m.eatenTotal++;
-      ev(g, { type: 'eat', id: m.id, prey: prey.id, kind: m.kind, preyKind: prey.kind, x: prey.x, y: prey.y });
+      ev(g, { type: 'eat', id: m.id, prey: prey.id, kind: m.kind, preyKind: prey.kind, x: prey.x, y: prey.y, egg: prey.state === 'egg' });
     }
   }
-  // 進化（繁殖より優先）
-  if (d.evolve && m.eatenTotal >= d.evolve.eatenTotal && m.age >= d.evolve.ageAtLeast && capOK(g, d.evolve.to)) {
-    m.state = 'pupa'; m.evolveTo = d.evolve.to; m.stateTicks = d.evolve.pupaTicks; m.hp = d.evolve.pupaHp; m.maxHp = d.evolve.pupaHp;
-    ev(g, { type: 'pupa', id: m.id, kind: m.kind, to: d.evolve.to, x: m.x, y: m.y });
+  // 進化（繁殖より優先）。[v2.4] ボルトワームの幼虫 → サナギ → 成虫
+  const E = d.evolve;
+  if (E && !(E.to === m.kind && m.form) && m.eatenTotal >= E.eatenTotal && m.age >= E.ageAtLeast && (E.to === m.kind || capOK(g, E.to))) {
+    m.state = 'pupa'; m.evolveTo = E.to; m.stateTicks = E.pupaTicks; m.hp = E.pupaHp; m.maxHp = E.pupaHp;
+    ev(g, { type: 'pupa', id: m.id, kind: m.kind, to: E.to, x: m.x, y: m.y });
     return;
   }
-  if (d.breed && m.satiety >= d.breed.satietyAtLeast && m.eatenSince >= d.breed.eatenSince && preyOK(g, m.kind, d) && capOK(g, m.kind)) {
+  const wantBreed = breedReady(g, m, d);
+  if (wantBreed && (!d.breed.nest || nestOK(g, m.x, m.y, d.nest)) && capOK(g, m.kind)) {
     const body = { iron: Math.floor(m.body.iron / 2), charge: Math.floor(m.body.charge / 2) };
     m.body.iron -= body.iron; m.body.charge -= body.charge;
     const e = makeMonster(g, m.kind, m.x, m.y, body, 'egg');
     e.state = 'egg'; e.stateTicks = d.breed.eggTicks; e.hp = d.breed.eggHp; e.maxHp = d.breed.eggHp;
     g.pending.push(e);
     m.satiety -= d.breed.satietyCost; m.eatenSince = 0;
-    ev(g, { type: 'egg', id: e.id, kind: m.kind, x: m.x, y: m.y });
+    ev(g, { type: 'egg', id: e.id, kind: m.kind, x: m.x, y: m.y, nest: !!d.breed.nest });
+  }
+  // [v2.4] サビ電灯のちらつき光：体に鉄分がたまっていると、となりのひよっこを少しのあいだ動けなくする
+  if (d.flicker && m.body.iron >= d.flicker.ironAtLeast && m.flT <= 0) {
+    let hit = null;
+    for (const it of g.intruders) if (alive(it) && man(it.x, it.y, m.x, m.y) <= 1 && !(it.stunT > 0)) { (hit || (hit = [])).push(it); }
+    if (hit) {
+      m.flT = d.flicker.cd;
+      for (const it of hit) it.stunT = d.flicker.ticks;
+      ev(g, { type: 'flicker', id: m.id, x: m.x, y: m.y, hits: hit.map(it => ({ id: it.id, x: it.x, y: it.y })) });
+    }
   }
   // 攻撃
   const targets = monsterTargets(g, m, d);
@@ -1309,36 +1419,47 @@ function monsterUpdate(g, m) {
   if (m.atkT > 0) m.atkT -= 1 / slowMul;
   if (engaged && m.atkT <= 0) {
     m.atkT = d.atkCd * g.um[m.kind].cd;
+    const opt = { magic: !!d.magic };
     if (d.aoe) {
-      for (const it of targets) hitIntruder(g, it, monsterAtkValue(g, m, d), m);
+      for (const it of targets) hitIntruder(g, it, monsterAtkValue(g, m, d), m, opt);
       ev(g, { type: 'aoe', id: m.id, x: m.x, y: m.y });
     } else {
       let t = targets[0];
       for (const it of targets) if (it.hp < t.hp) t = it;
-      hitIntruder(g, t, monsterAtkValue(g, m, d), m);
-      // [pr] サビ電灯の落雷：当たった挑戦者がしびれて少しのあいだ足がおそくなる
-      if (d.bolt && d.bolt.numbTicks > 0 && alive(t)) { t.numb = Math.max(t.numb || 0, d.bolt.numbTicks); t.numbMul = d.bolt.numbMul; }
+      hitIntruder(g, t, monsterAtkValue(g, m, d), m, opt);
+      // [v2.4] 火花小鬼：MP を減らす
+      if (d.drainMp && t.maxMp > 0) {
+        const a = Math.min(t.mp, d.drainMp);
+        t.mp -= a;
+        ev(g, { type: 'drain', id: m.id, to: t.id, amt: a, x: t.x, y: t.y, fx: m.x, fy: m.y });
+      }
     }
   }
   // 移動
   if (m.moveCd > 0) m.moveCd -= 1 / slowMul;
   if (m.moveCd > 0 || engaged) return;
-  let dir = -1;
+  let dir = -1, dash = false;
   if (d.aggro > 0 && g.intruders.length) {
     let near = false;
     for (const it of g.intruders) if (alive(it) && man(it.x, it.y, m.x, m.y) <= d.aggro) { near = true; break; }
     if (near) {
       const r = bfsFind(g, m.x, m.y, d.aggro, passM, (i) => { for (const it of g.intruders) if (alive(it) && it.y * g.W + it.x === i) return true; return false; });
-      if (r && r.dir >= 0) dir = r.dir;
+      if (r && r.dir >= 0) { dir = r.dir; dash = !!d.dashMul; }
     }
+  }
+  // [v2.4] サビ犬：卵を産みたいのに巣にいなければ、近くの気に入った場所へ
+  if (dir < 0 && wantBreed && d.breed.nest && !nestOK(g, m.x, m.y, d.nest)) {
+    const W = g.W;
+    const r = bfsFind(g, m.x, m.y, d.nest.search, passM, (i) => nestOK(g, i % W, (i / W) | 0, d.nest));
+    if (r && r.dir >= 0) dir = r.dir;
   }
   if (dir < 0 && d.eats && m.satiety < C.eatBelow) {
     const R = C.huntRadius;
     let any = false;
-    for (const o of g.monsters) if (o.hp > 0 && o.state === 'normal' && d.eats[o.kind] && man(o.x, o.y, m.x, m.y) <= R) { any = true; break; }
+    for (const o of g.monsters) if (o.hp > 0 && isPrey(d, o) && man(o.x, o.y, m.x, m.y) <= R) { any = true; break; }
     if (any) {
       const mark = ++g._markS, M = g._mark;
-      for (const o of g.monsters) if (o.hp > 0 && o.state === 'normal' && d.eats[o.kind]) M[o.y * g.W + o.x] = mark;
+      for (const o of g.monsters) if (o.hp > 0 && isPrey(d, o)) M[o.y * g.W + o.x] = mark;
       const r = bfsFind(g, m.x, m.y, R, passM, (i) => M[i] === mark);
       if (r && r.dir >= 0) dir = r.dir;
     }
@@ -1346,9 +1467,29 @@ function monsterUpdate(g, m) {
   if (dir < 0) dir = wanderDir(g, m);
   if (dir >= 0) {
     moveEnt(g, m, dir);
-    m.moveCd = d.moveTicks * slowMul;
+    m.moveCd = monMove(P, m) * slowMul * (dash ? d.dashMul : 1);
     m.mvDur = m.moveCd;
   }
+}
+function isPrey(d, o) {
+  if (o.state === 'egg') return !!(d.eatsEgg && d.eatsEgg[o.kind]);
+  return (o.state === 'normal' || o.state === 'sprout') && !!d.eats[o.kind];
+}
+// [v2.4] 卵を産める状態か（巣の場所は別に見る）
+function breedReady(g, m, d) {
+  const B = d.breed; if (!B) return false;
+  if (B.adultOnly && !m.form) return false;
+  if (m.satiety < B.satietyAtLeast) return false;
+  if (B.chargeAtLeast) return m.body.charge >= B.chargeAtLeast;   // サビ電灯：電力がたまると増える
+  return m.eatenSince >= B.eatenSince && preyOK(g, m.kind, d);
+}
+// [v2.4] サビ犬の巣：まわり3×3の通路が room マス以上（部屋）か、行き止まり
+function nestOK(g, x, y, N) {
+  if (!N) return true;
+  let open = 0, adj = 0;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (passM(g, x + dx, y + dy)) open++;
+  for (let k = 0; k < 4; k++) if (passI(g, x + DX[k], y + DY[k])) adj++;
+  return open >= N.room || (N.deadEnd && adj === 1);
 }
 function wanderDir(g, m) {
   const c = [];
@@ -1380,18 +1521,33 @@ function moveEnt(g, e, dir) {
 }
 
 // ---------------------------------------------------------------- 挑戦者
-function makeIntruder(g, cid, hpMul, atkMul) {
-  const P = g.P, ch = P.chars[cid];
-  const base = Object.assign({}, P.classes[ch.cls]);
+// [v2.4] lv：ステージのLV（ボスは chars[].lv で固定・成長しない）。HP・MP・攻撃は lvGrow で伸び、防御は defEvery ごとに +1
+function intruderStats(P, cid, lv, hpMul, atkMul) {
+  const ch = P.chars[cid], cl = P.classes[ch.cls];
+  const base = Object.assign({}, cl);
   for (const k in ch) if (k !== 'cls' && k !== 'name' && k !== 'traits') base[k] = ch[k];
+  if (base.def != null && ch.pdef == null) base.pdef = base.def;   // 旧データ（def）は物防
   const isBoss = ch.cls === 'boss';
+  const L = isBoss ? (ch.lv || 1) : Math.max(1, lv || 1), k = isBoss ? 0 : L - 1, G = P.intruderCommon.lvGrow || { hp: 0, mp: 0, atk: 0, defEvery: 0 };
+  const dAdd = G.defEvery ? Math.floor(k / G.defEvery) : 0;
+  return { base, isBoss, lv: L,
+    hp: Math.max(1, Math.round(base.hp * (1 + G.hp * k) * (hpMul || 1))),
+    mp: Math.round((base.mp || 0) * (1 + G.mp * k)),
+    atk: base.atk * (1 + G.atk * k) * (atkMul == null ? 1 : atkMul),
+    pdef: (base.pdef || 0) + dAdd, mdef: (base.mdef || 0) + dAdd, spd: Math.round(60 / base.moveTicks) };
+}
+function makeIntruder(g, cid, hpMul, atkMul, lv) {
+  const P = g.P, ch = P.chars[cid];
+  const S = intruderStats(P, cid, lv, hpMul, atkMul), base = S.base, isBoss = S.isBoss;
   const e = g.ent;
   const it = {
-    id: g.nextId++, isIntruder: true, cid, cls: ch.cls, name: ch.name, isBoss,
+    id: g.nextId++, isIntruder: true, cid, cls: ch.cls, name: ch.name, isBoss, lv: S.lv,
     x: e.x, y: e.y, px: e.x, py: e.y - 1, mvTick: g.tick, mvDur: base.moveTicks, dir: 2,
-    hp: Math.round(base.hp * hpMul), maxHp: Math.round(base.hp * hpMul),
-    atk: base.atk * atkMul, atkCd: base.atkCd, range: base.range || 1, moveTicks: base.moveTicks, def: base.def || 0,
+    hp: S.hp, maxHp: S.hp, mp: S.mp, maxMp: S.mp,
+    atk: S.atk, atkCd: base.atkCd, range: base.range || 1, moveTicks: base.moveTicks, pdef: S.pdef, mdef: S.mdef,
     aoe: base.aoe || 0, heal: base.heal || 0, healCd: base.healCd || 0, healRange: base.healRange || 0,
+    magic: !!base.magic, spellMp: base.spellMp || 0, weakMul: base.weakMul || 0.4,
+    skill: base.skill || null, skillCd: 0, guardT: 0, stunT: 0, mpT: 0,
     vision: base.vision || P.intruderCommon.vision,
     traits: ch.traits || {}, ts: {}, growBonus: 0,
     state: ch.cls === 'priest' ? 'follow' : 'explore',
@@ -1416,12 +1572,12 @@ function endlessGenerate(g) {
     else ev(g, { type: 'wave', n, bonus: 0, veins: 0 });
     const cnt = Math.min(E.countMax, E.countBase + Math.floor(n / 2) * E.countPer2Waves);
     const cw = E.classWeights(n), cls = Object.keys(cw), ws = cls.map(c => cw[c]);
-    const hpMul = 1 + E.hpMulPerWave * n, atkMul = 1 + E.atkMulPerWave * n;
+    const hpMul = 1 + E.hpMulPerWave * n, atkMul = 1 + E.atkMulPerWave * n, lv = Math.min(E.lvMax || 1, 1 + Math.floor((n - 1) / (E.lvEvery || 99)));
     const at0 = g.endlessNextAt;
     let k = 0;
     for (; k < cnt; k++) {
       const c = cls[wpick(rng, ws)], pool = E.pool[c];
-      g.waveQueue.push({ at: at0 + k * g.P.entryInterval, unit: pool[Math.floor(rng() * pool.length)], wave: n, hpMul, atkMul });
+      g.waveQueue.push({ at: at0 + k * g.P.entryInterval, unit: pool[Math.floor(rng() * pool.length)], wave: n, hpMul, atkMul, lv });
     }
     if (n % E.bossEvery === 0) {
       const b = E.bossOrder[(n / E.bossEvery - 1) % E.bossOrder.length];
@@ -1433,7 +1589,7 @@ function endlessGenerate(g) {
         g.founder = O[(k + 1) % O.length];
         ev(g, { type: 'skillback', n, founder: g.founder });
       }
-      g.waveQueue.push({ at: at0 + k * g.P.entryInterval, unit: b, wave: n, hpMul: hpMul * (E.bossHpScale || 1), atkMul });
+      g.waveQueue.push({ at: at0 + k * g.P.entryInterval, unit: b, wave: n, hpMul: hpMul * (E.bossHpScale || 1), atkMul, lv });
     }
     g.endlessNextAt += E.interval * 10;
   }
@@ -1537,7 +1693,8 @@ function seesMaster(g, it) {
 
 function monstersInRangeOf(g, it) {
   const out = [];
-  for (const m of g.monsters) if (m.hp > 0 && inRange(g, it.x, it.y, m.x, m.y, it.range, passI)) out.push(m);
+  const r = rangeOf(it);
+  for (const m of g.monsters) if (m.hp > 0 && inRange(g, it.x, it.y, m.x, m.y, r, passI)) out.push(m);
   return out;
 }
 
@@ -1649,10 +1806,16 @@ function intruderUpdate(g, it) {
   if (it.atkT > 0) it.atkT--;
   if (it.moveCd > 0) it.moveCd--;
   if (it.numb > 0) it.numb--;
+  // [v2.4] MP の回復・スキルの待ち時間・守りの構え
+  const MR = IC.mpRegen;
+  if (MR && it.maxMp > 0 && it.mp < it.maxMp && ++it.mpT >= MR.every) { it.mpT = 0; it.mp = Math.min(it.maxMp, it.mp + MR.amt); }
+  if (it.skillCd > 0) it.skillCd--;
+  if (it.guardT > 0) it.guardT--;
   // [r2] call の効果切れ：自分で匠を見ていなければ探索にもどる
   if (it.callT > 0 && --it.callT <= 0 && !it.saw && it.state === 'chase') it.state = it.cls === 'priest' ? 'follow' : 'explore';
   // 僧侶の回復
-  if (it.heal > 0) {
+  const healMp = it.skill && it.skill.id === 'heal' ? it.skill.mp : 0;
+  if (it.heal > 0 && it.mp >= healMp && !(it.stunT > 0)) {
     if (--it.healT <= 0) {
       let best = null, br = 1;
       for (const o of g.intruders) {
@@ -1661,7 +1824,7 @@ function intruderUpdate(g, it) {
       }
       if (best) {
         const amt = Math.min(it.heal, best.maxHp - best.hp);
-        best.hp += amt; it.healT = it.healCd;
+        best.hp += amt; it.healT = it.healCd; it.mp -= healMp;
         ev(g, { type: 'heal', from: it.id, to: best.id, amt, x: best.x, y: best.y });
       } else it.healT = 0;
     }
@@ -1669,10 +1832,10 @@ function intruderUpdate(g, it) {
   // ボス・特技タイマー
   if (tr.thunder) {
     it.timers.thunder = (it.timers.thunder || 0) + 1;
-    if (it.timers.thunder >= tr.thunder.every) {
+    if (it.timers.thunder >= tr.thunder.every && it.mp >= (tr.thunder.mp || 0)) {
       const tg = g.monsters.filter(m => m.hp > 0 && man(m.x, m.y, it.x, it.y) <= tr.thunder.radius);
       if (tg.length) {
-        it.timers.thunder = 0;
+        it.timers.thunder = 0; it.mp -= tr.thunder.mp || 0;
         ev(g, { type: 'thunder', id: it.id, x: it.x, y: it.y, r: tr.thunder.radius });
         for (const m of tg) hitMonster(g, m, tr.thunder.dmg, it, { thunder: true });
       }
@@ -1680,11 +1843,11 @@ function intruderUpdate(g, it) {
   }
   if (tr.droneStrike) {
     it.timers.drone = (it.timers.drone || 0) + 1;
-    if (it.timers.drone >= tr.droneStrike.every) {
+    if (it.timers.drone >= tr.droneStrike.every && it.mp >= (tr.droneStrike.mp || 0)) {
       let best = null;
       for (const m of g.monsters) if (m.hp > 0 && man(m.x, m.y, it.x, it.y) <= tr.droneStrike.radius && (!best || m.maxHp > best.maxHp)) best = m;
       if (best) {
-        it.timers.drone = 0;
+        it.timers.drone = 0; it.mp -= tr.droneStrike.mp || 0;
         ev(g, { type: 'drone', id: it.id, x: best.x, y: best.y, fx: it.x, fy: it.y });
         hitMonster(g, best, tr.droneStrike.dmg, it, { drone: true });
       }
@@ -1713,10 +1876,23 @@ function intruderUpdate(g, it) {
     }
     return;
   }
+  // [v2.4] ちらつき光でしびれて動けない（攻撃も移動もしない）
+  if (it.stunT > 0) { it.stunT--; return; }
+  // [v2.4] 斥候の気配さがし：しばらく歩いたら、少しのあいだ宝箱の方向へまっすぐ
+  const SK = it.skill;
+  if (SK && SK.id === 'sense' && it.state === 'explore' && it.steps >= SK.afterSteps && it.skillCd <= 0 && it.mp >= SK.mp && ma.state !== 'carried' && ma.state !== 'grabbed') {
+    it.mp -= SK.mp; it.skillCd = SK.cd; it.state = 'chase'; it.callT = Math.max(it.callT, SK.ticks);
+    ev(g, { type: 'sense', id: it.id, x: it.x, y: it.y, tx: ma.x, ty: ma.y });
+  }
   // 2. 交戦
   let nextDir = null, marching = false;
   if (it.state !== 'carry') {
     const ms = monstersInRangeOf(g, it);
+    // [v2.4] 重装の守りの構え（サビと戦い始めたら）
+    if (ms.length && SK && SK.id === 'guard' && it.guardT <= 0 && it.skillCd <= 0 && it.mp >= SK.mp) {
+      it.mp -= SK.mp; it.skillCd = SK.cd; it.guardT = SK.ticks;
+      ev(g, { type: 'guard', id: it.id, x: it.x, y: it.y });
+    }
     if (ms.length) {
       let fight = true;
       if (it.cls === 'scout') {
@@ -1731,7 +1907,7 @@ function intruderUpdate(g, it) {
           let t = ms[0];
           for (const m of ms) if (m.hp < t.hp) t = m;
           it.atkT = it.atkCd;
-          intruderHitMonster(g, it, t, 1);
+          if (!intruderSkill(g, it, ms)) intruderHitMonster(g, it, t, 1);
         }
         // [r2] ボスは holdTicks 立ち止まったら、攻撃しながら前進する
         const BM = IC.bossMarch;
@@ -1891,7 +2067,7 @@ function useSkill(g) {
       if (!alive(it)) continue;
       const B = sk.burst, dmg = Math.round(it.maxHp * (it.isBoss ? B.bossFrac : B.frac) + B.flat);
       hits.push({ id: it.id, x: it.x, y: it.y });
-      hitIntruder(g, it, dmg + it.def + auraDef(g, it), null);
+      hitIntruder(g, it, dmg, null, { trueDmg: true });
     }
   }
   ev(g, { type: 'skill', founder: id, name: sk.name, skill: sk.skill, line: sk.line, hits });
@@ -1979,7 +2155,7 @@ function step(g) {
     const invT = g.tick - g.invasionStart;
     while (g.waveQueue.length && g.waveQueue[0].at <= invT) {
       const q = g.waveQueue.shift();
-      const it = makeIntruder(g, q.unit, q.hpMul, q.atkMul);
+      const it = makeIntruder(g, q.unit, q.hpMul, q.atkMul, q.lv);
       it.wave = q.wave;
       g.pending.push(it);
       g.waveSpawned++;
@@ -2062,5 +2238,6 @@ return {
   distMap, bfsFind, passI, passM, nutrientTotal, hashGame, waveInfo, countAll, simulateExplore, inLine, capOf, pathWithin,
   gridInfo, exportSnapshot, stageResult, nextStageSnapshot, campaignStart, canTeleportMaster, masterEntDist, prepEndsNext, nextEntry, soilDepthMap, rle, unrle,
   newUpg, normUpg, upgMax, upgNeed, upgPour, monMul, bagBonus, rewardBonus, rockCostOf, applyUpgGame, upgradeSnapshot,
+  intruderStats, monAtkBase, monDef, monMove, baseHp, nestOK, intruderDef,
 };
 }));

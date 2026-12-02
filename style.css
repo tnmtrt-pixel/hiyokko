@@ -645,3 +645,9 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 }
 .ucard .pic .uic { width: 100%; height: 100%; display: block; }
 .ucard .eff { letter-spacing: -.02em; }
+/* [v2.4] ひよっこのLV（ステータス帯）と遊び方のステータス表 */
+.foe .lvn { font-size: 10px; font-weight: 900; color: #ffe08a; margin: 0 1px 0 2px; }
+.slide table.stt { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0; }
+.slide table.stt th, .slide table.stt td { border-bottom: 1px solid rgba(255,255,255,.15); padding: 3px 2px; text-align: center; }
+.slide table.stt td:first-child { font-weight: 900; text-align: left; white-space: nowrap; }
+.slide table.stt td:last-child { font-size: 12px; }

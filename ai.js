@@ -205,10 +205,27 @@ function strategic(g, rng) {
     return n;
   }
   // 種族の価値：上位種ほど高く、すでに多い種・上限近い種は下げる（バランス）
+  // [v2.4] これから来る（と今いる）ひよっこの職業の割合 → 系統の好み（重装が多い→電気系、魔法使い・僧侶→火花小鬼）
+  function foeMix(g) {
+    const o = { warrior: 0, mage: 0, priest: 0, scout: 0, tank: 0, boss: 0, n: 0 };
+    for (const q of g.waveQueue) { const c = P.chars[q.unit].cls; o[c]++; o.n++; }
+    for (const it of g.intruders) { o[it.cls]++; o.n++; }
+    return o;
+  }
+  function mixBonus(g, k) {
+    const f = foeMix(g); if (!f.n) return 0;
+    const tank = f.tank / f.n, caster = (f.mage + f.priest) / f.n;
+    let b = 0;
+    if (P.monsters[k].line === 'charge') b += 6 * tank;
+    if (k === 'hibana') b += 6 * caster;
+    if (k === 'lamp') b += 3 * caster;
+    return b;
+  }
   function kindValue(k, n) {
     const cap = C.capOf(P, k) || 1;
     if (n[k] >= cap) return -100;
-    let v = { nejimushi: 10, lamp: 9, sabigoro: 5, hibana: 3 }[k] || 0;
+    let v = { tokage: 12, golem: 12, nejimushi: 10, lamp: 9, sabigoro: 5, hibana: 3 }[k] || 0;
+    v += mixBonus(g, k);
     if (k === 'sabigoro' && n.sabigoro < 4 && (n.nejimushi + n.tokage) > 0) v += 4;     // 捕食者のえさを補充
     if (k === 'hibana' && n.hibana < 3 && n.lamp > 0) v += 3;
     if (k === 'nejimushi' && n.sabigoro >= 4) v += 2;                                  // えさがあるなら捕食者
@@ -292,7 +309,7 @@ function strategic(g, rng) {
         for (let r = 0; r < 4; r++) if (C.passI(g, nx + DX[r], ny + DY[r])) alreadyAdj = true;
         if (alreadyAdj) continue;
         const k = C.previewDig(g, nx, ny);
-        if (k) v += { nejimushi: 3, lamp: 3, sabigoro: 1.5, hibana: 1 }[k] || 0;
+        if (k) v += { tokage: 4, golem: 4, nejimushi: 3, lamp: 3, sabigoro: 1.5, hibana: 1 }[k] || 0;
         else v += (g.iron[ni] + g.charge[ni]) * 0.1;
       }
       // 押し出しで周りの土を育てる分も少し
@@ -424,7 +441,7 @@ function strategic(g, rng) {
     if (carrier) {
       // 運搬経路の先回り：ボルトワーム/サビ電灯
       const route = pathSet(g, carrier.x, carrier.y, e.y * W + e.x);
-      const p = ecoPick(g, route, { onlyNear: true, nearBonus: 0, kindBonus: { nejimushi: 4, lamp: 4 } });
+      const p = ecoPick(g, route, { onlyNear: true, nearBonus: 0, kindBonus: { nejimushi: 4, lamp: 4, tokage: 4, golem: 4 } });
       if (p) C.dig(g, p[0], p[1]);
       if (g.skillLeft > 0) {
         let near = 0;
@@ -445,7 +462,7 @@ function strategic(g, rng) {
       for (const ci of route) if (dm[ci] <= bd - 2) ahead.add(ci);
       let dug = false;
       if (g.digPower > 0) {
-        const p = ecoPick(g, ahead, { onlyNear: true, nearBonus: 0, kindBonus: { nejimushi: 3, lamp: 3 } });
+        const p = ecoPick(g, ahead, { onlyNear: true, nearBonus: 0, kindBonus: { nejimushi: 3, lamp: 3, tokage: 3, golem: 3 } });
         if (p) dug = C.dig(g, p[0], p[1]).ok;
         else if (g.digPower > 2 && !NO_POCKET) { const q = pocketPick(g, ahead); if (q) dug = C.dig(g, q[0], q[1]).ok; }
       }
@@ -539,13 +556,23 @@ function planUpgrade(name, P, upg, budget, info, seed) {
     if (stg <= UPG_POLICY.bagUntil && P.upgrade.ham.bag) pourTo('ham', 'bag', 2);
     if (stg <= UPG_POLICY.rewardUntil && P.upgrade.ham.reward) pourTo('ham', 'reward', 2);
   }
+  // [v2.4] 次のステージのひよっこの職業 → 重装が多いなら電気系、魔法使い・僧侶が多いなら火花小鬼を重く
+  const sd = P.stages.find(x => x.id === stg), mix = { tank: 0, caster: 0, n: 0 };
+  if (sd) for (const w of sd.waves) for (const u of w.units) { const c = P.chars[u].cls; mix.n++; if (c === 'tank') mix.tank++; if (c === 'mage' || c === 'priest') mix.caster++; }
+  const lineMul = (k) => {
+    if (!mix.n) return 1;
+    let m = 1;
+    if (P.monsters[k].line === 'charge') m += 2 * mix.tank / mix.n;
+    if (k === 'hibana') m += 1.5 * mix.caster / mix.n;
+    return m;
+  };
   // サビ：重み（いる数×段）÷ 次のLVまでの残り、の大きい種から1ずつ
   while (left > 0) {
     let best = null, bv = 0;
     for (const k of C.KINDS) {
       const e = u.mon[k], need = C.upgNeed(P, 'mon', k, e.lv); if (!need) continue;
       const n = counts[k] || 0; if (!n) continue;
-      const w = name === 'strategic' ? n * P.monsters[k].tier / (need - e.pts) : n / (e.lv);
+      const w = name === 'strategic' ? n * P.monsters[k].tier * lineMul(k) / (need - e.pts) : n / (e.lv);
       if (w > bv) { bv = w; best = k; }
     }
     if (!best) break;

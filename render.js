@@ -60,6 +60,25 @@ const UI_ICON_ON = !/[?&]uiimg=0/.test((typeof location !== 'undefined' && locat
 function loadUiIcons(done) { if (!UI_ICON_ON) { done && done(); return; } loadImages(UI_ICONS.map(n => 'ui/' + n), done); }
 function uiIcon(name) { return IMG['ui/' + name] || null; }
 function uiIconURL(name) { return uiIcon(name) ? 'img/ui/' + name + '.webp' : null; }
+// [v2.4] 戦闘エフェクト（依頼者の画像 img/fx/*.webp）。横4コマ（1コマ192×144）の帯。読めなければ今までの Canvas の絵
+const FX_NAMES = ['slash', 'spin', 'bolt', 'drain', 'heal', 'stun', 'impact', 'dizzy'];
+const FX_FW = 192, FX_FH = 144;
+// add：'lighter'（光を足す）で描くか。煙や岩の入った impact と、目を回す dizzy はふつうに重ねる方が見やすかった
+const FX_ADD = { slash: true, spin: true, bolt: true, drain: true, heal: true, stun: true, impact: false, dizzy: false };
+function loadFx(done) { loadImages(FX_NAMES.map(n => 'fx/' + n), done); }
+function fxImg(name) { return IMG['fx/' + name] || null; }
+// 1コマ描く。k＝0..1（4コマのどこか）、w,h＝表示の大きさ、rot＝回転
+function drawFxFrame(x, name, cx, cy, w, h, k, rot, alpha) {
+  const im = fxImg(name); if (!im) return false;
+  const f = Math.min(3, Math.max(0, Math.floor(k * 4)));
+  x.save();
+  if (FX_ADD[name]) x.globalCompositeOperation = 'lighter';
+  x.globalAlpha = alpha == null ? 1 : alpha;
+  x.translate(cx, cy); if (rot) x.rotate(rot);
+  x.drawImage(im, f * FX_FW, 0, FX_FW, FX_FH, -w / 2, -h / 2, w, h);
+  x.restore();
+  return true;
+}
 const UI_CACHE = {};
 function uiSprite(name, px) {   // 縮小ずみ（盤面で毎フレーム192pxから縮めない）
   const im = uiIcon(name); if (!im) return null;
@@ -139,13 +158,24 @@ function drawMonster(x, kind, cx, cy, s, m, t, mv) {
   m = m || { body: { iron: 4, charge: 4 }, dir: 1, id: 1, state: 'normal' };
   const id = m.id || 1;
   x.save(); x.translate(cx, cy);
-  if (m.state === 'egg') { drawEgg(x, kind, s, t, id); x.restore(); return; }
+  if (m.state === 'egg') { if (kind === 'tokage') drawNest(x, s); drawEgg(x, kind, s, t, id); x.restore(); return; }
   if (m.state === 'pupa') { drawPupa(x, kind, s, t, m); x.restore(); return; }
+  if (m.state === 'sprout') { drawSprout(x, kind, s, t, id); x.restore(); return; }
   const moving = mv != null && mv < 1;
+  const MD = C.PARAMS.monsters[kind];
+  // [v2.4] サビ電灯：体に鉄分がたまると「ちらつき光」（足もとがちらちら光る）
+  if (MD && MD.flicker && m.body && m.body.iron >= MD.flicker.ironAtLeast) {
+    const fl = (Math.sin(t * .05 + id * 3) > .3 ? .55 : .15) + .1 * Math.sin(t * .013);
+    const gr = x.createRadialGradient(0, s * .1, 1, 0, s * .1, s * .62);
+    gr.addColorStop(0, `rgba(255,250,190,${fl})`); gr.addColorStop(1, 'rgba(255,250,190,0)');
+    x.fillStyle = gr; x.beginPath(); x.arc(0, s * .1, s * .62, 0, TAU); x.fill();
+  }
   // [foe] 画像があれば画像で描く（種族ごとの大きさ・向きで左右反転・歩くと上下に揺れる）
   {
     const f = FOE[kind], dpr = (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1) || 1;
-    const sz = s * (f ? f.size : 1);
+    // [v2.4] ボルトワームの成虫は大きく、卵から強く生まれたゴーレムも少し大きく
+    const big = (m.form && MD && MD.adult ? MD.adult.size : 1) * (m.boost > 1 ? 1 + (m.boost - 1) * .25 : 1);
+    const sz = s * (f ? f.size : 1) * big;
     const sp = f && foeSprite(kind, sz * Math.min(2, dpr));
     if (sp && f.hang) {
       // [pr] サビ電灯：マスの天井からコードでぶら下がり、ゆらゆら揺れる（影は床にうすく）。移動中は少し大きく揺れる
@@ -298,6 +328,28 @@ function drawMonster(x, kind, cx, cy, s, m, t, mv) {
   }
   x.restore();
 }
+// [v2.4] サビの芽：小さなスライムの頭に芽が出ている（動けない）
+function drawSprout(x, kind, s, t, id) {
+  const sz = s * .5, sp = foeSprite(kind, sz * Math.min(2, (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1) || 1));
+  x.fillStyle = 'rgba(0,0,0,.25)'; x.beginPath(); x.ellipse(0, s * .28, sz * .4, sz * .1, 0, 0, TAU); x.fill();
+  const sw = Math.sin(t * .004 + id) * .12;
+  x.save(); x.translate(0, s * .1);
+  if (sp) x.drawImage(sp, -sz / 2, -sz / 2, sz, sz);
+  else { x.fillStyle = KIND_COLOR[kind]; x.beginPath(); x.arc(0, 0, sz * .4, 0, TAU); x.fill(); }
+  x.rotate(sw); x.strokeStyle = '#5fbf4a'; x.lineWidth = Math.max(1.5, s * .05); x.lineCap = 'round';
+  x.beginPath(); x.moveTo(0, -sz * .35); x.lineTo(0, -sz * .75); x.stroke();
+  x.fillStyle = '#7ee05a';
+  x.beginPath(); x.ellipse(-s * .07, -sz * .78, s * .08, s * .04, -.5, 0, TAU); x.ellipse(s * .07, -sz * .82, s * .08, s * .04, .5, 0, TAU); x.fill();
+  x.restore();
+}
+// [v2.4] サビ犬の巣（卵の下に、ねじや針金を集めた巣）
+function drawNest(x, s) {
+  x.save(); x.translate(0, s * .2);
+  x.fillStyle = '#4a3420'; x.beginPath(); x.ellipse(0, 0, s * .4, s * .14, 0, 0, TAU); x.fill();
+  x.strokeStyle = '#9a8a70'; x.lineWidth = Math.max(1, s * .03);
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI; x.beginPath(); x.moveTo(-s * .38 * Math.cos(a), -s * .05); x.lineTo(s * .38 * Math.cos(a + .6), s * .07); x.stroke(); }
+  x.restore();
+}
 function drawEgg(x, kind, s, t, id) {
   const line = C.PARAMS.monsters[kind].line;
   x.rotate(Math.sin(t * 0.008 + id) * 0.15);
@@ -316,7 +368,7 @@ function drawPupa(x, kind, s, t, m) {
     const w = s * .32, h = s * .56;
     x.fillStyle = '#e8f6ff'; rrect(x, -w / 2, -h / 2, w, h, 3); x.fill();
     x.fillRect(-w * .2, -h / 2 - s * .06, w * .4, s * .07);
-    const p = 1 - m.stateTicks / C.PARAMS.monsters.lamp.evolve.pupaTicks;
+    const p = 1 - m.stateTicks / ((C.PARAMS.monsters.lamp.evolve || { pupaTicks: 150 }).pupaTicks);
     x.fillStyle = '#3fdc6a'; x.fillRect(-w / 2 + 3, h / 2 - 3 - (h - 6) * p, w - 6, (h - 6) * p);
     x.fillStyle = '#ffe14a'; x.beginPath(); x.moveTo(s * .04, -s * .14); x.lineTo(-s * .06, s * .02); x.lineTo(0, s * .02); x.lineTo(-s * .04, s * .15); x.lineTo(s * .07, -s * .02); x.lineTo(0, -s * .02); x.closePath(); x.fill();
   } else {
@@ -488,6 +540,7 @@ function nameTag(x, cx, cy, s, text, bg, fg, round) {
 }
 // 鉱脈の宝石マーク
 const GEM_COL = { nejimushi: ['#ffcf7a', '#e07a1c', '#7a3a00'], lamp: ['#c8f4ff', '#2aa6dc', '#0a4a6a'] };
+GEM_COL.tokage = GEM_COL.nejimushi; GEM_COL.golem = GEM_COL.lamp;   // [v2.4] 鉱脈は3段目
 function drawGem(x, cx, cy, r, kind) {
   const [hi, mid, dk] = GEM_COL[kind] || GEM_COL.nejimushi;
   x.save(); x.translate(cx, cy);
@@ -507,9 +560,9 @@ function lvTag(x, cx, cy, s, lv) {
   x.fillStyle = '#ffe08a'; x.fillText(t, cx, cy + fs * .05);
   x.textBaseline = 'alphabetic';
 }
-function hpBar(x, cx, top, w, k, col) {
+function hpBar(x, cx, top, w, k, col, fixed) {
   x.fillStyle = 'rgba(0,0,0,.7)'; x.fillRect(cx - w / 2 - 1, top - 1, w + 2, 5);
-  x.fillStyle = k > .5 ? (col || '#5ee36a') : k > .25 ? '#ffd24a' : '#ff5a4a';
+  x.fillStyle = fixed ? col : k > .5 ? (col || '#5ee36a') : k > .25 ? '#ffd24a' : '#ff5a4a';
   x.fillRect(cx - w / 2, top, w * Math.max(0, k), 3);
 }
 
@@ -607,7 +660,7 @@ function flatten(x, w, h) {
 function soilTile(P, iv, cv) {
   const D = P.dig, v = Math.max(iv, cv), line = iv >= cv ? 'iron' : 'charge';
   if (v < D.t1) return 'soil0';
-  if (v >= D.t2) return line === 'iron' ? 'vein_iron' : 'vein_charge';
+  if (v >= (D.t3 ? D.t3[line] : D.t2)) return line === 'iron' ? 'vein_iron' : 'vein_charge';   // [v2.4] 大きな結晶＝鉱脈（3段目が生まれる）
   const span = D.t2 - D.t1;
   if (Math.min(iv, cv) >= D.t1 + span / 2) return 'mix3';
   const lv = Math.min(3, 1 + Math.floor((v - D.t1) * 3 / span));
@@ -644,8 +697,8 @@ function Renderer(canvas) {
   RENDERERS.push(this);
   this.cv = canvas; this.ctx = canvas.getContext('2d');
   this.g = null; this.s = 20; this.dpr = 1;
-  this.fx = { parts: [], texts: [], rings: [], bolts: [], ghosts: [], beams: [], cracks: [], flames: [] };
-  this.born = new Map();
+  this.fx = { parts: [], texts: [], rings: [], bolts: [], ghosts: [], beams: [], cracks: [], flames: [], sprites: [] };
+  this.born = new Map(); this.anim = new Map();
   this.view = false; this.moveMode = false; this.sel = null; this.selCell = -1;
   this.tutCell = -1; this.hits = []; this.ox = 0; this.edge = 0;
   // カメラ：キャンバスは表示枠いっぱい。S＝表示中の1マスのCSS px、s＝下絵を描いた1マスの px。
@@ -659,8 +712,8 @@ Renderer.prototype.W = function () { return this.g ? this.g.W : 17; };
 Renderer.prototype.H = function () { return this.g ? this.g.H : 24; };
 Renderer.prototype.setGame = function (g) {
   this.g = g;
-  this.fx = { parts: [], texts: [], rings: [], bolts: [], ghosts: [], beams: [], cracks: [], flames: [] };
-  this.born = new Map();
+  this.fx = { parts: [], texts: [], rings: [], bolts: [], ghosts: [], beams: [], cracks: [], flames: [], sprites: [] };
+  this.born = new Map(); this.anim = new Map();
   for (const m of g.monsters) this.born.set(m.id, -1e9);
   this.prevT = null; this.hiCache.ver = -1; this.mini = null;
   this.buildLayers();
@@ -965,7 +1018,7 @@ Renderer.prototype.drawCellRaw = function (i) {
   }
   // 鉱脈（壊すと Tier2 以上が生まれる壁）は宝石マークで示す
   const vk = C.previewVals(g.P, iv, cv);
-  if (vk && C.PARAMS.monsters[vk].tier >= 2) drawGem(x, px + s * .5, py + s * .5, s * .3, vk);
+  if (vk && C.PARAMS.monsters[vk].tier >= 3) drawGem(x, px + s * .5, py + s * .5, s * .3, vk);
 };
 // 養分ビュー：数値を上に重ねる（毎フレーム、見えているマスだけ。マスが小さいときは色の点だけ）
 Renderer.prototype.drawInfo = function (ix, px, py, s, iv, cv, vk, small) {
@@ -1045,6 +1098,22 @@ function interp(e, rt) {
   return [e.px + (e.x - e.px) * k, e.py + (e.y - e.py) * k, k];
 }
 const OFFS = [[0, 0], [-.2, -.14], [.2, .12], [-.18, .16], [.18, -.16]];
+// [v2.4] キャラ側の動き：攻撃した側は相手へ踏み込み、受けた側はのけぞって点滅する（マス単位のずれと、点滅中か）
+const LUNGE_MS = 200, HIT_MS = 240;
+Renderer.prototype.motion = function (id, now) {
+  const a = this.anim.get(id); if (!a) return null;
+  let dx = 0, dy = 0, blink = false, live = false;
+  if (a.l) { const p = (now - a.l.t0) / LUNGE_MS; if (p < 1) { const k = Math.sin(Math.PI * p) * a.l.amp; dx += a.l.dx * k; dy += a.l.dy * k; live = true; } }
+  if (a.h) { const p = (now - a.h.t0) / HIT_MS; if (p < 1) { const k = (1 - p) * .14; dx += a.h.dx * k + Math.sin(now * .09) * .03 * (1 - p); dy += a.h.dy * k; blink = Math.floor(p * 6) % 2 === 0; live = true; } }
+  if (!live) { this.anim.delete(id); return null; }
+  return { dx, dy, blink };
+};
+Renderer.prototype.kick = function (from, to, fx, fy, tx, ty, now, ranged) {
+  let dx = tx - fx, dy = ty - fy; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+  if (!L || (dx === 0 && dy === 0)) { dx = 0; dy = -1; }
+  if (from) { const a = this.anim.get(from) || {}; a.l = { t0: now, dx, dy, amp: ranged ? .1 : .3 }; this.anim.set(from, a); }
+  if (to) { const a = this.anim.get(to) || {}; a.h = { t0: now, dx, dy }; this.anim.set(to, a); }
+};
 
 Renderer.prototype.draw = function (rt, now) {
   const g = this.g, x = this.ctx, s = this.s; if (!g) return;
@@ -1151,13 +1220,15 @@ Renderer.prototype.draw = function (rt, now) {
     if (!inView(m.x, m.y)) continue;
     drawn++;
     const [fx, fy, kk] = interp(m, rt);
-    const o = slot(m.y * W + m.x);
-    const [cx, cy] = this.cellCenter(fx + o[0] * .7, fy + o[1] * .7);
+    const o = slot(m.y * W + m.x), mo = this.anim.size ? this.motion(m.id, now) : null;
+    const [cx, cy] = this.cellCenter(fx + o[0] * .7 + (mo ? mo.dx : 0), fy + o[1] * .7 + (mo ? mo.dy : 0));
     const age = now - this.born.get(m.id);
     let sc = 1;
     if (age < 380) { const p = age / 380; sc = 1 + 2.70158 * Math.pow(p - 1, 3) + 1.70158 * Math.pow(p - 1, 2); sc = Math.max(.05, sc); }
     if (sc !== 1) { x.save(); x.translate(cx, cy); x.scale(sc, sc); x.translate(-cx, -cy); }
+    if (mo && mo.blink) x.globalAlpha = .4;
     drawMonster(x, m.kind, cx, cy, s, m, now, kk);
+    x.globalAlpha = 1;
     if (sc !== 1) x.restore();
     this.hits.push({ x: cx + this.ox, y: cy, tg: { id: m.id } });
     if (g.skillTicks > 0 && m.state === 'normal' && skMon) { x.strokeStyle = `rgba(255,220,80,${.5 + .4 * Math.sin(now * .02 + m.id)})`; x.lineWidth = 1.5; x.beginPath(); x.arc(cx, cy, s * .42, 0, TAU); x.stroke(); }
@@ -1205,11 +1276,20 @@ Renderer.prototype.draw = function (rt, now) {
     if (!inView(it.x, it.y)) continue;
     drawn++;
     const [fx, fy] = interp(it, rt);
-    const o = slot(it.y * W + it.x);
-    const [cx, cy] = this.cellCenter(fx + o[0] * .5, fy + o[1] * .5);
+    const o = slot(it.y * W + it.x), mo = this.anim.size ? this.motion(it.id, now) : null;
+    const [cx, cy] = this.cellCenter(fx + o[0] * .5 + (mo ? mo.dx : 0), fy + o[1] * .5 + (mo ? mo.dy : 0));
     let bob = 0;
     if (it.state === 'grab') bob = Math.sin(now * .05) * 1.5;
+    if (it.stunT > 0) bob = Math.sin(now * .08) * s * .04;
+    if (mo && mo.blink) x.globalAlpha = .4;
     drawIntruder(x, it, cx + bob, cy, s, now, true);
+    x.globalAlpha = 1;
+    // [v2.4] 守りの構え（青い盾の輪）・しびれ（ちらつき光）
+    if (it.guardT > 0) { x.strokeStyle = `rgba(120,190,255,${.55 + .3 * Math.sin(now * .012)})`; x.lineWidth = Math.max(2, s * .08); x.beginPath(); x.arc(cx, cy, s * .7, 0, TAU); x.stroke(); }
+    if (it.stunT > 0 && !drawFxFrame(x, 'stun', cx, cy - s * .55, s * 1.3, s * .98, (now % 400) / 400, 0, .9)) { x.fillStyle = '#ffe14a'; x.font = `900 ${s * .4}px sans-serif`; x.textAlign = 'center'; x.fillText('⚡', cx, cy - s * .7); }
+    // [v2.4] LV（HPの数字の横）と MP（減っていたら青い棒）
+    if (s >= 14) lvTag(x, cx + s * (it.isBoss ? .85 : .66), cy - s * (it.isBoss ? 1.02 : .8), s * .9, it.lv || 1);
+    if (it.maxMp > 0 && it.mp < it.maxMp) hpBar(x, cx, cy + s * (it.isBoss ? .82 : .66), s * .7, it.mp / it.maxMp, '#5ab0ff', true);
     this.hits.push({ x: cx + this.ox, y: cy, tg: { id: it.id } });
     hpNum(x, cx, cy - s * (it.isBoss ? 1.02 : .78), s, it.hp, it.maxHp);   // ひよっこのHPは数字で表示
     if (it.state === 'grab' || it.state === 'carry') {
@@ -1312,7 +1392,7 @@ Renderer.prototype.ev = function (e, now) {
       const [cx, cy] = P(e.x, e.y);
       this.born.set(e.id, now);
       for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; F.parts.push({ x: cx, y: cy, vx: Math.cos(a) * 2, vy: Math.sin(a) * 2, life: 0, max: 450, size: 3, color: KIND_COLOR[e.kind] || '#fff', shape: 'star', grav: 0 }); }
-      if (e.type === 'evolve') { F.rings.push({ x: cx, y: cy, r0: s * .2, r1: s * 1.2, color: '#ffe14a', life: 0, max: 600, w: 3 }); F.texts.push({ x: cx, y: cy - s * .5, text: 'しんか！', color: '#ffe14a', life: 0, max: 1000, size: s * .5 }); }
+      if (e.type === 'evolve') { F.rings.push({ x: cx, y: cy, r0: s * .2, r1: s * 1.2, color: '#ffe14a', life: 0, max: 600, w: 3 }); F.texts.push({ x: cx, y: cy - s * .5, text: e.adult ? '成虫に！' : 'しんか！', color: '#ffe14a', life: 0, max: 1000, size: s * .5 }); }
       break;
     }
     case 'attack': {
@@ -1320,6 +1400,30 @@ Renderer.prototype.ev = function (e, now) {
       const toIntr = this.g && this.g.intruders.some(it => it.id === e.to);
       if (e.dodge) { F.texts.push({ x: cx, y: cy - s * .3, text: 'ミス', color: '#cfd8ff', life: 0, max: 700, size: s * .42 }); break; }
       F.texts.push({ x: cx + (R() - .5) * s * .4, y: cy - s * .3, text: String(e.dmg), color: toIntr ? '#ffe45a' : '#ff8a8a', life: 0, max: 750, size: s * (toIntr ? .55 : .45) });
+      // [v2.4] 踏み込み・のけぞり（やけど・雷・ドローン・トゲは動きなし）
+      if (e.fx != null && !e.burn && !e.thorns && !e.thunder && !e.drone) {
+        const far = Math.abs(e.fx - e.x) + Math.abs(e.fy - e.y) > 1;
+        this.kick(e.spin || e.skill ? 0 : e.from, e.to, e.fx, e.fy, e.x, e.y, now, far || e.kind === 'lamp' || !!e.magic);
+      }
+      // [v2.4] エフェクト画像（読めていれば）：サビ→ひよっこ、ひよっこ→サビ
+      if (fxImg('impact') && !e.burn && !e.thunder && !e.drone && !e.spin) {
+        const sp = (name, w, h, extra) => F.sprites.push(Object.assign({ name, x: cx, y: cy, w: s * w, h: s * h, rot: 0, life: 0, max: 300 }, extra || {}));
+        if (toIntr) {
+          if (e.kind === 'lamp' && e.fx != null) {
+            const [ax, ay] = P(e.fx, e.fy), L = Math.hypot(cx - ax, cy - ay) || s;
+            sp('bolt', 0, 0, { x: (ax + cx) / 2, y: (ay + cy) / 2, w: L * 1.15 + s * .5, h: s * .9, rot: Math.atan2(cy - ay, cx - ax), max: 320 });
+            sp('impact', .9, .68, { y: cy - s * .05, max: 260 });
+          } else if (e.kind === 'tokage') sp('slash', 1.25, .94, { rot: R() < .5 ? 0 : Math.PI * .5, max: 260 });
+          else if (e.kind === 'hibana') sp('drain', 1.1, .82, { max: 320 });
+          else sp('impact', e.kind === 'golem' ? 1.5 : 1.0, e.kind === 'golem' ? 1.12 : .75, { max: 280 });
+          break;
+        }
+        if (e.thorns || e.chain) { sp('impact', .7, .52, { max: 220 }); break; }
+        if (e.cls === 'warrior' || (e.cls === 'boss' && !e.magic)) sp('slash', 1.2, .9, { rot: (R() - .5) * 1.2, max: 260 });
+        else if (!e.magic) sp('impact', .85, .64, { max: 260 });
+        else sp('impact', .6, .45, { max: 200, a: .7 });
+        break;
+      }
       if (e.kind === 'lamp' && e.fx != null) {
         // [pr] 落雷：電灯から相手の頭上へ、上から落ちる稲妻＋足元の光
         const [ax, ay] = P(e.fx, e.fy);
@@ -1343,6 +1447,7 @@ Renderer.prototype.ev = function (e, now) {
     case 'drone': { const [ax, ay] = P(e.fx, e.fy), [bx, by] = P(e.x, e.y); F.beams.push({ x1: ax, y1: ay - s, x2: bx, y2: by, life: 0, max: 300, color: '#ff6a3a' }); F.rings.push({ x: bx, y: by, r0: 2, r1: s * .9, color: '#ff8a3a', life: 0, max: 400, w: 4 }); break; }
     case 'heal': {
       const [cx, cy] = P(e.x, e.y);
+      if (fxImg('heal')) F.sprites.push({ name: 'heal', x: cx, y: cy - s * .1, w: s * 1.3, h: s * .98, rot: 0, life: 0, max: 520 });
       for (let i = 0; i < 3; i++) F.parts.push({ x: cx + (R() - .5) * s * .6, y: cy, vx: 0, vy: -.7 - R() * .5, life: 0, max: 700, size: s * .2, color: '#5eea7a', shape: 'plus', grav: 0 });
       if (e.amt) F.texts.push({ x: cx, y: cy - s * .5, text: '+' + e.amt, color: '#7dff9a', life: 0, max: 700, size: s * .4 });
       break;
@@ -1383,6 +1488,22 @@ Renderer.prototype.ev = function (e, now) {
       }
       break;
     }
+    // [v2.4] スキル・新しい能力の演出
+    case 'spin': { const [cx, cy] = P(e.x, e.y); if (!fxImg('spin')) { F.rings.push({ x: cx, y: cy, r0: s * .3, r1: s * 1.3, color: '#ffd27a', life: 0, max: 400, w: 5 }); }
+      else F.sprites.push({ name: 'spin', x: cx, y: cy, w: s * 2.6, h: s * 1.95, rot: 0, life: 0, max: 420 });
+      F.texts.push({ x: cx, y: cy - s * .9, text: '回転斬り！', color: '#ffd27a', life: 0, max: 900, size: s * .38 }); break; }
+    case 'bolt': { const [ax, ay] = P(e.x, e.y), [bx, by] = P(e.tx, e.ty), L = Math.hypot(bx - ax, by - ay) || s;
+      if (fxImg('bolt')) F.sprites.push({ name: 'bolt', x: (ax + bx) / 2, y: (ay + by) / 2, w: L + s * .8, h: s * 1.1, rot: Math.atan2(by - ay, bx - ax), life: 0, max: 380 });
+      else F.beams.push({ x1: ax, y1: ay, x2: bx, y2: by, life: 0, max: 300, color: '#c48aff' });
+      F.texts.push({ x: ax, y: ay - s * .9, text: '貫通の雷！', color: '#d6b4ff', life: 0, max: 900, size: s * .38 }); break; }
+    case 'drain': { const [cx, cy] = P(e.x, e.y); if (e.amt > 0) F.texts.push({ x: cx + s * .3, y: cy - s * .55, text: 'MP-' + e.amt, color: '#7ac4ff', life: 0, max: 800, size: s * .36 }); break; }
+    case 'flicker': {
+      const [lx, ly] = P(e.x, e.y); F.rings.push({ x: lx, y: ly, r0: s * .2, r1: s * 1.2, color: '#fff6a0', life: 0, max: 380, w: 4 });
+      for (const h of (e.hits || [])) { const [cx, cy] = P(h.x, h.y); if (fxImg('stun')) F.sprites.push({ name: 'stun', x: cx, y: cy, w: s * 1.5, h: s * 1.12, rot: 0, life: 0, max: 450 }); F.texts.push({ x: cx, y: cy - s * .8, text: 'しびれた！', color: '#fff36a', life: 0, max: 900, size: s * .36 }); }
+      break; }
+    case 'guard': { const [cx, cy] = P(e.x, e.y); F.rings.push({ x: cx, y: cy, r0: s * .9, r1: s * .5, color: '#8cc8ff', life: 0, max: 450, w: 4 }); F.texts.push({ x: cx, y: cy - s * .9, text: '守りの構え', color: '#8cc8ff', life: 0, max: 900, size: s * .36 }); break; }
+    case 'sense': { const [cx, cy] = P(e.x, e.y); F.rings.push({ x: cx, y: cy, r0: s * .3, r1: s * 2.2, color: '#ffe08a', life: 0, max: 700, w: 3 }); F.texts.push({ x: cx, y: cy - s * .9, text: '気配さがし…', color: '#ffe08a', life: 0, max: 1000, size: s * .36 }); break; }
+    case 'grow': { const [cx, cy] = P(e.x, e.y); for (let i = 0; i < 5; i++) F.parts.push({ x: cx, y: cy, vx: (R() - .5) * 2, vy: -1 - R(), life: 0, max: 400, size: 3, color: '#ffb35a', shape: 'star', grav: 0 }); break; }
     case 'invert': { const [cx, cy] = P(e.x, e.y); F.rings.push({ x: cx, y: cy, r0: s * .3, r1: s * (e.r + .5), color: '#ffffff', life: 0, max: 600, w: 6 }); break; }
   }
 };
@@ -1425,6 +1546,9 @@ Renderer.prototype.drawFx = function (now) {
   F.beams = F.beams.filter(b => (b.life += dt) < b.max);
   for (const b of F.beams) { x.globalAlpha = 1 - b.life / b.max; x.strokeStyle = b.color; x.lineWidth = 5; x.lineCap = 'round'; x.beginPath(); x.moveTo(b.x1, b.y1); x.lineTo(b.x2, b.y2); x.stroke(); x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke(); }
   x.globalAlpha = 1;
+  // [v2.4] エフェクト画像（4コマ）
+  F.sprites = F.sprites.filter(p => (p.life += dt) < p.max);
+  for (const p of F.sprites) drawFxFrame(x, p.name, p.x, p.y, p.w, p.h, p.life / p.max, p.rot, p.a);
   // 目を回して帰っていくひよっこ
   F.ghosts = F.ghosts.filter(g => (g.life += dt) < g.max);
   for (const gh of F.ghosts) {
@@ -1432,6 +1556,7 @@ Renderer.prototype.drawFx = function (now) {
     x.save(); x.globalAlpha = 1 - k;
     x.translate(gh.x, gh.y - k * s * .8); x.rotate(Math.sin(k * 20) * .25);
     drawIntruder(x, { cid: gh.cid, cls: gh.cls, isBoss: gh.isBoss }, 0, 0, s, now, false);
+    if (fxImg('dizzy')) { x.rotate(-Math.sin(k * 20) * .25); drawFxFrame(x, 'dizzy', 0, -s * (gh.isBoss ? .95 : .7), s * 1.5, s * 1.12, (gh.life % 480) / 480, 0, 1 - k * .5); x.restore(); continue; }
     x.fillStyle = '#fff'; x.strokeStyle = '#333'; x.lineWidth = 3; x.font = `900 ${s * .55}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.rotate(k * 12);
     x.strokeText('@', 0, -s * .1); x.fillText('@', 0, -s * .1);
@@ -1523,5 +1648,5 @@ Renderer.prototype.drawSkillAura = function (g, SK, now, inView, interp, rt) {
 };
 function drawMarkStar(x, r) { x.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * .35 : r; x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } x.closePath(); x.fill(); }
 
-root.DigRender = { UI_ICONS, loadUiIcons, uiIcon, uiIconURL, uiSprite, SKY, EDGE_K, KIND_COLOR, IMG, FOE, FOE_IDS, TILE, TILE_IDS, loadTiles, soilTile, drawTileSample, loadImages, headIcon, drawMonster, drawMaster, drawChest, chestImgOn, drawIntruder, drawMark, drawGem, badgeShape, Renderer };
+root.DigRender = { FX_NAMES, loadFx, fxImg, drawFxFrame, UI_ICONS, loadUiIcons, uiIcon, uiIconURL, uiSprite, SKY, EDGE_K, KIND_COLOR, IMG, FOE, FOE_IDS, TILE, TILE_IDS, loadTiles, soilTile, drawTileSample, loadImages, headIcon, drawMonster, drawMaster, drawChest, chestImgOn, drawIntruder, drawMark, drawGem, badgeShape, Renderer };
 })(typeof self !== 'undefined' ? self : this);

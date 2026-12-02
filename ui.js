@@ -107,22 +107,32 @@ const TRAIT_TX = {
 };
 // M8: 数値は core の PARAMS から組み立てる（調整で説明がずれないように）
 const MN = (k) => P.monsters[k].name;
+// [v2.4] 作り直し後の生態・能力
+const PM = P.monsters;
 const KIND_TX = {
-  sabigoro: `壁の鉄分を集めて、豊かな壁に置く。${MN('nejimushi')}のごはん。`,
-  nejimushi: `${MN('sabigoro')}を食べる。${P.monsters.nejimushi.evolve.eatenTotal}匹食べるとサナギになって${MN(P.monsters.nejimushi.evolve.to)}に進化。`,
-  tokage: `塔の頂点。${Object.keys(P.monsters.tokage.eats).map(MN).join('や')}を食べる。とても強い。`,
-  hibana: `壁の電力を吸って分裂する。${MN('lamp')}のごはん。`,
-  lamp: `天井からぶら下がって浮かぶ電灯。${P.monsters.lamp.range}マス先まで雷を落とす（曲がり角の先にも届く${P.monsters.lamp.bolt.numbTicks > 0 ? '。当たるとしびれて足がおそくなる' : ''}）。${MN('hibana')}を${P.monsters.lamp.evolve.eatenTotal}匹食べると${MN(P.monsters.lamp.evolve.to)}に進化。`,
-  golem: '壁の電力を吸って生きる守護者。まわりの全員をまとめて攻撃。',
+  sabigoro: `壁を壊すと<b>サビの芽</b>（動けない・戦えない）で生まれ、${Math.round(PM.sabigoro.sprout.ticks / 10)}秒で大人に。まわりの壁から鉄分を吸い、歩いた先の壁に吐き出して<b>鉄分を運ぶ</b>。たまると分裂。物理で弱いが数で足止め。${MN('nejimushi')}のごはん。`,
+  nejimushi: `${MN('sabigoro')}と${MN('tokage')}の卵を食べる。${PM.nejimushi.evolve.eatenTotal}匹食べると<b>サナギ→成虫</b>（大きく強い・中堅の壁役）。成虫が卵を産む。物理。`,
+  tokage: `鉄の鉱脈から生まれる。${MN('nejimushi')}を食べる。<b>巣</b>（広い部屋か行き止まり）でだけ卵を産む。ひよっこを見つけると<b>足が速くなる</b>。物理・強い。`,
+  hibana: `壁の電力を吸って運び、吐き出す。たまると分裂。攻撃（魔法）でひよっこの<b>MPを減らす</b>（魔法使い・僧侶に強い）。${MN('lamp')}のごはん。`,
+  lamp: `上下左右の<b>まっすぐ${PM.lamp.range}マス</b>のひよっこへ雷（魔法）。体は弱い。${MN('hibana')}・${MN('nejimushi')}を食べる。電力がたまると増える。鉄分がたまると<b>ちらつき光</b>で、となりのひよっこを少し動けなくする。`,
+  golem: `電気の鉱脈からまれに生まれる切り札。HPがとても高く、まわりをまとめて殴る（物理）。${MN('tokage')}・${MN('lamp')}を食べる。弱ると<b>卵を産んで倒れる</b>（卵は食べた養分で強くなる）。`,
 };
 const CLASS_HINT = {
-  warrior: '剣士 → 数で囲もう。ボルトワームの群れやサビ犬が強い。',
-  mage: '魔法使い → 小さい群れは一掃される。HPの高いサビ犬・サビゴーレムで受けよう。',
-  priest: '僧侶 → 先に倒さないと回復される。仲間の後ろをついて歩くので、列の後ろもねらおう。',
-  scout: '斥候 → すり抜けて宝箱に一直線。曲がり角の先にも雷を落とすサビ電灯や、行き止まりの多い迷路で。',
-  tank: '重装 → 小物の攻撃はほぼ効かない。サビ犬・サビゴーレムで。',
-  boss: 'ボス → 足止めしても少しずつ押し進んでくる。通り道にサビを重ねて、担当のスキルで一気に！',
+  warrior: '剣士 → HP・攻撃が高く「回転斬り」で群れをなぎ払う。魔防が低いのでサビ電灯の雷が効く。数とサビ犬の巣で。',
+  mage: '魔法使い → 魔法（MPを使う）で群れを一掃、「貫通の雷」も。MPが切れると弱い。火花小鬼でMPを減らそう。',
+  priest: '僧侶 → MPを使って仲間を回復する。火花小鬼でMPを減らせば回復できない。列の後ろもねらおう。',
+  scout: '斥候 → 足が速く「気配さがし」で宝箱の方向がわかる。体は弱いので数で囲もう。',
+  tank: '重装 → 物防が最高で、小物の物理はほぼ効かない。魔防は最低。サビ電灯・火花小鬼の魔法で！',
+  boss: 'ボス → 足止めしても少しずつ押し進んでくる。雷やドローンはMPを使うので、火花小鬼も効く。担当のスキルで一気に！',
 };
+// [v2.4] ひよっこのステータス表示
+const SKILL_TX = { spin: 'まわりのサビ全部に攻撃', bolt: 'まっすぐ並んだサビをつらぬく雷', heal: '仲間のHPを回復', sense: '宝箱の方向がわかる', guard: 'しばらく物防が大きく上がる' };
+function foeStatsHTML(it) {
+  const sk = it.skill;
+  return `<span class="lvb">Lv${it.lv || 1}</span> HP ${Math.max(0, it.hp)}/${it.maxHp}　MP ${it.mp}/${it.maxMp}<br>` +
+    `攻撃 ${Math.round(it.atk)}${it.magic ? '（魔法）' : ''}　物防 ${it.pdef}${it.guardT > 0 ? `<b>+${sk.add}</b>` : ''}　魔防 ${it.mdef}　はやさ ${Math.round(60 / it.moveTicks)}` +
+    (sk ? `<br>スキル：<b>${sk.name}</b>（MP${sk.mp}）${SKILL_TX[sk.id] || ''}` : '');
+}
 // ボス登場カットインの一言
 const BOSS_SUB = { sora: 'ボス登場！ 宝箱の場所を知っている', lionex: 'ボス登場！ 雷をあやつる獅子' };
 
@@ -598,7 +608,7 @@ function updateHud() {
     const html = its.slice(0, 8).map(it => {
       const col = it.isBoss ? '#f0c040' : P.classes[it.cls].color, hp = Math.max(0, Math.round(100 * it.hp / it.maxHp));
       const ci = R.uiIconURL('cls_' + it.cls);   // [v2.3] 職業バッジの画像
-      return `<span class="foe${it.isBoss ? ' boss' : ''}${it.state === 'grab' || it.state === 'carry' ? ' grab' : ''}">${ci ? `<i class="ci" style="background-image:url(${ci});border-color:${col}"></i>` : `<i style="background:${col}"></i>`}${it.name}<b class="hpn" style="color:${hp > 50 ? '#7dff8a' : hp > 25 ? '#ffd24a' : '#ff6a5a'}">♥${Math.max(0, Math.ceil(it.hp))}</b></span>`;
+      return `<span class="foe${it.isBoss ? ' boss' : ''}${it.state === 'grab' || it.state === 'carry' ? ' grab' : ''}">${ci ? `<i class="ci" style="background-image:url(${ci});border-color:${col}"></i>` : `<i style="background:${col}"></i>`}${it.name}<small class="lvn">Lv${it.lv || 1}</small><b class="hpn" style="color:${hp > 50 ? '#7dff8a' : hp > 25 ? '#ffd24a' : '#ff6a5a'}">♥${Math.max(0, Math.ceil(it.hp))}</b></span>`;
     }).join('') + (its.length > 8 ? `<span class="foe">ほか${its.length - 8}人</span>` : '');
     setText('hudFoes', html);
   }
@@ -1188,7 +1198,7 @@ function renderSheet() {
       const k = C.previewDig(g, gx, gy);
       if (k) R.drawMonster(x, k, 56, 56, 80, { kind: k, body: { iron: g.iron[i], charge: g.charge[i] }, dir: 1, id: 1, state: 'normal' }, now);
       const cd = C.canDig(g, gx, gy);
-      const vein = !!k && P.monsters[k].tier >= 2;
+      const vein = !!k && P.monsters[k].tier >= 3;   // [v2.4] 鉱脈＝3段目
       html = `<div class="t">${vein ? '鉱脈（大きな結晶）' : '壁'}</div>鉄分 <b style="color:#ffb35a">${g.iron[i]}</b> ／ 電力 <b style="color:#8fe6ff">${g.charge[i]}</b><br>` +
         (k ? `→ <b>${P.monsters[k].name}</b>が生まれそう！` : '→ 何も生まれない') +
         (save.settings.careful && cd.ok ? `<br><span class="again">もう一度タップで壊す（ハンマー ${cd.cost}）</span>` : '');
@@ -1202,17 +1212,17 @@ function renderSheet() {
     if (m) {
       R.drawMonster(x, m.kind, 56, 56, 80, m, now);
       const d = P.monsters[m.kind];
-      const st = m.state === 'egg' ? 'たまご' : m.state === 'pupa' ? (m.evolveTo === 'golem' ? '充電中（進化中）' : 'サナギ（進化中）') : 'げんき';
-      const mlv = g.um && g.um[m.kind] ? g.um[m.kind].lv : 1;
-      html = `<div class="t">${d.name} <span class="lvb">Lv${mlv}</span></div>HP ${Math.max(0, m.hp)}/${m.maxHp}　攻撃 ${f1(d.atk * (g.um ? g.um[m.kind].atk : 1))}　` + (d.hunger ? `　まんぷく ${m.satiety}` : '') + `　${(m.age / 10) | 0}秒<br>` +
+      const st = m.state === 'egg' ? (m.kind === 'tokage' ? 'たまご（巣の中）' : 'たまご') : m.state === 'pupa' ? (m.evolveTo === m.kind ? 'サナギ（成虫になる）' : 'サナギ（進化中）') : m.state === 'sprout' ? 'サビの芽（動けない）' : m.form ? '成虫' : m.kind === 'nejimushi' ? '幼虫' : 'げんき';
+      const mlv = g.um && g.um[m.kind] ? g.um[m.kind].lv : 1, mdf = C.monDef(P, m);
+      html = `<div class="t">${d.name} <span class="lvb">Lv${mlv}</span></div>HP ${Math.max(0, m.hp)}/${m.maxHp}　攻撃 ${f1(C.monAtkBase(P, m) * (g.um ? g.um[m.kind].atk : 1))}${d.magic ? '（魔法）' : '（物理）'}` + (mdf ? `　物防 ${mdf}` : '') + (d.hunger ? `　まんぷく ${m.satiety}` : '') + `　${(m.age / 10) | 0}秒<br>` +
         `状態：${st}　体の鉄${m.body.iron}/電${m.body.charge}<br><small>${KIND_TX[m.kind]}</small>`;
     } else if (it) {
       x.drawImage(R.headIcon(it.cid, 96), 8, 8, 96, 96);
       const cl = P.classes[it.cls];
       const tr = Object.keys(it.traits).map(k => TRAIT_TX[k] || k).join('、');
       const ci = R.uiIconURL('cls_' + it.cls);
-      html = `<div class="t">${it.name} ${ci ? `<span class="uic clsic" style="background-image:url(${ci})"></span>` : ''}<small style="color:${it.isBoss ? '#ff6a6a' : cl.color}">【${cl.label}】</small>${it.cid === 'sora' ? '<br><small>宝箱の場所を知っている大物</small>' : ''}</div>HP ${Math.max(0, it.hp)}/${it.maxHp}　攻撃 ${Math.round(it.atk)}` + (it.def ? `　守り ${it.def}` : '') +
-        `<br>状態：${it.state === 'chase' && it.callT > 0 && !it.saw ? `仲間に聞いた宝箱の場所へ（あと${Math.ceil(it.callT / 10)}秒）` : STATE_TX[it.state]}` + (it.stamina > 0 ? `　やる気 ${Math.ceil(it.stamina / 10)}秒` : '') +
+      html = `<div class="t">${it.name} ${ci ? `<span class="uic clsic" style="background-image:url(${ci})"></span>` : ''}<small style="color:${it.isBoss ? '#ff6a6a' : cl.color}">【${cl.label}】</small>${it.cid === 'sora' ? '<br><small>宝箱の場所を知っている大物</small>' : ''}</div>${foeStatsHTML(it)}` +
+        `<br>状態：${it.stunT > 0 ? 'しびれて動けない！　' : ''}${it.state === 'chase' && it.callT > 0 && !it.saw ? `仲間に聞いた宝箱の場所へ（あと${Math.ceil(it.callT / 10)}秒）` : STATE_TX[it.state]}` + (it.stamina > 0 ? `　やる気 ${Math.ceil(it.stamina / 10)}秒` : '') +
         (C.fatigueMul(g, it) < 1 ? `<br>つかれ：攻撃 ×${C.fatigueMul(g, it).toFixed(2)}（${it.steps}マス歩いた）` : '') + (tr ? `<br><small>特性：${tr}</small>` : '');
     } else { hideSheet(); return; }
   }
@@ -1383,7 +1393,7 @@ let howIdx = 0, howFrom = 'title';
 function monCanvas(kind, state) {
   const c = document.createElement('canvas'); c.width = c.height = 104;
   const x = c.getContext('2d');
-  R.drawMonster(x, kind, 52, 54, 74, { kind, body: { iron: 5, charge: 5 }, dir: 1, id: 3, state: state || 'normal', evolveTo: kind === 'lamp' ? 'golem' : 'tokage', stateTicks: 60 }, 500);
+  R.drawMonster(x, kind, 52, 54, 74, { kind, body: { iron: 5, charge: 5 }, dir: 1, id: 3, state: state || 'normal', evolveTo: kind, stateTicks: 60 }, 500);
   return c;
 }
 function buildHowto() {
@@ -1410,7 +1420,8 @@ function buildHowto() {
       if (ok) gem.remove();
       else { tc.remove(); R.drawGem(gem.getContext('2d'), 32, 32, 22, 'nejimushi'); }
     }
-    const rows = [['sabigoro', `鉄分 ${D.t1}〜${D.t2 - 1}`], ['nejimushi', `鉄分 ${D.t2}以上`], ['hibana', `電力 ${D.t1}〜${D.t2 - 1}`], ['lamp', `電力 ${D.t2}以上`]];
+    const rows = [['sabigoro', `鉄分 ${D.t1}〜${D.t2 - 1}`], ['nejimushi', `鉄分 ${D.t2}〜${D.t3.iron - 1}`], ['tokage', `鉄の鉱脈（鉄分 ${D.t3.iron}）`],
+      ['hibana', `電力 ${D.t1}〜${D.t2 - 1}`], ['lamp', `電力 ${D.t2}〜${D.t3.charge - 1}`], ['golem', `電気の鉱脈（電力 ${D.t3.charge}）`]];
     for (const [k, t] of rows) { const r = document.createElement('div'); r.className = 'mrow'; r.appendChild(monCanvas(k)); r.insertAdjacentHTML('beforeend', `<div><b>${P.monsters[k].name}</b>　${t}<br>${KIND_TX[k]}</div>`); d.appendChild(r); }
     d.insertAdjacentHTML('beforeend', '<p>鉄分も電力も多い壁（混合鉱脈）は、<b>多いほう</b>のサビが生まれる（同じなら鉄）。</p><p>長押しすると、何が生まれそうか見られるよ。「養分」ボタンで数字も見える。浅いところは鉄、深いところは電気が多い。</p>');
     pages.push(d);
@@ -1432,14 +1443,19 @@ function buildHowto() {
     node('nejimushi', 170, 355); node('lamp', 510, 355);
     node('tokage', 170, 560); node('golem', 510, 560);
     arrow(170, 76, 170, 96, '#e08a2c'); arrow(510, 76, 510, 96, '#2aa6dc');
-    label('吸って育つ', 154, 92, '#ffb35a', 'right'); label('吸って分裂', 526, 92, '#8fe6ff');
+    label('吸って運ぶ', 154, 92, '#ffb35a', 'right'); label('吸って運ぶ', 526, 92, '#8fe6ff');
+    // [v2.4] 食べる矢印（食べられる → 食べる）
     arrow(170, 240, 170, 298, '#ffe08a'); arrow(510, 240, 510, 298, '#ffe08a');
     label('食べられる', 154, 276, '#ffe08a', 'right'); label('食べられる', 526, 276, '#ffe08a');
-    arrow(170, 444, 170, 504, '#7dff9a'); arrow(510, 444, 510, 504, '#7dff9a');
-    label(`${P.monsters.nejimushi.evolve.eatenTotal}匹食べて進化`, 154, 482, '#7dff9a', 'right'); label(`${P.monsters.lamp.evolve.eatenTotal}匹食べて進化`, 526, 482, '#7dff9a');
-    arrow(450, 395, 238, 530, '#ff9a7a');
-    label('サビ犬のごはん', 250, 415, '#ff9a7a', 'left');
-    d.insertAdjacentHTML('beforeend', '<p>サビは年をとったり、おなかがすいたり、戦ったりすると「部品にもどった」。そのとき体の養分を まわりの壁に返す。<b>その壁を壊すと、また生まれる！</b>（循環）</p><p>火花小鬼が増えすぎると壁の電力が減って、サビゴーレムがおなかをすかせる。バランスが大事。</p>');
+    arrow(170, 444, 170, 504, '#ffe08a'); label('食べられる', 154, 482, '#ffe08a', 'right');
+    arrow(236, 380, 446, 380, '#ffe08a'); label('電灯も食べる', 341, 368, '#ffe08a', 'center');
+    arrow(232, 556, 452, 556, '#ff9a7a'); arrow(510, 444, 510, 504, '#ff9a7a');
+    label('ゴーレムのごはん', 341, 544, '#ff9a7a', 'center'); label('食べられる', 526, 482, '#ff9a7a');
+    x.setLineDash([8, 6]); arrow(214, 512, 214, 420, '#7dff9a'); x.setLineDash([]);
+    label('卵を食べる', 226, 470, '#7dff9a');
+    label('幼虫→成虫', 116, 362, '#c9d2de', 'right');
+    d.insertAdjacentHTML('beforeend', `<div class="goalbox"><b>ふえ方</b>：${MN('sabigoro')}・${MN('hibana')}は体に養分がたまると<b>分裂</b>。${MN('nejimushi')}は<b>成虫</b>が卵を産む。${MN('tokage')}は<b>巣</b>（広い部屋か行き止まり）でだけ卵を産む。${MN('lamp')}は<b>電力</b>がたまると増える。${MN('golem')}は弱ると<b>卵</b>を産んで倒れる。</div>`);
+    d.insertAdjacentHTML('beforeend', '<p>サビは年をとったり、おなかがすいたり、戦ったりすると「部品にもどった」。そのとき体の養分を まわりの壁に返す。<b>その壁を壊すと、また生まれる！</b>（循環）</p><p>サビ犬が増えすぎるとボルトワームを食べつくして、サビ犬もおなかをすかせる。ボルトワームはサビ犬の卵を食べて数をおさえる。バランスが大事。</p>');
     pages.push(d);
   }
   // 3 ひよっこ
@@ -1452,6 +1468,13 @@ function buildHowto() {
       d.insertAdjacentHTML('beforeend', `<div class="crow"><div class="badge" style="border-color:${cls === 'boss' ? '#e02020' : cl.color};background-image:url(img/${ex[cls]}.webp)"><canvas class="cb" width="44" height="44" data-cls="${cls}"></canvas></div><div><b style="color:${cl.color}">${cl.label}</b><br>${CLASS_HINT[cls].split('→')[1]}</div></div>`);
     }
     const IC = P.intruderCommon;
+    {
+      const CL5 = ['warrior', 'mage', 'priest', 'scout', 'tank'];
+      const rowH = (c) => { const k = P.classes[c]; return `<tr><td style="color:${k.color}">${k.label}</td><td>${k.hp}</td><td>${k.mp}</td><td>${k.atk}${k.magic ? '魔' : ''}</td><td>${k.pdef}</td><td>${k.mdef}</td><td>${Math.round(60 / k.moveTicks)}</td><td>${k.skill.name}</td></tr>`; };
+      d.insertAdjacentHTML('beforeend', `<div class="goalbox"><b>ステータス</b>：ひよっこは <b>HP・MP・攻撃・物防・魔防・はやさ</b> と、MPを使う<b>スキル</b>を持つ。<b>ダメージ ＝ 攻撃 − 防御</b>（物理は物防、魔法は魔防。最低1）。ステージが進むと<b>LV</b>が上がって強くなる（名前の横の「Lv」）。</div>` +
+        `<table class="stt"><tr><th></th><th>HP</th><th>MP</th><th>攻撃</th><th>物防</th><th>魔防</th><th>はやさ</th><th>スキル</th></tr>${CL5.map(rowH).join('')}</table>` +
+        `<p><small>LV1の値。サビの攻撃：${['sabigoro', 'nejimushi', 'tokage', 'golem'].map(MN).join('・')}は<b>物理</b>、${MN('hibana')}・${MN('lamp')}は<b>魔法</b>。重装には電気系、魔法使い・僧侶には${MN('hibana')}、剣士には数と${MN('tokage')}の巣。</small></p>`);
+    }
     const FT = IC.fatigue, BM = IC.bossMarch, CL = P.chars.mouse.traits.call;
     const ST = IC.straight;
     if (ST && ST.on) d.insertAdjacentHTML('beforeend', `<div class="goalbox"><b>ひよっこは突き当たりまで まっすぐ進む！</b> 分かれ道でも曲がらず、行き止まりに着いてから向きを変える（まだ行っていない道を選ぶ）。→ <b>曲がり角や行き止まりの作り方がカギ</b>。サビも突き当たりまでまっすぐ歩くよ。</div>`);
@@ -1666,6 +1689,7 @@ function boot() {
   R.loadImages(R.FOE_IDS, () => { const i = howIdx; buildHowto(); howGo(i); });
   // [tile] 地形のタイル画像。読めたら盤面（Renderer が自分で描き直す）と遊び方の見本を描き直す。欠けたら図形のまま
   R.loadTiles(() => { const i = howIdx; buildHowto(); howGo(i); });
+  R.loadFx();   // [v2.4] 戦闘エフェクト（img/fx）。読めなければ今までの Canvas の絵
   R.loadUiIcons(() => { applyIcons(); const i = howIdx; buildHowto(); howGo(i); });   // [v2.3] UIアイコン（img/ui）。読めなければ今の SVG/Canvas の絵のまま
   R.loadImages(ids, () => {
     if (AUTO) {
@@ -1695,6 +1719,7 @@ function boot() {
     get camp() { return camp; }, get campMode() { return campMode; }, get holding() { return holding; }, get mconf() { return mconf ? { why: mconf.why, moving: mconf.moving } : null; },
     get talk() { return talkQ ? { i: talkQ.i, n: talkQ.lines.length, who: talkQ.lines[talkQ.i][0] } : null; }, talkNext, talkEnd, STORY, FOUNDER, showEnding,
     get rend() { return rend; }, newCampaign, continueCampaign, hooks: HOOKS, get running() { return running; },
+    openSheet, hideSheet, howGo,   // [v2.4] 情報シート・遊び方のテスト用
     setAI(name) { ai = name ? A.create(name, g) : null; },
     runTicks(n) { for (let i = 0; i < n && g && (g.status === 'prep' || g.status === 'invasion'); i++) { if (ai && g.tick % 10 === 0) ai.think(g); C.step(g); if (g.events.length > 1500) handleEvents(performance.now()); if (g.upgDue > 0) { endlessUpgrade(); break; } } handleEvents(performance.now()); },
     get upState() { return up ? { left: upLeft(), spent: up.u.spent - up.start.spent, u: JSON.parse(JSON.stringify(up.u)), tab: up.tab } : null; },
