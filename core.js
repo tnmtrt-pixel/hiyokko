@@ -79,16 +79,17 @@ const PARAMS = {
       // [v2.5] 原作のコケの一生：移動→吸う（最大3）と吐く（1を残して全部）を交互に、1歩ごとに弱り、吸うと回復。
       //   弱って（HP≤2）養分2以上ならその場で「サビのつぼみ」（5×5から集める）→ 養分8で「サビの花」（7×7から集め、胞子でしびれ）
       //   → 花は吸うほど弱り、枯れると集めた養分に応じて新しいサビスライムを最大5匹生む（壁を壊さなくても増える）
-      moss:{ absorbMax:3, keep:1, healPerAbsorb:3, hpMax:21, moveLoss:1, moveLoss2Chance:0.5,   // [v3.0] 原作どおり、1マスの移動で体力が1〜2減る（弱るとつぼみ）。体力上限21
+      moss:{ absorbMax:3, keep:1, healPerAbsorb:1,   // [v2.7.2] 3→1：吸っても回復しすぎず、ちゃんと弱ってつぼみになる
+        hpMax:21, moveLoss:1, moveLoss2Chance:0.5,   // [v3.0] 原作どおり、1マスの移動で体力が1〜2減る（弱るとつぼみ）。体力上限21
         budAt:{ bodyMin:2, hpMax:2 },
         bud:{ hp:8, hpMax:10, reach:2, every:20, flowerAt:8, starveEvery:60, fromMax:10 },   // [v2.7] つぼみは弱った体力（0〜2）のまま。吸うと1回復、上限10   // fromMax：養分11以上の壁からは吸わない
-        flower:{ hp:18, hpMax:21, reach:3, every:25, maxBody:11, atk:9, range:3, atkCd:30, stun:12, spawnMax:5, perChild:2, fromMax:10 } } },   // [v2.7] 花は発生18・上限21。胞子の回数制限はなし（原作）
+        flower:{ hp:18, hpMax:21, reach:3, every:25, maxBody:11, atk:9, range:3, atkCd:30, stun:12, spawnMax:8, perChild:1, fromMax:10 } } },   // [v2.7.2] 枯れると養分1につき1匹（最大8）   // [v2.7] 花は発生18・上限21。胞子の回数制限はなし（原作）
     // ボルトワーム：幼虫→（eatenTotal 食べる）→サナギ→成虫（adult：大きく強い・中堅の壁役）。成虫だけが卵を産む。
     //   食べる：サビスライム（芽も）と、サビ犬の卵（eatsEgg）
     nejimushi:{ name:'ボルトワーム', line:'iron', tier:2,
-      hp:23,  atk:20, atkCd:10, range:1, moveTicks:5,  life:1600, cap:27, hpMax:64, eatHeal:8,   // [v2.7] 上限64。食べると少し回復
-      hunger:{ start:60, ticks:6, starveTicks:10 }, aggro:3,
-      eats:{ sabigoro:40 }, eatsEgg:{ tokage:60, golem:60 }, eatsPhero:true,   // [v2.7] 幼虫はゴーレムの卵も食べる。フェロモンも食べる
+      hp:23,  atk:20, atkCd:10, range:1, moveTicks:5,  life:1600, cap:27, hpMax:64,   // [v2.7] 上限64  [v2.7.2] 食べての回復はなし
+      hunger:{ start:60, ticks:12, starveTicks:10 }, aggro:3,   // [v2.7.2] おなかがすく速さ 6→12（食べすぎ対策）
+      eats:{ sabigoro:60 }, eatsEgg:{ tokage:60, golem:60 }, eatsPhero:true,   // [v2.7] 幼虫はゴーレムの卵も食べる。フェロモンも食べる
       adult:{ hp:37, hpMax:76, atk:26, pdef:3, mres:0.5, moveTicks:6, size:1.25 },   // [v2.5] 成虫は魔法に強い（魔法のダメージ×mres）
       evolve:{ to:'nejimushi', eatenTotal:0, ageAtLeast:0, pupaTicks:100, pupaHp:44 },
       // [v2.5] 原作のムシ類：養分（鉄分）が pupaBody 以上・体力が一定以上で、上下左右のうち2マスが壁の場所（一本道）でサナギに。
@@ -1745,7 +1746,7 @@ function mossUpdate(g, m, d) {
   }
   // 弱ったら、その場でつぼみに
   if (m.body.iron >= M.budAt.bodyMin && m.hp > 0 && m.hp <= M.budAt.hpMax) {
-    m.state = 'bud'; m.hp = Math.max(1, m.hp); m.maxHp = M.bud.hpMax || M.bud.hp;   // [v2.7] 体力はそのまま m.actT = 0; m.starveT = 0;
+    m.state = 'bud'; if (M.bud.keepHp === false) { m.hp = M.bud.hp; m.maxHp = M.bud.hp; } else { m.hp = Math.max(1, m.hp); m.maxHp = M.bud.hpMax || M.bud.hp; }   // [v2.7] 体力はそのまま m.actT = 0; m.starveT = 0;
     ev(g, { type: 'bud', id: m.id, kind: m.kind, x: m.x, y: m.y });
     return true;
   }
