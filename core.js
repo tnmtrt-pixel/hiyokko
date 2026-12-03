@@ -1789,11 +1789,11 @@ function isPrey(d, o, m) {
   if (d.bug && m) {   // [v2.5] ムシ類
     if (o === m) return false;
     if (m.form) {   // 成虫：コケ（芽・つぼみ）を食べ、花と卵は食べない。空腹に耐えられないと幼虫も
-      if (o.kind === 'sabigoro' && o.state === 'normal') return true;   // 芽・つぼみ・花は食べない（依頼者の指示）
+      if (o.kind === 'sabigoro' && (o.state === 'normal' || o.state === 'bud' || o.state === 'flower')) return true;   // [v2.7.4] 原作：成虫はコケ・つぼみ・花を食べる（芽は食べない）
       return o.kind === 'nejimushi' && o.state === 'normal' && !o.form && m.satiety < d.bug.starveEatLarva;
     }
     if (o.state === 'egg') return !!(d.eatsEgg && d.eatsEgg[o.kind]);
-    return o.kind === 'sabigoro' && o.state === 'normal';   // 幼虫も芽・つぼみは食べない（依頼者の指示）
+    return o.kind === 'sabigoro' && (o.state === 'normal' || o.state === 'bud');   // [v2.7.4] 原作：幼虫はコケ・つぼみを食べる（花・芽は食べない）
   }
   if (o.state === 'egg') return !!(d.eatsEgg && d.eatsEgg[o.kind]);
   return (o.state === 'normal' || o.state === 'sprout' || o.state === 'bud') && !!d.eats[o.kind];
