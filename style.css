@@ -492,13 +492,15 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 
 /* ---------- [pt] 縦画面（基本）：HUD は2段（2段目のひよっこ一覧は横スクロール）、盤面を最大に、操作ボタンは下端に横一列 ---------- */
 @media (orientation: portrait) {
-  .hud { flex-wrap: wrap; height: auto; min-height: calc(var(--sat) + 30px); padding: calc(var(--sat) + 3px) calc(var(--sar) + 8px) 4px calc(var(--sal) + 8px); column-gap: 8px; row-gap: 3px; }
+  .hud { flex-wrap: wrap; align-content: flex-start; height: calc(var(--sat) + 58px); min-height: 0; flex: none; box-sizing: border-box; padding: calc(var(--sat) + 3px) calc(var(--sar) + 8px) 4px calc(var(--sal) + 8px); column-gap: 8px; row-gap: 3px; overflow: hidden; }   /* [v2.7.10] 高さ固定（2段目はいつも空けておく）＝盤面が動かない */
+  .hud .sname, .hud .phase, .hud .pop { height: 24px; line-height: 24px; }
   .hud .sname { max-width: 46%; font-size: 13px; }
   .hud .phase { flex: 1 1 auto; min-width: 0; text-overflow: ellipsis; font-size: 12.5px; }
   .hud .phase .tag { margin-right: 4px; }
   .hud .foes { order: 5; flex-basis: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; touch-action: pan-x; -webkit-overflow-scrolling: touch; }
   .hud .foes::-webkit-scrollbar { display: none; }
-  .hud .foes:empty { display: none; }
+  .hud .foes { height: 24px; align-items: center; }
+  .hud .foes:empty::before { content: 'ひよっこ：まだ来ていない'; font-size: 11.5px; opacity: .45; }
   .gbody { flex-direction: column; }
   .field { margin-left: 0; }
   .field .power { bottom: 8px; font-size: 22px; }
