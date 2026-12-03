@@ -88,7 +88,7 @@ const PARAMS = {
     // ボルトワーム：幼虫→（eatenTotal 食べる）→サナギ→成虫（adult：大きく強い・中堅の壁役）。成虫だけが卵を産む。
     //   食べる：サビスライム（芽も）と、サビ犬の卵（eatsEgg）
     nejimushi:{ name:'ボルトワーム', line:'iron', tier:2,
-      hp:23,  atk:20, atkCd:10, range:1, moveTicks:5,  life:1600, cap:27, hpMax:64,   // [v2.7] 上限64  [v2.7.2] 食べての回復はなし
+      hp:23,  atk:20, atkCd:10, range:1, moveTicks:5,  life:1600, cap:27, hpMax:64, timeDecay:true,   // [v2.7] 上限64  [v2.7.2] 食べての回復はなし
       hunger:{ start:60, ticks:12, starveTicks:10 }, aggro:3,   // [v2.7.2] おなかがすく速さ 6→12（食べすぎ対策）
       eats:{ sabigoro:60 }, eatsEgg:{ tokage:60, golem:60 }, eatsPhero:true,   // [v2.7] 幼虫はゴーレムの卵も食べる。フェロモンも食べる
       adult:{ hp:37, hpMax:76, atk:26, pdef:3, mres:0.5, moveTicks:6, size:1.25 },   // [v2.5] 成虫は魔法に強い（魔法のダメージ×mres）
@@ -102,18 +102,18 @@ const PARAMS = {
     //   巣（nest）：気に入った広さ（まわり3×3の通路が room 以上の部屋、または行き止まり）でだけ卵を産む。巣の場所が無いと増えない。
     //   ひよっこを見つける（aggro マス以内）と足が速くなる（dashMul）
     tokage:   { name:'サビ犬', line:'iron', tier:3,
-      hp:160, atk:36, pdef:3, atkCd:12, range:1, moveTicks:6,  life:2400, cap:13, hpMax:240, eatHeal:30,
+      hp:160, atk:36, pdef:3, atkCd:12, range:1, moveTicks:6,  life:2400, cap:13, hpMax:240, eatHeal:30, timeDecay:true,
       hunger:{ start:70, ticks:8, starveTicks:10 }, aggro:5, dashMul:0.5,
       eats:{ nejimushi:50 },
       // [v2.5] 原作のトカゲ：2×3以上の空間に巣を作る（養分を使う、消える）。養分と体力があれば巣で20秒かけて産卵（その間は動かない・年をとらない）。
       //   子の鉄分＝親の電力と同じ（親の電力は減らない）。親の電力が0なら子は鉄分0・電力1。孵化18秒。宝箱のある巣では産まない。1歩でたまに体力-1
       nest:{ w:2, h:3, search:10, stay:4 },
-      lizard:{ nestCost:14, nestHp:2, layCost:12, layHp:40, layTicks:200, hpAtLeast:0.5, moveLossChance:1.0 },
+      lizard:{ nestCost:14, nestHp:2, layCost:12, layHp:40, layTicks:200, hpAtLeast:0.5, moveLossChance:0 },   // [v2.7.8] 歩いて減るのはやめ、時間で減る（原作）
       breed:{ nest:true, satietyAtLeast:0, eatenSince:0, eggTicks:180, eggHp:10, satietyCost:0 } },
     // 火花小鬼（電気の運び屋）：壁の電力を吸い（absorb）、運んで吐き出し（deposit）、たまると分裂。
     //   攻撃（魔法）でひよっこの MP を drainMp 減らす（魔法使い・僧侶に強い）
     hibana:   { name:'火花小鬼', line:'charge', tier:1,
-      hp:10,  atk:10, magic:true, drainMp:2, atkCd:10, range:1, moveTicks:3,  life:600,  cap:33,
+      hp:10,  atk:10, magic:true, drainMp:2, atkCd:10, range:1, moveTicks:3,  life:600,  cap:33, timeDecay:true,
       hunger:null, aggro:0,
       // [v2.5] 原作のエレメント：魔分（電力）版のコケ。吸う（最大3）と吐く（1を残して全部）を交互に。吸うと体力回復。
       //   体力 splitHp 以上で分裂（体力−splitCost、電力は親子とも1＝電力の総量が増える）。攻撃でMP−2、体に電力＋2、ひよっこのそばの土（最大2マス）に電力＋1
@@ -122,7 +122,7 @@ const PARAMS = {
     //   火花小鬼・ボルトワームを食べる。体の電力が breed.chargeAtLeast たまると卵を産む（増える）。
     //   体の鉄分が flicker.ironAtLeast 以上だと「ちらつき光」：となりのひよっこを ticks のあいだ動けなくする（cd ごと）
     lamp:     { name:'サビ電灯', line:'charge', tier:2,
-      hp:80,  atk:26, magic:true, atkCd:14, range:9, moveTicks:5,  life:1500, cap:22, hpMax:180, eatHeal:20, missChance:0.3,   // [v2.7] ときどき1マスずれた所に撃つ
+      hp:80,  atk:26, magic:true, atkCd:14, range:9, moveTicks:5,  life:1500, cap:22, hpMax:180, eatHeal:20, missChance:0.3, timeDecay:true,   // [v2.7] ときどき1マスずれた所に撃つ
       hunger:{ start:60, ticks:7, starveTicks:10 }, aggro:0,
       eats:{ hibana:35, nejimushi:45 },
       // [v2.5] 原作のリリス：直線9マス先まで敵を見つけて魔弾。角では必ず曲がる。電力 split.at 以上で分裂（電力−split.cost）。
@@ -139,7 +139,7 @@ const PARAMS = {
       //   かみつき（物理・となり）と火炎（魔法・横一列の2〜fireRange マス。目の前のサビも燃やす）。なんでも食べるが回復は少ない。
       //   体力は放っておいても少しずつ減る。一定以下になると卵を産んで倒れる（数は増えない）。卵になるとき養分の半分を土に出し、半分を卵が持つ。
       //   卵の体力：自然に弱って産んだ＝eggHpNatural、ひよっこにやられて産んだ＝eggHp
-      horiz:true, eatsAll:true, eats:{}, eatHeal:14, decayEvery:13,
+      horiz:true, eatsAll:true, eats:{}, eatHeal:14, decayEvery:6,   // [v2.7.8] 13→6：寿命で倒れるのをやめ、自然に弱って卵を産む（原作）
       fire:{ range:4, atkMul:0.67, cd:30, burnMonsters:true },
       layEgg:{ hpBelow:0.3, eggTicks:120, eggHp:500, eggHpNatural:4, hurtBonus:true, boostPer:0.007, boostMax:1.6 } },
   },
@@ -1418,7 +1418,15 @@ function monsterUpdate(g, m) {
   // 年齢・空腹
   m.age++;
   if (m.laying) m.age--;   // [v2.5] 産卵中は年をとらない
-  if (m.age >= (m.life || d.life)) { m.hp = 0; m.cause = 'age'; return; }
+  // [v2.7.8] 原作どおり：サビスライム以外は「寿命で急に倒れる」のではなく、時間とともに体力が少しずつ減る（食べる・吸うと回復）
+  //   減る速さ＝寿命 ÷ 生まれたときの体力 ごとに1。産卵中・サナギ・卵は減らない。ゴーレムは decayEvery で減って卵を産む
+  if (d.timeDecay) {
+    if (!m.laying) {
+      const iv = Math.max(1, Math.round((m.life || d.life) / d.hp));
+      m.tdT = (m.tdT || 0) + 1; if (m.tdT >= iv) { m.tdT = 0; m.hp--; m.lastDmgBy = 'natural'; if (m.hp <= 0) { m.hp = 0; m.cause = 'age'; return; } }
+    }
+  } else if (d.decayEvery) { /* ゴーレム：下の decayEvery で減る */ }
+  else if (m.age >= (m.life || d.life)) { m.hp = 0; m.cause = 'age'; return; }
   if (d.hunger) {
     if (++m.hungerT >= d.hunger.ticks) { m.hungerT = 0; if (m.satiety > 0) m.satiety--; }
     if (m.satiety <= 0) { if (++m.starveT >= d.hunger.starveTicks) { m.starveT = 0; m.hp--; if (m.hp <= 0) { m.cause = 'starve'; return; } } }
@@ -1521,7 +1529,8 @@ function monsterUpdate(g, m) {
     }
   }
   // [v2.5] ドラゴン（サビゴーレム）：放っておくと少しずつ弱る／火炎（横一列）
-  if (d.decayEvery && ++m.decayT >= d.decayEvery) { m.decayT = 0; m.hp -= 1; m.lastDmgBy = 'natural'; layEggCheck(g, m); if (m.hp <= 0 || m.state !== 'normal') return; }
+  if (d.decayEvery && (m.decayT = (m.decayT || 0) + 1) >= d.decayEvery) {   // [v2.7.8] 初期化もれで減っていなかったのを修正
+    m.decayT = 0; m.hp -= 1; m.lastDmgBy = 'natural'; layEggCheck(g, m); if (m.hp <= 0 || m.state !== 'normal') return; }
   if (d.fire) {
     if (m.fireT > 0) m.fireT--;
     if (m.fireT <= 0) {
