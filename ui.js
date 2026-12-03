@@ -112,10 +112,10 @@ const PM = P.monsters;
 const KIND_TX = {
   sabigoro: `壁を壊すとすぐ生まれる。まわりの壁から鉄分を吸い、歩いた先の壁に吐き出して<b>鉄分を運ぶ</b>（吸う・吐くを交互に）。1歩ごとに少し弱り、弱ると<b>つぼみ</b>→養分${PM.sabigoro.moss.bud.flowerAt}で<b>花</b>（胞子でしびれさせる）→枯れると吸った養分1につき1匹（最大${PM.sabigoro.moss.flower.spawnMax}匹）生む。${MN('nejimushi')}のごはん。`,
   nejimushi: `${MN('sabigoro')}（つぼみも。<b>成虫は花も</b>食べる）と${MN('tokage')}・${MN('golem')}の卵、${MN('lamp')}のフェロモンを食べる。鉄分が${PM.nejimushi.bug.pupaBody}以上たまり体力があると、<b>一本道</b>で<b>サナギ→成虫</b>（大きく強い・魔法に強い）。成虫は<b>幼虫を産む</b>（卵は食べない。おなかがすきすぎると幼虫を食べる）。ひよっこを倒すと体力全回復。物理。`,
-  tokage: `鉄の鉱脈から生まれる。${MN('nejimushi')}を食べる。<b>2×3マス以上の空間</b>に巣を作り（鉄分${PM.tokage.lizard.nestCost}）、鉄分${PM.tokage.lizard.layCost}と体力があれば巣で<b>${Math.round(PM.tokage.lizard.layTicks / 10)}秒かけて</b>卵を産む（宝箱のある所では産まない）。ひよっこを見つけると<b>足が速くなる</b>。物理・強い。`,
+  tokage: `鉄分17以上にたまった壁から生まれる（はじめは無い。サビが運んで・倒れてためる）。${MN('nejimushi')}を食べる。<b>2×3マス以上の空間</b>に巣を作り（鉄分${PM.tokage.lizard.nestCost}）、鉄分${PM.tokage.lizard.layCost}と体力があれば巣で<b>${Math.round(PM.tokage.lizard.layTicks / 10)}秒かけて</b>卵を産む（宝箱のある所では産まない）。ひよっこを見つけると<b>足が速くなる</b>。物理・強い。`,
   hibana: `電力版の${MN('sabigoro')}。壁の電力を吸う・吐くを交互にくり返し、吸うと体力回復。体力が${PM.hibana.element.splitHp}以上になると<b>分裂</b>。攻撃（魔法）でひよっこの<b>MPを減らし</b>、まわりの壁に電力をためる。${MN('lamp')}のごはん。`,
   lamp: `<b>まっすぐ${PM.lamp.range}マス先</b>のひよっこを見つけて雷（魔法）。体は弱い。角では必ず曲がる。${MN('hibana')}・${MN('nejimushi')}を食べる。電力が${PM.lamp.split.at}たまると<b>分裂</b>。鉄分${PM.lamp.pheromone.cost}で床に<b>ちらつき光</b>を置き、上を通ったひよっこを数秒止める（サビが通ると光が強くなる）。`,
-  golem: `電気の鉱脈から生まれる切り札。<b>横にしか動かず、横にしか攻撃しない</b>（上下から来られると弱い→横長の一本道がおすすめ）。となりにかみつき（物理）、横一列の2マス以上先へ<b>火炎</b>（魔法。目の前のサビも燃やす）。なんでも食べる。放っておくと少しずつ弱り、弱ると<b>卵を産んで倒れる</b>（養分の半分は土へ）。`,
+  golem: `電力17以上にたまった壁から生まれる切り札（はじめは無い）。<b>横にしか動かず、横にしか攻撃しない</b>（上下から来られると弱い→横長の一本道がおすすめ）。となりにかみつき（物理）、横一列の2マス以上先へ<b>火炎</b>（魔法。目の前のサビも燃やす）。なんでも食べる。放っておくと少しずつ弱り、弱ると<b>卵を産んで倒れる</b>（養分の半分は土へ）。`,
 };
 const CLASS_HINT = {
   warrior: '剣士 → HP・攻撃が高く「回転斬り」で群れをなぎ払う。魔防が低いのでサビ電灯の雷が効く。数とサビ犬の巣で。',
@@ -1757,6 +1757,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.7.6', date: '2026-12-03', items: [ 'はじめの壁の養分を<b>低い値（1〜3くらい）を全体にたくさん</b>に', '<b>はじめからサビ犬・サビゴーレムが生まれる壁はなし</b>。鉱脈はボルトワーム・サビ電灯まで。頂点はサビたちが養分をためて生まれる' ] },
   { ver: '2.7.5', date: '2026-12-03', items: [ '原作どおり<b>サビの芽をなくした</b>：壁を壊すとすぐサビスライムが生まれる', '図鑑に<b>サビのつぼみ・サビの花</b>を追加（芽の絵で見せ分け）' ] },
   { ver: '2.7.4', date: '2026-12-03', items: [ 'ボルトワームが<b>つぼみ</b>を食べるように（成虫は<b>花</b>も）。原作どおり' ] },
   { ver: '2.7.3', date: '2026-12-03', items: [ 'ボタン・ウィンドウ・会話・図鑑カードの枠を、<b>形に合った35種類の枠から自動でえらぶ</b>ように（横長・縦長でも引き伸ばされない）', '金色ボタンの光の線が引き伸ばされていたのを直した', '花の胞子でボルトワームが倒されないように（しびれさせて少し弱らせるだけ）' ] },
@@ -1888,7 +1889,7 @@ const MON_EXTRA = {
   egg: { name: 'サビの卵', icon: () => R.uiIconURL('egg_iron'), tx: `おなかいっぱいのサビが産む。しばらくすると生まれる。${MN('tokage')}は巣の中、${MN('golem')}は弱ると大きな卵を産む。${MN('nejimushi')}は${MN('tokage')}の卵を食べる。` },
   pupa: { name: 'サナギ', icon: () => R.uiIconURL('pupa'), tx: `${MN('nejimushi')}の幼虫が${PM.nejimushi.evolve.eatenTotal}匹食べるとサナギになり、やがて成虫（大きく強い）になる。` },
 };
-const HOW_TX = (() => { const D = P.dig; return { sabigoro: `鉄分 ${D.t1}〜${D.t2 - 1} の壁`, nejimushi: `鉄分 ${D.t2}〜${D.t3.iron - 1} の壁`, tokage: `鉄の鉱脈（鉄分 ${D.t3.iron} 以上・大きな結晶）`, hibana: `電力 ${D.t1}〜${D.t2 - 1} の壁`, lamp: `電力 ${D.t2}〜${D.t3.charge - 1} の壁`, golem: `電気の鉱脈（電力 ${D.t3.charge} 以上・まれ）` }; })();   // [v3.0] 原作の大きさ
+const HOW_TX = (() => { const D = P.dig; return { sabigoro: `鉄分 ${D.t1}〜${D.t2 - 1} の壁`, nejimushi: `鉄分 ${D.t2}〜${D.t3.iron - 1} の壁`, tokage: `鉄分 ${D.t3.iron} 以上にたまった壁`, hibana: `電力 ${D.t1}〜${D.t2 - 1} の壁`, lamp: `電力 ${D.t2}〜${D.t3.charge - 1} の壁`, golem: `電力 ${D.t3.charge} 以上にたまった壁` }; })();   // [v3.0] 原作の大きさ
 const GROW_TX = { sabigoro: 'つぼみ→花→枯れると増える', nejimushi: '一本道でサナギ→成虫が幼虫を産む', tokage: '2×3以上の空間に巣を作って卵', hibana: '体力が多くなると分裂', lamp: '電力がたまると分裂', golem: '弱ると卵を産んで倒れる（数は増えない）' };
 const ATK_TX = { sabigoro: '物理', nejimushi: '物理', tokage: '物理・見つけると速くなる', hibana: '魔法・MPを減らす', lamp: `魔法・まっすぐ${PM.lamp.range}マスの雷・ちらつき光`, golem: '物理・まわりをまとめて殴る' };
 let bookTab = 'foe';
