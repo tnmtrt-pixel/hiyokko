@@ -12,7 +12,7 @@
 <link rel="icon" href="img/icon.png">
 <link rel="apple-touch-icon" href="img/icon.png">
 <!-- 版番号（?v=）は ui.js の VERSION と合わせる（iPhone Safari が古い js/css を使い続けないように）。版を上げたら下の ASSET_V を1か所だけ書きかえる -->
-<script>window.ASSET_V = '2.5'; document.write('<link rel="stylesheet" href="style.css?v=' + window.ASSET_V + '">');</script>
+<script>window.ASSET_V = '2.6';   /* [版番号はここ1か所] 公開のたびに上げる。ui.js の VERSION・おしらせ・js/css の ?v= はここから決まる */ document.write('<link rel="stylesheet" href="style.css?v=' + window.ASSET_V + '">');</script>
 <noscript><link rel="stylesheet" href="style.css"></noscript>
 </head>
 <body>
@@ -43,7 +43,7 @@
       </div>
       <button class="demo" id="btnDemo">デモを見る（AIが自動でプレイ）</button>
     </div>
-    <div class="ver" id="verTitle">ver 2.5</div>
+    <div class="ver" id="verTitle">ver</div>
   </section>
 
   <!-- ステージ選択 -->
@@ -139,7 +139,7 @@
         <div class="toggle">ウェーブの前に毎回 宝箱の位置を確認（OFF：各ステージの最初だけ）<button class="sw" id="swConfirm" aria-label="毎ウェーブ確認"></button></div>
         <button class="btn ghost" id="pHow">遊び方を見る</button>
       </div>
-      <div class="pver" id="verPause">ver 2.5</div>
+      <div class="pver" id="verPause">ver</div>
       <div class="row2 sep">
         <button class="btn ghost" id="pRetry">やり直す</button>
         <button class="btn ghost" id="pSelect">ステージ選択へ</button>
