@@ -1672,6 +1672,11 @@ Renderer.prototype.ev = function (e, now) {
       const [cx, cy] = P(e.x, e.y); if (fxImg('stun')) F.sprites.push({ name: 'stun', x: cx, y: cy, w: s * 1.2, h: s * .9, rot: 0, life: 0, max: 420 });
       for (let i = 0; i < 6; i++) F.parts.push({ x: cx, y: cy, vx: (R() - .5) * 2, vy: (R() - .5) * 2, life: 0, max: 450, size: 3, color: '#ffd65a', grav: 0 });
       break; }
+    case 'fire': {   // [v2.5] サビゴーレムの火炎（横一列）
+      const [ax, ay] = P(e.fx, e.fy), [bx, by] = P(e.x, e.y), n = Math.max(2, Math.round(Math.abs(bx - ax) / (s * .5)));
+      for (let i = 1; i <= n; i++) { const t = i / n; F.parts.push({ x: ax + (bx - ax) * t, y: ay + (by - ay) * t, vx: (R() - .5), vy: -R(), life: 0, max: 380, size: 5, color: R() < .5 ? '#ff8a3a' : '#ffd24a', grav: 0 }); }
+      if (fxImg('impact')) F.sprites.push({ name: 'impact', x: bx, y: by, w: s * 1.2, h: s * .9, rot: 0, life: 0, max: 400 });
+      break; }
     case 'bloom': { const [cx, cy] = P(e.x, e.y); F.rings.push({ x: cx, y: cy, r0: s * .2, r1: s * 1.1, color: '#ffd65a', life: 0, max: 500, w: 3 }); F.texts.push({ x: cx, y: cy - s * .9, text: 'サビの花がさいた！', color: '#ffd65a', life: 0, max: 1100, size: s * .34 }); break; }
     case 'guard': { const [cx, cy] = P(e.x, e.y); F.rings.push({ x: cx, y: cy, r0: s * .9, r1: s * .5, color: '#8cc8ff', life: 0, max: 450, w: 4 }); F.texts.push({ x: cx, y: cy - s * .9, text: '守りの構え', color: '#8cc8ff', life: 0, max: 900, size: s * .36 }); break; }
     case 'sense': { const [cx, cy] = P(e.x, e.y); F.rings.push({ x: cx, y: cy, r0: s * .3, r1: s * 2.2, color: '#ffe08a', life: 0, max: 700, w: 3 }); F.texts.push({ x: cx, y: cy - s * .9, text: '気配さがし…', color: '#ffe08a', life: 0, max: 1000, size: s * .36 }); break; }

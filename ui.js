@@ -115,7 +115,7 @@ const KIND_TX = {
   tokage: `鉄の鉱脈から生まれる。${MN('nejimushi')}を食べる。<b>2×3マス以上の空間</b>に巣を作り、鉄分と体力があれば巣で<b>20秒かけて</b>卵を産む（宝箱のある所では産まない）。ひよっこを見つけると<b>足が速くなる</b>。物理・強い。`,
   hibana: `電力版の${MN('sabigoro')}。壁の電力を吸う・吐くを交互にくり返し、吸うと体力回復。体力が多くなると<b>分裂</b>。攻撃（魔法）でひよっこの<b>MPを減らし</b>、まわりの壁に電力をためる。${MN('lamp')}のごはん。`,
   lamp: `<b>まっすぐ${PM.lamp.range}マス先</b>のひよっこを見つけて雷（魔法）。体は弱い。角では必ず曲がる。${MN('hibana')}・${MN('nejimushi')}を食べる。電力がたまると<b>分裂</b>。鉄分で床に<b>ちらつき光</b>を置き、上を通ったひよっこを数秒止める（サビが通ると光が強くなる）。`,
-  golem: `電気の鉱脈からまれに生まれる切り札。HPがとても高く、まわりをまとめて殴る（物理）。${MN('tokage')}・${MN('lamp')}を食べる。弱ると<b>卵を産んで倒れる</b>（卵は食べた養分で強くなる）。`,
+  golem: `電気の鉱脈から生まれる切り札。<b>横にしか動かず、横にしか攻撃しない</b>（上下から来られると弱い→横長の一本道がおすすめ）。となりにかみつき（物理）、横一列の2マス以上先へ<b>火炎</b>（魔法。目の前のサビも燃やす）。なんでも食べる。放っておくと少しずつ弱り、弱ると<b>卵を産んで倒れる</b>（養分の半分は土へ）。`,
 };
 const CLASS_HINT = {
   warrior: '剣士 → HP・攻撃が高く「回転斬り」で群れをなぎ払う。魔防が低いのでサビ電灯の雷が効く。数とサビ犬の巣で。',
@@ -1833,7 +1833,7 @@ const MON_EXTRA = {
   pupa: { name: 'サナギ', icon: () => R.uiIconURL('pupa'), tx: `${MN('nejimushi')}の幼虫が${PM.nejimushi.evolve.eatenTotal}匹食べるとサナギになり、やがて成虫（大きく強い）になる。` },
 };
 const HOW_TX = { sabigoro: '鉄分が少しある壁', nejimushi: '鉄分が多い壁', tokage: '鉄の鉱脈（大きな結晶）', hibana: '電力が少しある壁', lamp: '電力が多い壁', golem: '電気の鉱脈（まれ）' };
-const GROW_TX = { sabigoro: 'つぼみ→花→枯れると増える', nejimushi: '一本道でサナギ→成虫が幼虫を産む', tokage: '2×3以上の空間に巣を作って卵', hibana: '体力が多くなると分裂', lamp: '電力がたまると卵', golem: '弱ると卵を産んで倒れる' };
+const GROW_TX = { sabigoro: 'つぼみ→花→枯れると増える', nejimushi: '一本道でサナギ→成虫が幼虫を産む', tokage: '2×3以上の空間に巣を作って卵', hibana: '体力が多くなると分裂', lamp: '電力がたまると卵', golem: '弱ると卵を産んで倒れる（数は増えない）' };
 const ATK_TX = { sabigoro: '物理', nejimushi: '物理', tokage: '物理・見つけると速くなる', hibana: '魔法・MPを減らす', lamp: `魔法・まっすぐ${PM.lamp.range}マスの雷・ちらつき光`, golem: '物理・まわりをまとめて殴る' };
 let bookTab = 'foe';
 function foeIds() { return Object.keys(P.chars).sort((a, b) => (P.chars[a].cls === 'boss') - (P.chars[b].cls === 'boss')); }

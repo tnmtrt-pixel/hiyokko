@@ -131,10 +131,15 @@ const PARAMS = {
     // サビゴーレム（切り札）：電気の鉱脈を壊すと生まれる（まれ）。サビ犬・サビ電灯を食べる。まわり1マスをまとめて殴る（物理）。
     //   戦ってHPが layEgg.hpBelow を切ると、卵を産んで倒れる。卵の強さ（boost）は体の鉄分＋電力で決まる
     golem:    { name:'サビゴーレム', line:'charge', tier:3,
-      hp:120, atk:9, pdef:2, atkCd:20, range:1, moveTicks:12, life:3000, cap:7, aoe:true,
-      hunger:{ start:100, ticks:20, starveTicks:15 }, aggro:2,
-      eats:{ tokage:60, lamp:50 },
-      layEgg:{ hpBelow:0.3, eggTicks:120, eggHp:30, boostPer:0.02, boostMax:1.6 } },
+      hp:120, atk:9, pdef:2, atkCd:20, range:1, moveTicks:12, life:3000, cap:7,
+      hunger:{ start:100, ticks:20, starveTicks:15 }, aggro:0,
+      // [v2.5] 原作のドラゴン：横にしか動かない・横にしか攻撃しない（上下から攻められるとひとたまりもない）。
+      //   かみつき（物理・となり）と火炎（魔法・横一列の2〜fireRange マス。目の前のサビも燃やす）。なんでも食べるが回復は少ない。
+      //   体力は放っておいても少しずつ減る。一定以下になると卵を産んで倒れる（数は増えない）。卵になるとき養分の半分を土に出し、半分を卵が持つ。
+      //   卵の体力：自然に弱って産んだ＝eggHpNatural、ひよっこにやられて産んだ＝eggHp
+      horiz:true, eatsAll:true, eats:{}, eatHeal:3, decayEvery:60,
+      fire:{ range:4, atkMul:1.0, cd:30, burnMonsters:true },
+      layEgg:{ hpBelow:0.3, eggTicks:120, eggHp:40, eggHpNatural:4, boostPer:0.02, boostMax:1.6 } },
   },
   intruderCommon: {
     stamina: 1800, vision: 5, grabTicks: 20, carryMul: 1.3, bossCarryMul: 1.3,   // [pr] carryMul 1.5→1.3  [v2] bossCarryMul 1.0→1.3（大マップ・キャンペーンでボスが強すぎたので）
@@ -1153,7 +1158,8 @@ function monsterTargets(g, m, d) {
   const out = [];
   for (const it of g.intruders) {
     if (!alive(it)) continue;
-    if (d.aoe ? man(m.x, m.y, it.x, it.y) <= d.range
+    if (d.horiz ? (it.y === m.y && Math.abs(it.x - m.x) <= d.range)   // [v2.5] ドラゴンは横にしか攻撃しない
+        : d.aoe ? man(m.x, m.y, it.x, it.y) <= d.range
         : d.bolt && d.bolt.line ? inLine(g, m.x, m.y, it.x, it.y, d.range, passI)   // [v2.4] サビ電灯：上下左右の直線
         : d.bolt && d.bolt.bend ? pathWithin(g, m.x, m.y, it.x, it.y, d.range)
         : inRange(g, m.x, m.y, it.x, it.y, d.range, passI)) out.push(it);
@@ -1221,7 +1227,7 @@ function hitMonster(g, m, dmg, it, extra) {
   if (m.laying > 0 && it && man(it.x, it.y, m.x, m.y) <= 1 && !(extra && extra.magic)) { m.layPause = m.laying; m.laying = 0; }
   if (it && !(extra && (extra.magic || extra.thunder || extra.drone))) dmg = Math.max(1, dmg - monDef(g.P, m));
   else if (extra && extra.magic && m.form && g.P.monsters[m.kind].adult && g.P.monsters[m.kind].adult.mres) dmg = Math.max(1, Math.round(dmg * g.P.monsters[m.kind].adult.mres));   // [v2.5] ムシの成虫は魔法に強い
-  m.hp -= dmg;
+  m.hp -= dmg; m.lastDmgBy = it ? 'intruder' : 'other';
   ev(g, { type: 'attack', from: it ? it.id : 0, to: m.id, dmg, x: m.x, y: m.y, fx: it ? it.x : m.x, fy: it ? it.y : m.y, cls: it ? it.cls : null, ...(extra || {}) });
   if (m.hp <= 0) { m.killer = it ? it.id : 0; if (it && it.traits.grow) { it.growBonus = Math.min(it.traits.grow.max, (it.growBonus || 0) + it.traits.grow.add); } }
   else layEggCheck(g, m);
@@ -1232,9 +1238,13 @@ function layEggCheck(g, m) {
   if (!L || m.state !== 'normal' || m.hp > m.maxHp * L.hpBelow) return;
   const hp0 = m.hp; m.hp = 0;
   if (!capOK(g, m.kind)) { m.hp = hp0; return; }
-  const e = makeMonster(g, m.kind, m.x, m.y, { iron: m.body.iron, charge: m.body.charge }, 'egg');
-  m.body.iron = 0; m.body.charge = 0; m.cause = 'egg'; m.eaten = true;   // 養分は卵が持つので土には返さない
-  e.state = 'egg'; e.stateTicks = L.eggTicks; e.hp = L.eggHp; e.maxHp = L.eggHp;
+  // [v2.5] 原作：卵になるとき養分の半分（切り上げ）を土に出し、半分（切り捨て）を卵が持つ
+  const ki = Math.floor(m.body.iron / 2), kc = Math.floor(m.body.charge / 2);
+  returnNutrients(g, m.x, m.y, m.body.iron - ki, m.body.charge - kc);
+  const e = makeMonster(g, m.kind, m.x, m.y, { iron: ki, charge: kc }, 'egg');
+  m.body.iron = 0; m.body.charge = 0; m.cause = 'egg'; m.eaten = true;
+  const ehp = (m.lastDmgBy === 'natural' && L.eggHpNatural) ? L.eggHpNatural : L.eggHp;
+  e.state = 'egg'; e.stateTicks = L.eggTicks; e.hp = ehp; e.maxHp = ehp;
   g.pending.push(e);
   ev(g, { type: 'egg', id: e.id, kind: m.kind, x: m.x, y: m.y, golem: true });
 }
@@ -1426,6 +1436,7 @@ function monsterUpdate(g, m) {
     if (prey) {
       prey.hp = 0; prey.eaten = true; prey.cause = 'eaten';
       m.satiety = Math.min(C.satietyMax, m.satiety + ((prey.state === 'egg' ? (d.eatsEgg || {})[prey.kind] : d.eats[prey.kind]) || (d.eats.sabigoro || 30)));
+      if (d.eatHeal) m.hp = Math.min(m.maxHp, m.hp + d.eatHeal);   // [v2.5] ドラゴン：食べても回復は少し
       let exI = 0, exC = 0;
       m.body.iron += prey.body.iron; m.body.charge += prey.body.charge;
       if (m.body.iron > C.bodyMax) { exI = m.body.iron - C.bodyMax; m.body.iron = C.bodyMax; }
@@ -1464,6 +1475,23 @@ function monsterUpdate(g, m) {
       m.flT = d.flicker.cd;
       for (const it of hit) it.stunT = d.flicker.ticks;
       ev(g, { type: 'flicker', id: m.id, x: m.x, y: m.y, hits: hit.map(it => ({ id: it.id, x: it.x, y: it.y })) });
+    }
+  }
+  // [v2.5] ドラゴン（サビゴーレム）：放っておくと少しずつ弱る／火炎（横一列）
+  if (d.decayEvery && ++m.decayT >= d.decayEvery) { m.decayT = 0; m.hp -= 1; m.lastDmgBy = 'natural'; layEggCheck(g, m); if (m.hp <= 0 || m.state !== 'normal') return; }
+  if (d.fire) {
+    if (m.fireT > 0) m.fireT--;
+    if (m.fireT <= 0) {
+      for (const sx of [1, -1]) {
+        let hitIt = null; const line = [];
+        for (let k = 1; k <= d.fire.range; k++) { const x = m.x + sx * k; if (!passI(g, x, m.y)) break; line.push(x); for (const it of g.intruders) if (alive(it) && it.x === x && it.y === m.y && k >= 2) { hitIt = it; break; } if (hitIt) break; }
+        if (!hitIt) continue;
+        m.fireT = d.fire.cd; m.dir = sx > 0 ? 1 : 3;
+        hitIntruder(g, hitIt, monsterAtkValue(g, m, d) * d.fire.atkMul, m, { magic: true });
+        if (d.fire.burnMonsters) for (const o of g.monsters) if (o !== m && o.hp > 0 && o.y === m.y && line.includes(o.x)) hitMonster(g, o, Math.round(monsterAtkValue(g, m, d) * .5), null, { magic: true });   // 目の前のサビも燃える
+        ev(g, { type: 'fire', id: m.id, x: hitIt.x, y: hitIt.y, fx: m.x, fy: m.y });
+        break;
+      }
     }
   }
   // 攻撃
@@ -1523,6 +1551,10 @@ function monsterUpdate(g, m) {
     }
   }
   if (dir < 0) dir = wanderDir(g, m);
+  if (d.horiz && (dir === 0 || dir === 2)) {   // [v2.5] ドラゴンは横にしか動かない：前が行けなければ折り返す
+    const f = (m.dir === 1 || m.dir === 3) ? m.dir : 1;
+    dir = passM(g, m.x + DX[f], m.y) ? f : passM(g, m.x + DX[(f + 2) & 3], m.y) ? (f + 2) & 3 : -1;
+  }
   if (dir >= 0) {
     moveEnt(g, m, dir);
     m.moveCd = monMove(P, m) * slowMul * (dash ? d.dashMul : 1);
@@ -1697,6 +1729,7 @@ function lizardBreed(g, m, d, want) {
   return true;
 }
 function isPrey(d, o, m) {
+  if (d.eatsAll && m) return o !== m && o.kind !== m.kind && o.hp > 0 && o.state !== 'flower';   // [v2.5] ドラゴンはなんでも食べる（同じ種族と花はのぞく）
   if (d.bug && m) {   // [v2.5] ムシ類
     if (o === m) return false;
     if (m.form) {   // 成虫：コケ（芽・つぼみ）を食べ、花と卵は食べない。空腹に耐えられないと幼虫も
