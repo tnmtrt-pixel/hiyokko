@@ -33,7 +33,8 @@ const PARAMS = {
     chargeVein: { rowMin: 0.35, rowMax: 1.0,  center: [10, 16], ring: [3, 7] },
     mixVein:    { rowMin: 0.22, rowMax: 0.9,  iron: 11, charge: 11 },   // 混合鉱脈（鉄も電力も多い土。多いほうの系統が生まれる）
     // [v2] マップ全体にちらばる鉱脈（土 100マスあたりの数）。ステージの鉱脈（stages[].veins）は通路の近くに出る
-    bgVeinsPer100: { iron: 0.5, charge: 0.55, mix: 0.08 },
+    bgVeinsPer100: { iron: 0, charge: 0, mix: 0 },   // [v2.7.7] はじめは低い養分だけ（鉱脈なし）
+    startVeins: false,   // [v2.7.7] ステージ開始時の鉱脈も置かない
     // ステージの鉱脈を置く場所：通路から土の中を数えて reachMin〜reachMax マス（掘って届く近さ）
     stageVeinReach: [2, 9],
     safeRadiusAroundStart: 1,
@@ -508,7 +509,7 @@ function genMap(g) {
   for (const i of safe) { if (g.cells[i] === T.SOIL) { g.iron[i] = 0; g.charge[i] = 0; } }
   for (const [x, y] of GI.preDug) { const i = y * W + x; g.iron[i] = 0; g.charge[i] = 0; }
   // ステージの鉱脈：通路（はじめは入口の縦穴）の近くに
-  stageVeins(g, sd.veins, rng, false);
+  if (S.startVeins !== false) stageVeins(g, sd.veins, rng, false);
 }
 function putVein(g, arr, v, c, rng) {
   if (c < 0) return 0;
