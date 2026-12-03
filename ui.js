@@ -111,10 +111,10 @@ const MN = (k) => P.monsters[k].name;
 const PM = P.monsters;
 const KIND_TX = {
   sabigoro: `壁を壊すと<b>サビの芽</b>（動けない・戦えない）で生まれ、${Math.round(PM.sabigoro.sprout.ticks / 10)}秒で大人に。まわりの壁から鉄分を吸い、歩いた先の壁に吐き出して<b>鉄分を運ぶ</b>（吸う・吐くを交互に）。1歩ごとに少し弱り、弱ると<b>つぼみ</b>→養分8で<b>花</b>（胞子でしびれさせる）→枯れると新しいスライムを最大5匹生む。${MN('nejimushi')}のごはん。`,
-  nejimushi: `${MN('sabigoro')}と${MN('tokage')}の卵を食べる。${PM.nejimushi.evolve.eatenTotal}匹食べると<b>サナギ→成虫</b>（大きく強い・中堅の壁役）。成虫が卵を産む。物理。`,
+  nejimushi: `${MN('sabigoro')}（芽・つぼみ）と${MN('tokage')}の卵を食べる。鉄分がたまり体力があると、<b>一本道</b>で<b>サナギ→成虫</b>（大きく強い・魔法に強い）。成虫は<b>幼虫を産む</b>（花も食べ、卵は食べない。おなかがすきすぎると幼虫を食べる）。ひよっこを倒すと体力全回復。物理。`,
   tokage: `鉄の鉱脈から生まれる。${MN('nejimushi')}を食べる。<b>2×3マス以上の空間</b>に巣を作り、鉄分と体力があれば巣で<b>20秒かけて</b>卵を産む（宝箱のある所では産まない）。ひよっこを見つけると<b>足が速くなる</b>。物理・強い。`,
-  hibana: `壁の電力を吸って運び、吐き出す。たまると分裂。攻撃（魔法）でひよっこの<b>MPを減らす</b>（魔法使い・僧侶に強い）。${MN('lamp')}のごはん。`,
-  lamp: `上下左右の<b>まっすぐ${PM.lamp.range}マス</b>のひよっこへ雷（魔法）。体は弱い。${MN('hibana')}・${MN('nejimushi')}を食べる。電力がたまると増える。鉄分がたまると<b>ちらつき光</b>で、となりのひよっこを少し動けなくする。`,
+  hibana: `電力版の${MN('sabigoro')}。壁の電力を吸う・吐くを交互にくり返し、吸うと体力回復。体力が多くなると<b>分裂</b>。攻撃（魔法）でひよっこの<b>MPを減らし</b>、まわりの壁に電力をためる。${MN('lamp')}のごはん。`,
+  lamp: `<b>まっすぐ${PM.lamp.range}マス先</b>のひよっこを見つけて雷（魔法）。体は弱い。角では必ず曲がる。${MN('hibana')}・${MN('nejimushi')}を食べる。電力がたまると<b>分裂</b>。鉄分で床に<b>ちらつき光</b>を置き、上を通ったひよっこを数秒止める（サビが通ると光が強くなる）。`,
   golem: `電気の鉱脈からまれに生まれる切り札。HPがとても高く、まわりをまとめて殴る（物理）。${MN('tokage')}・${MN('lamp')}を食べる。弱ると<b>卵を産んで倒れる</b>（卵は食べた養分で強くなる）。`,
 };
 const CLASS_HINT = {
@@ -1833,7 +1833,7 @@ const MON_EXTRA = {
   pupa: { name: 'サナギ', icon: () => R.uiIconURL('pupa'), tx: `${MN('nejimushi')}の幼虫が${PM.nejimushi.evolve.eatenTotal}匹食べるとサナギになり、やがて成虫（大きく強い）になる。` },
 };
 const HOW_TX = { sabigoro: '鉄分が少しある壁', nejimushi: '鉄分が多い壁', tokage: '鉄の鉱脈（大きな結晶）', hibana: '電力が少しある壁', lamp: '電力が多い壁', golem: '電気の鉱脈（まれ）' };
-const GROW_TX = { sabigoro: 'つぼみ→花→枯れると増える', nejimushi: '成虫が卵を産む', tokage: '2×3以上の空間に巣を作って卵', hibana: '電力がたまると分裂', lamp: '電力がたまると卵', golem: '弱ると卵を産んで倒れる' };
+const GROW_TX = { sabigoro: 'つぼみ→花→枯れると増える', nejimushi: '一本道でサナギ→成虫が幼虫を産む', tokage: '2×3以上の空間に巣を作って卵', hibana: '体力が多くなると分裂', lamp: '電力がたまると卵', golem: '弱ると卵を産んで倒れる' };
 const ATK_TX = { sabigoro: '物理', nejimushi: '物理', tokage: '物理・見つけると速くなる', hibana: '魔法・MPを減らす', lamp: `魔法・まっすぐ${PM.lamp.range}マスの雷・ちらつき光`, golem: '物理・まわりをまとめて殴る' };
 let bookTab = 'foe';
 function foeIds() { return Object.keys(P.chars).sort((a, b) => (P.chars[a].cls === 'boss') - (P.chars[b].cls === 'boss')); }

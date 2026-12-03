@@ -1355,6 +1355,19 @@ Renderer.prototype.draw = function (rt, now) {
   const occ = new Map();
   const slot = (cxI) => { const n = occ.get(cxI) || 0; occ.set(cxI, n + 1); return OFFS[Math.min(n, OFFS.length - 1)]; };
   let drawn = 0;
+  // [v2.5] サビ電灯のフェロモン（ちらつき光）：床の上でちらちら光る。体力が少ないほど薄い
+  if (g.pheros && g.pheros.size) {
+    const PH = C.PARAMS.monsters.lamp.pheromone;
+    for (const [i, ph] of g.pheros) {
+      const px = i % g.W, py = (i / g.W) | 0;
+      if (!inView(px, py)) continue;
+      const [cx, cy] = this.cellCenter(px, py);
+      const a = .25 + .5 * (ph.hp / PH.hp) * (.7 + .3 * Math.sin(now * .012 + i));
+      const gr = x.createRadialGradient(cx, cy + s * .25, 1, cx, cy + s * .25, s * .55);
+      gr.addColorStop(0, `rgba(255,246,150,${a})`); gr.addColorStop(1, 'rgba(255,246,150,0)');
+      x.fillStyle = gr; x.beginPath(); x.ellipse(cx, cy + s * .25, s * .55, s * .28, 0, 0, TAU); x.fill();
+    }
+  }
   // モンスター（画面の外は描かない）
   const SK = g.skillTicks > 0 ? C.PARAMS.founders[g.skillKind] : null, skMon = !!(SK && SK.monAtkMul && SK.monAtkMul > 1);
   for (const m of g.monsters) {

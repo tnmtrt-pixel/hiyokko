@@ -79,7 +79,7 @@ const PARAMS = {
       // [v2.5] 原作のコケの一生：移動→吸う（最大3）と吐く（1を残して全部）を交互に、1歩ごとに弱り、吸うと回復。
       //   弱って（HP≤2）養分2以上ならその場で「サビのつぼみ」（5×5から集める）→ 養分8で「サビの花」（7×7から集め、胞子でしびれ）
       //   → 花は吸うほど弱り、枯れると集めた養分に応じて新しいサビスライムを最大5匹生む（壁を壊さなくても増える）
-      moss:{ absorbMax:3, keep:1, healPerAbsorb:3, hpMax:21, moveLoss:1, moveLoss2Chance:0.5,   // [v2.5] 原作：1マスの移動で生命力が1〜2減る。体力上限21
+      moss:{ absorbMax:3, keep:1, healPerAbsorb:3, hpMax:21, moveLoss:0, moveLoss2Chance:0,   // [v2.5] 依頼者の指示で、歩いても体力は減らない（つぼみになるのは攻撃されて弱ったとき）。体力上限21
         budAt:{ bodyMin:2, hpMax:2 },
         bud:{ hp:8, reach:2, every:20, flowerAt:8, starveEvery:60 },
         flower:{ hp:8, reach:3, every:25, maxBody:11, atk:4, range:3, atkCd:30, stun:12, spawnMax:5, perChild:2 } } },
@@ -89,9 +89,13 @@ const PARAMS = {
       hp:18,  atk:3, atkCd:10, range:1, moveTicks:5,  life:1600, cap:27,
       hunger:{ start:60, ticks:6, starveTicks:10 }, aggro:3,
       eats:{ sabigoro:40 }, eatsEgg:{ tokage:60 },
-      adult:{ hp:44, atk:6, pdef:1, moveTicks:6, size:1.25 },
-      evolve:{ to:'nejimushi', eatenTotal:3, ageAtLeast:200, pupaTicks:100, pupaHp:15 },
-      breed:{ adultOnly:true, satietyAtLeast:85, eatenSince:2, eggTicks:50, eggHp:8, satietyCost:45 } },
+      adult:{ hp:44, atk:6, pdef:1, mres:0.5, moveTicks:6, size:1.25 },   // [v2.5] 成虫は魔法に強い（魔法のダメージ×mres）
+      evolve:{ to:'nejimushi', eatenTotal:0, ageAtLeast:0, pupaTicks:100, pupaHp:15 },
+      // [v2.5] 原作のムシ類：養分（鉄分）が pupaBody 以上・体力が一定以上で、上下左右のうち2マスが壁の場所（一本道）でサナギに。
+      //   サナギの体力＝幼虫の体力−pupaHpLoss。成虫は鉄分 layAt 以上・体力が一定以上で、親の鉄分が keep を下回らないように幼虫を産む（数匹のことも）。
+      //   成虫は花も食べ、卵は食べない。空腹に耐えられないと幼虫を食べる。ひよっこを倒すと体力全回復＋ひよっこの養分を取りこむ。分かれ道ではランダムに曲がる
+      bug:{ pupaBody:8, pupaHpAtLeast:0.6, pupaHpLoss:6, layAt:8, keep:4, layHpAtLeast:0.5, perLarva:2, maxLarvae:3, starveEatLarva:15, junctionTurn:0.5 },
+      breed:{ adultOnly:true, satietyAtLeast:0, eatenSince:0, eggTicks:50, eggHp:8, satietyCost:0 } },
     // サビ犬（2次消費者）：鉄の鉱脈を壊すと生まれる。ボルトワーム（幼虫・成虫）を食べる。
     //   巣（nest）：気に入った広さ（まわり3×3の通路が room 以上の部屋、または行き止まり）でだけ卵を産む。巣の場所が無いと増えない。
     //   ひよっこを見つける（aggro マス以内）と足が速くなる（dashMul）
@@ -107,21 +111,23 @@ const PARAMS = {
     // 火花小鬼（電気の運び屋）：壁の電力を吸い（absorb）、運んで吐き出し（deposit）、たまると分裂。
     //   攻撃（魔法）でひよっこの MP を drainMp 減らす（魔法使い・僧侶に強い）
     hibana:   { name:'火花小鬼', line:'charge', tier:1,
-      hp:5,   atk:2, magic:true, drainMp:4, atkCd:10, range:1, moveTicks:3,  life:600,  cap:33,
+      hp:5,   atk:2, magic:true, drainMp:2, atkCd:10, range:1, moveTicks:3,  life:600,  cap:33,
       hunger:null, aggro:0,
-      absorb:{ every:30, fromMin:1, fromMax:9, bodyBelow:8 },
-      deposit:{ bodyAtLeast:5, chance:0.4, toMin:2, toMax:5 },
-      split:{ bodyAtLeast:8, ageAtLeast:0, chance:1.0 } },
+      // [v2.5] 原作のエレメント：魔分（電力）版のコケ。吸う（最大3）と吐く（1を残して全部）を交互に。吸うと体力回復。
+      //   体力 splitHp 以上で分裂（体力−splitCost、電力は親子とも1＝電力の総量が増える）。攻撃でMP−2、体に電力＋2、ひよっこのそばの土（最大2マス）に電力＋1
+      element:{ absorbMax:3, keep:1, heal:3, hpMax:27, splitHp:26, splitCost:24, gainPerHit:2, soilPerHit:1, soilCells:2 } },
     // サビ電灯（狙撃手）：上下左右の直線 range マス以内（通路ごし）のひよっこへ雷（魔法）。体は弱い。
     //   火花小鬼・ボルトワームを食べる。体の電力が breed.chargeAtLeast たまると卵を産む（増える）。
     //   体の鉄分が flicker.ironAtLeast 以上だと「ちらつき光」：となりのひよっこを ticks のあいだ動けなくする（cd ごと）
     lamp:     { name:'サビ電灯', line:'charge', tier:2,
-      hp:14,  atk:6, magic:true, atkCd:14, range:3, moveTicks:5,  life:1500, cap:22,
+      hp:14,  atk:6, magic:true, atkCd:14, range:9, moveTicks:5,  life:1500, cap:22,
       hunger:{ start:60, ticks:7, starveTicks:10 }, aggro:0,
       eats:{ hibana:35, nejimushi:45 },
-      breed:{ chargeAtLeast:10, satietyAtLeast:50, eggTicks:60, eggHp:8, satietyCost:30 },
-      bolt:{ line:true },
-      flicker:{ ironAtLeast:3, cd:60, ticks:15 } },
+      // [v2.5] 原作のリリス：直線9マス先まで敵を見つけて魔弾。角では必ず曲がる。電力 split.at 以上で分裂（電力−split.cost）。
+      //   鉄分 pheromone.cost でフェロモン（ちらつき光）を置く：ひよっこが上を通ると数秒止まる。体力は2秒で1減り、0で消える。サビが上を通ると最大まで回復
+      split:{ at:9, cost:7 },
+      bolt:{ line:true }, junctionTurn:1,
+      pheromone:{ ironAtLeast:3, cost:3, hp:30, decayEvery:20, stunBase:10, immune:30, spacing:3 } },
     // サビゴーレム（切り札）：電気の鉱脈を壊すと生まれる（まれ）。サビ犬・サビ電灯を食べる。まわり1マスをまとめて殴る（物理）。
     //   戦ってHPが layEgg.hpBelow を切ると、卵を産んで倒れる。卵の強さ（boost）は体の鉄分＋電力で決まる
     golem:    { name:'サビゴーレム', line:'charge', tier:3,
@@ -1192,6 +1198,7 @@ function hitIntruder(g, it, raw, src, opt) {
   if (tr.dodge && g.rng() < tr.dodge.chance) { ev(g, { type: 'attack', from: src ? src.id : 0, to: it.id, dmg: 0, x: it.x, y: it.y, dodge: true }); return 0; }
   const dmg = Math.max(1, Math.round(raw) - (opt.trueDmg ? 0 : intruderDef(g, it, !!opt.magic)));
   it.hp -= dmg;
+  if (src && src.isMonster) it.killedBy = src.id;   // [v2.5] 最後に攻撃したサビ（ムシの回復用）
   if (it.hp <= 0 && tr.guts && !it.ts.guts) { it.hp = 1; it.ts.guts = true; }
   if (it.hp > 0 && tr.comeback && !it.ts.comeback && it.hp <= it.maxHp * tr.comeback.hpBelow) {
     it.ts.comeback = true; it.hp = Math.min(it.maxHp, it.hp + Math.round(it.maxHp * tr.comeback.heal));
@@ -1213,6 +1220,7 @@ function hitMonster(g, m, dmg, it, extra) {
   // [v2.5] 産卵中のサビ犬：となりから攻撃されたら産卵を中止して戦う（遠くからの魔法では続ける）。残り時間はとっておく
   if (m.laying > 0 && it && man(it.x, it.y, m.x, m.y) <= 1 && !(extra && extra.magic)) { m.layPause = m.laying; m.laying = 0; }
   if (it && !(extra && (extra.magic || extra.thunder || extra.drone))) dmg = Math.max(1, dmg - monDef(g.P, m));
+  else if (extra && extra.magic && m.form && g.P.monsters[m.kind].adult && g.P.monsters[m.kind].adult.mres) dmg = Math.max(1, Math.round(dmg * g.P.monsters[m.kind].adult.mres));   // [v2.5] ムシの成虫は魔法に強い
   m.hp -= dmg;
   ev(g, { type: 'attack', from: it ? it.id : 0, to: m.id, dmg, x: m.x, y: m.y, fx: it ? it.x : m.x, fy: it ? it.y : m.y, cls: it ? it.cls : null, ...(extra || {}) });
   if (m.hp <= 0) { m.killer = it ? it.id : 0; if (it && it.traits.grow) { it.growBonus = Math.min(it.traits.grow.max, (it.growBonus || 0) + it.traits.grow.add); } }
@@ -1375,6 +1383,14 @@ function monsterUpdate(g, m) {
 
   // [v2.5] サビスライムの一生（つぼみ・花はここで完結）
   if (d.moss && mossUpdate(g, m, d)) return;
+  if (d.element) elementUpdate(g, m, d);
+  if (d.split && d.split.at && m.state === 'normal' && m.body.charge >= d.split.at && capOK(g, m.kind)) {   // [v2.5] リリスの分裂
+    m.body.charge -= d.split.cost;
+    const c = makeMonster(g, m.kind, m.x, m.y, { iron: 0, charge: d.split.cost }, 'split');
+    c.dir = (m.dir + 2) & 3; g.pending.push(c);
+    ev(g, { type: 'spawn', id: c.id, kind: c.kind, x: m.x, y: m.y, how: 'split' });
+  }
+  if (d.pheromone && m.state === 'normal' && m.body.iron >= d.pheromone.ironAtLeast) placePheromone(g, m, d.pheromone);
   // 種固有
   if (d.absorb) {
     if (++m.actT >= Math.max(1, Math.round(d.absorb.every * g.um[m.kind].absorb))) {
@@ -1404,12 +1420,12 @@ function monsterUpdate(g, m) {
   if (d.eats && m.satiety < C.eatBelow && m.eatCd <= 0) {
     let prey = null;
     for (const o of g.monsters) {
-      if (o === m || o.hp <= 0 || !isPrey(d, o)) continue;
+      if (o === m || o.hp <= 0 || !isPrey(d, o, m)) continue;
       if (man(o.x, o.y, m.x, m.y) <= 1) { prey = o; break; }
     }
     if (prey) {
       prey.hp = 0; prey.eaten = true; prey.cause = 'eaten';
-      m.satiety = Math.min(C.satietyMax, m.satiety + (prey.state === 'egg' ? d.eatsEgg[prey.kind] : d.eats[prey.kind]));
+      m.satiety = Math.min(C.satietyMax, m.satiety + ((prey.state === 'egg' ? (d.eatsEgg || {})[prey.kind] : d.eats[prey.kind]) || (d.eats.sabigoro || 30)));
       let exI = 0, exC = 0;
       m.body.iron += prey.body.iron; m.body.charge += prey.body.charge;
       if (m.body.iron > C.bodyMax) { exI = m.body.iron - C.bodyMax; m.body.iron = C.bodyMax; }
@@ -1421,14 +1437,17 @@ function monsterUpdate(g, m) {
   }
   // 進化（繁殖より優先）。[v2.4] ボルトワームの幼虫 → サナギ → 成虫
   const E = d.evolve;
-  if (E && !(E.to === m.kind && m.form) && m.eatenTotal >= E.eatenTotal && m.age >= E.ageAtLeast && (E.to === m.kind || capOK(g, E.to))) {
-    m.state = 'pupa'; m.evolveTo = E.to; m.stateTicks = E.pupaTicks; m.hp = E.pupaHp; m.maxHp = E.pupaHp;
+  const bugOK = !d.bug || (m.body.iron >= d.bug.pupaBody && m.hp >= m.maxHp * d.bug.pupaHpAtLeast && wallSides(g, m.x, m.y) === 2);   // [v2.5]
+  if (E && bugOK && !(E.to === m.kind && m.form) && m.eatenTotal >= E.eatenTotal && m.age >= E.ageAtLeast && (E.to === m.kind || capOK(g, E.to))) {
+    const ph = d.bug ? Math.max(1, m.hp - d.bug.pupaHpLoss) : E.pupaHp;
+    m.state = 'pupa'; m.evolveTo = E.to; m.stateTicks = E.pupaTicks; m.hp = ph; m.maxHp = Math.max(ph, E.pupaHp);
     ev(g, { type: 'pupa', id: m.id, kind: m.kind, to: E.to, x: m.x, y: m.y });
     return;
   }
   const wantBreed = breedReady(g, m, d);
   if (d.lizard && lizardBreed(g, m, d, wantBreed)) return;
-  if (!d.lizard && wantBreed && (!d.breed.nest || nestOK(g, m.x, m.y, d.nest)) && capOK(g, m.kind)) {
+  if (d.bug && m.form && bugLay(g, m, d)) return;   // [v2.5] ムシの成虫は幼虫を産む
+  if (!d.lizard && !d.bug && wantBreed && (!d.breed.nest || nestOK(g, m.x, m.y, d.nest)) && capOK(g, m.kind)) {
     const body = { iron: Math.floor(m.body.iron / 2), charge: Math.floor(m.body.charge / 2) };
     m.body.iron -= body.iron; m.body.charge -= body.charge;
     const e = makeMonster(g, m.kind, m.x, m.y, body, 'egg');
@@ -1467,6 +1486,11 @@ function monsterUpdate(g, m) {
         t.mp -= a;
         ev(g, { type: 'drain', id: m.id, to: t.id, amt: a, x: t.x, y: t.y, fx: m.x, fy: m.y });
       }
+      if (d.element) {   // [v2.5] 攻撃のたびに体に電力＋、ひよっこのそばの土に電力＋
+        const E = d.element, c0 = m.body.charge; m.body.charge = Math.min(g.P.monsterCommon.bodyMax, m.body.charge + E.gainPerHit); g.stats.nutrientIn += m.body.charge - c0;
+        let n = 0;
+        for (let k = 0; k < 4 && n < E.soilCells; k++) { const x = t.x + DX[(k + 2) & 3], y = t.y + DY[(k + 2) & 3]; if (soilOK(g, x, y)) { const i = y * g.W + x; if (g.charge[i] < g.P.soil.max) { g.charge[i] += E.soilPerHit; g.stats.nutrientIn += E.soilPerHit; n++; } } }
+      }
     }
   }
   // 移動
@@ -1490,10 +1514,10 @@ function monsterUpdate(g, m) {
   if (dir < 0 && d.eats && m.satiety < C.eatBelow) {
     const R = C.huntRadius;
     let any = false;
-    for (const o of g.monsters) if (o.hp > 0 && isPrey(d, o) && man(o.x, o.y, m.x, m.y) <= R) { any = true; break; }
+    for (const o of g.monsters) if (o.hp > 0 && isPrey(d, o, m) && man(o.x, o.y, m.x, m.y) <= R) { any = true; break; }
     if (any) {
       const mark = ++g._markS, M = g._mark;
-      for (const o of g.monsters) if (o.hp > 0 && isPrey(d, o)) M[o.y * g.W + o.x] = mark;
+      for (const o of g.monsters) if (o.hp > 0 && isPrey(d, o, m)) M[o.y * g.W + o.x] = mark;
       const r = bfsFind(g, m.x, m.y, R, passM, (i) => M[i] === mark);
       if (r && r.dir >= 0) dir = r.dir;
     }
@@ -1508,6 +1532,50 @@ function monsterUpdate(g, m) {
   }
 }
 
+// [v2.5] 火花小鬼（原作のエレメント）：吸う・吐くを交互に、吸うと回復、体力が多いと分裂
+function elementUpdate(g, m, d) {
+  if (m.state !== 'normal') return;
+  const E = d.element, W = g.W, max = g.P.soil.max, arr = g.charge, idx = m.y * W + m.x;
+  if (m.mossIdx !== idx) {
+    const nb = []; for (let k = 0; k < 4; k++) { const x = m.x + DX[k], y = m.y + DY[k]; if (soilOK(g, x, y)) nb.push(y * W + x); }
+    if (m.body.charge <= E.keep) {
+      const c = nb.filter(i => arr[i] >= 1);
+      if (c.length) { const i = c[Math.floor(g.rng() * c.length)], t = Math.min(E.absorbMax, arr[i]); arr[i] -= t; m.body.charge += t; m.maxHp = Math.max(m.maxHp, E.hpMax); m.hp = Math.min(E.hpMax, m.hp + E.heal); m.mossIdx = idx; }
+    } else {
+      const c = nb.filter(i => arr[i] >= 1 && arr[i] < max);
+      if (c.length) { const i = c[Math.floor(g.rng() * c.length)], t = Math.min(m.body.charge - E.keep, max - arr[i]); arr[i] += t; m.body.charge -= t; m.mossIdx = idx; }
+    }
+  }
+  if (m.hp >= E.splitHp && capOK(g, m.kind)) {
+    const before = m.body.charge;
+    m.hp -= E.splitCost; m.body.charge = 1;
+    if (2 - before > 0) g.stats.nutrientIn += 2 - before;   // 原作どおり電力の総量が増えることがある
+    const c = makeMonster(g, m.kind, m.x, m.y, { iron: 0, charge: 1 }, 'split');
+    c.dir = (m.dir + 2) & 3; g.pending.push(c);
+    ev(g, { type: 'spawn', id: c.id, kind: c.kind, x: m.x, y: m.y, how: 'split' });
+  }
+}
+// [v2.5] サビ電灯のフェロモン（ちらつき光）
+function placePheromone(g, m, F) {
+  if (!g.pheros) g.pheros = new Map();
+  for (const [i] of g.pheros) { const x = i % g.W, y = (i / g.W) | 0; if (man(x, y, m.x, m.y) < F.spacing) return; }
+  m.body.iron -= F.cost;   // 使った鉄分は消える
+  g.pheros.set(m.y * g.W + m.x, { hp: F.hp, t: 0 });
+  ev(g, { type: 'phero', x: m.x, y: m.y });
+}
+function pheroTick(g) {
+  if (!g.pheros || !g.pheros.size) return;
+  const F = g.P.monsters.lamp.pheromone, W = g.W;
+  for (const [i, ph] of g.pheros) {
+    if (++ph.t >= F.decayEvery) { ph.t = 0; ph.hp--; }
+    if (ph.hp <= 0) { g.pheros.delete(i); continue; }
+    for (const m of g.monsters) if (m.hp > 0 && m.y * W + m.x === i) { ph.hp = F.hp; break; }   // サビが上を通ると回復
+    for (const it of g.intruders) if (alive(it) && it.y * W + it.x === i && !(it.stunT > 0) && !((it.pheroImm || 0) > g.tick)) {
+      it.stunT = F.stunBase + ph.hp; it.pheroImm = g.tick + it.stunT + F.immune;   // 生命力が多いほど長く止まる
+      ev(g, { type: 'flicker', id: 0, x: it.x, y: it.y, hits: [{ id: it.id, x: it.x, y: it.y }] });
+    }
+  }
+}
 // [v2.5] サビスライム（原作のコケ）の一生。つぼみ・花のときは true を返して、ふつうの行動（攻撃・移動）をしない
 function mossUpdate(g, m, d) {
   const M = d.moss, W = g.W, max = g.P.soil.max, arr = g.iron;
@@ -1628,9 +1696,36 @@ function lizardBreed(g, m, d, want) {
   ev(g, { type: 'laying', id: m.id, x: m.x, y: m.y });
   return true;
 }
-function isPrey(d, o) {
+function isPrey(d, o, m) {
+  if (d.bug && m) {   // [v2.5] ムシ類
+    if (o === m) return false;
+    if (m.form) {   // 成虫：コケ（芽・つぼみ・花）を食べ、卵は食べない。空腹に耐えられないと幼虫も
+      if (o.kind === 'sabigoro' && o.state !== 'egg') return true;
+      return o.kind === 'nejimushi' && o.state === 'normal' && !o.form && m.satiety < d.bug.starveEatLarva;
+    }
+    if (o.state === 'egg') return !!(d.eatsEgg && d.eatsEgg[o.kind]);
+    return o.kind === 'sabigoro' && (o.state === 'normal' || o.state === 'sprout' || o.state === 'bud');
+  }
   if (o.state === 'egg') return !!(d.eatsEgg && d.eatsEgg[o.kind]);
   return (o.state === 'normal' || o.state === 'sprout' || o.state === 'bud') && !!d.eats[o.kind];
+}
+// [v2.5] 上下左右のうち壁（通路でない）の数
+function wallSides(g, x, y) { let n = 0; for (let k = 0; k < 4; k++) if (!passM(g, x + DX[k], y + DY[k])) n++; return n; }
+// [v2.5] ムシの成虫が幼虫を産む（親の鉄分は keep を下回らない）
+function bugLay(g, m, d) {
+  const B = d.bug;
+  if (m.body.iron < B.layAt || m.hp < m.maxHp * B.layHpAtLeast || !capOK(g, m.kind)) return false;
+  const give = m.body.iron - B.keep;
+  const n = Math.max(1, Math.min(B.maxLarvae, Math.floor(give / B.perLarva)));
+  let born = 0;
+  for (let k = 0; k < n && capOK(g, m.kind); k++) {
+    const share = Math.floor(give / n);
+    m.body.iron -= share;
+    const c = makeMonster(g, m.kind, m.x, m.y, { iron: share, charge: 0 }, 'egg');
+    c.dir = (m.dir + 1 + k) & 3; g.pending.push(c); born++;
+  }
+  if (born) ev(g, { type: 'larva', id: m.id, kind: m.kind, x: m.x, y: m.y, n: born });
+  return false;
 }
 // [v2.4] 卵を産める状態か（巣の場所は別に見る）
 function breedReady(g, m, d) {
@@ -1670,7 +1765,8 @@ function wanderDir(g, m) {
     const fwd = m.dir, back = (fwd + 2) & 3;
     const side = c.filter(k => k !== fwd && k !== back);
     if (c.includes(fwd)) {
-      if (S.junctionTurn > 0 && side.length && g.rng() < S.junctionTurn) return side[Math.floor(g.rng() * side.length)];
+      const jt = (g.P.monsters[m.kind].bug && g.P.monsters[m.kind].bug.junctionTurn) || g.P.monsters[m.kind].junctionTurn || S.junctionTurn;   // [v2.5] ムシは分かれ道でランダム
+      if (jt > 0 && side.length && g.rng() < jt) return side[Math.floor(g.rng() * side.length)];
       return fwd;
     }
     if (side.length) return side[Math.floor(g.rng() * side.length)];
@@ -2295,7 +2391,13 @@ function processDeaths(g) {
         keep.push(it); continue;
       }
       const dep = it.isBoss ? IC.bossKnockoutDeposit : IC.knockoutDeposit;
-      returnNutrients(g, it.x, it.y, dep.iron, dep.charge);
+      const bugK = it.killedBy && g.monsters.find(o => o.id === it.killedBy && o.hp > 0 && P.monsters[o.kind].bug);
+      if (bugK) {   // [v2.5] ムシ類がひよっこを倒すと、体力全回復＋ひよっこの養分を体に取りこむ（あふれた分は土へ）
+        bugK.hp = bugK.maxHp;
+        const MCx = P.monsterCommon, ai = Math.min(dep.iron, MCx.bodyMax - bugK.body.iron), ac = Math.min(dep.charge, MCx.bodyMax - bugK.body.charge);
+        bugK.body.iron += ai; bugK.body.charge += ac;
+        returnNutrients(g, it.x, it.y, dep.iron - ai, dep.charge - ac);
+      } else returnNutrients(g, it.x, it.y, dep.iron, dep.charge);
       g.stats.nutrientIn += dep.iron + dep.charge;
       const rw = (it.isBoss ? IC.reward.boss : IC.reward.normal) + rewardBonus(P, g.upg, it.isBoss);   // [v2.3] 回収ハンマー
       if (it.isBoss && g.endless && P.upgrade.on) g.upgDue = (g.upgDue || 0) + 1;   // [v2.3] 無限の試練：ボスを倒したら強化画面
@@ -2332,6 +2434,7 @@ function step(g) {
   g.tick++;
   if (g.status === 'prep' && g.tick >= P.prepTicks) startInvasion(g);
   if (g.skillTicks > 0) skillTick(g);
+  pheroTick(g);   // [v2.5] フェロモン
   // 2 入場
   if (g.status === 'invasion') {
     if (g.endless) { endlessGenerate(g); endlessSpring(g); endlessRefill(g); }
