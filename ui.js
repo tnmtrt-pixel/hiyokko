@@ -1730,6 +1730,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.7.1', date: '2026-12-03', items: [ 'ウィンドウ・ボタン・会話の枠を新しい紺と金の枠に' ] },
   { ver: '2.7', date: '2026-12-03', items: [
     '倒れたときの養分の返し方を原作どおり<b>まわり7×7マス</b>に（近い所から1マス1ずつ。電力は通路に落ちると消える）',
     'サビたちの体力を原作の<b>体力上限</b>に合わせた（サビスライム16、花18など）。食べると上限まで回復できる',
