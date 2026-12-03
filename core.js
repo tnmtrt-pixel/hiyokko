@@ -93,7 +93,7 @@ const PARAMS = {
       evolve:{ to:'nejimushi', eatenTotal:0, ageAtLeast:0, pupaTicks:100, pupaHp:15 },
       // [v2.5] 原作のムシ類：養分（鉄分）が pupaBody 以上・体力が一定以上で、上下左右のうち2マスが壁の場所（一本道）でサナギに。
       //   サナギの体力＝幼虫の体力−pupaHpLoss。成虫は鉄分 layAt 以上・体力が一定以上で、親の鉄分が keep を下回らないように幼虫を産む（数匹のことも）。
-      //   成虫は花も食べ、卵は食べない。空腹に耐えられないと幼虫を食べる。ひよっこを倒すと体力全回復＋ひよっこの養分を取りこむ。分かれ道ではランダムに曲がる
+      //   成虫は卵を食べない（花も食べない＝依頼者の指示）。空腹に耐えられないと幼虫を食べる。ひよっこを倒すと体力全回復＋ひよっこの養分を取りこむ。分かれ道ではランダムに曲がる
       bug:{ pupaBody:8, pupaHpAtLeast:0.6, pupaHpLoss:6, layAt:8, keep:4, layHpAtLeast:0.5, perLarva:2, maxLarvae:3, starveEatLarva:15, junctionTurn:0.5 },
       breed:{ adultOnly:true, satietyAtLeast:0, eatenSince:0, eggTicks:50, eggHp:8, satietyCost:0 } },
     // サビ犬（2次消費者）：鉄の鉱脈を壊すと生まれる。ボルトワーム（幼虫・成虫）を食べる。
@@ -1699,8 +1699,8 @@ function lizardBreed(g, m, d, want) {
 function isPrey(d, o, m) {
   if (d.bug && m) {   // [v2.5] ムシ類
     if (o === m) return false;
-    if (m.form) {   // 成虫：コケ（芽・つぼみ・花）を食べ、卵は食べない。空腹に耐えられないと幼虫も
-      if (o.kind === 'sabigoro' && o.state !== 'egg') return true;
+    if (m.form) {   // 成虫：コケ（芽・つぼみ）を食べ、花と卵は食べない。空腹に耐えられないと幼虫も
+      if (o.kind === 'sabigoro' && o.state !== 'egg' && o.state !== 'flower') return true;   // 花は食べない（依頼者の指示：食べると増えなくなる）
       return o.kind === 'nejimushi' && o.state === 'normal' && !o.form && m.satiety < d.bug.starveEatLarva;
     }
     if (o.state === 'egg') return !!(d.eatsEgg && d.eatsEgg[o.kind]);
