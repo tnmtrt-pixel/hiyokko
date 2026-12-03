@@ -48,6 +48,7 @@ const PARAMS = {
   },
   monsterCommon: {
     deathSpread: { mode:'square', reach:3 },   // [v2.7] 原作どおり：まわり7×7の土に決まった順で1ずつ。鉄分は土にだけ配り、配りきれない分は消える。電力は決まった場所に配り、通路に当たった分は消える   // [v2.5] 死んだときの養分：十字に3マス・通路に落ちた分は消える（null で旧方式）
+    noCap: true,         // [v2.7.8+] 依頼者：ステージのいきものの上限なし（全体・種ごと・持ち越しとも）
     capTotal: 160,       // いきもの 全体の上限（種ごとの上限は monsters[id].cap）  [v2] 大マップ 80→110
     eatBelow: 80,        // まんぷく度がこれ未満なら食べる
     eatCd: 30,
@@ -656,7 +657,7 @@ function nextStageSnapshot(g, setupSeed, res) {
   // いきもの：多すぎれば段の低い・年をとった順に部品にもどす（養分は土へ）
   const ms = w.monsters;
   let trimmed = 0;
-  if (ms.length > CR.maxTotal) {
+  if (!P.monsterCommon.noCap && ms.length > CR.maxTotal) {
     const order = ms.slice().sort((a, b) => (P.monsters[a.evolveTo || a.kind].tier - P.monsters[b.evolveTo || b.kind].tier) || (b.age / b.life - a.age / a.life) || (a.id - b.id));
     const cut = new Set(order.slice(0, ms.length - CR.maxTotal).map(m => m.id));
     for (const m of ms) if (cut.has(m.id)) { returnNutrients(w, m.x, m.y, m.body.iron, m.body.charge); trimmed++; }
@@ -1028,6 +1029,7 @@ function countAll(g) {
 // [pr] 種ごとの上限は monsters[id].cap、全体は monsterCommon.capTotal
 function capOf(P, kind) { const d = P.monsters[kind]; return d ? (d.cap || 0) : 0; }
 function capOK(g, kind) {
+  if (g.P.monsterCommon.noCap) return true;
   const ok = countAll(g) < g.P.monsterCommon.capTotal && countKind(g, kind) < capOf(g.P, kind);
   if (!ok) g.stats.capHit = true;
   return ok;
