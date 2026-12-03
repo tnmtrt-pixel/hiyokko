@@ -46,7 +46,7 @@ const PARAMS = {
     // [pr] 鉄と電力が両方多い土（混合鉱脈）は、多いほうの系統が生まれる（同じなら鉄の系統）。専用の いきもの は廃止
   },
   monsterCommon: {
-    deathSpread: { mode:'cross', reach:3, rounds:6, loseOnPassage:false },   // [v2.5] 死んだときの養分：十字に3マス・通路に落ちた分は消える（null で旧方式）
+    deathSpread: { mode:'square', reach:3 },   // [v2.7] 原作どおり：まわり7×7の土に決まった順で1ずつ。鉄分は土にだけ配り、配りきれない分は消える。電力は決まった場所に配り、通路に当たった分は消える   // [v2.5] 死んだときの養分：十字に3マス・通路に落ちた分は消える（null で旧方式）
     capTotal: 160,       // いきもの 全体の上限（種ごとの上限は monsters[id].cap）  [v2] 大マップ 80→110
     eatBelow: 80,        // まんぷく度がこれ未満なら食べる
     eatCd: 30,
@@ -73,7 +73,7 @@ const PARAMS = {
     // サビスライム（生産者・運び屋）：壁を壊すと「サビの芽」（sprout：動けない・戦えない幼体）で生まれ、sprout.ticks で成体。
     //   まわりの壁から鉄分を吸って体にため（absorb）、移動先の壁に吐き出して鉄分を運ぶ（deposit）。体の鉄分が一定で分裂（split）
     sabigoro: { name:'サビスライム', line:'iron', tier:1,
-      hp:6,   atk:13, atkCd:15, range:1, moveTicks:8,  life:900,  cap:44,   // [v2.5] 寿命は元の900にもどす（依頼者）。歩いて弱る仕組み（moss）もあり
+      hp:16,  atk:13, atkCd:15, range:1, moveTicks:8,  life:900,  cap:44,   // [v2.7] 原作：発生16・上限21   // [v2.5] 寿命は元の900にもどす（依頼者）。歩いて弱る仕組み（moss）もあり
       hunger:null, aggro:0,
       sprout:{ ticks:60, hp:3 },
       // [v2.5] 原作のコケの一生：移動→吸う（最大3）と吐く（1を残して全部）を交互に、1歩ごとに弱り、吸うと回復。
@@ -81,26 +81,26 @@ const PARAMS = {
       //   → 花は吸うほど弱り、枯れると集めた養分に応じて新しいサビスライムを最大5匹生む（壁を壊さなくても増える）
       moss:{ absorbMax:3, keep:1, healPerAbsorb:3, hpMax:21, moveLoss:1, moveLoss2Chance:0.5,   // [v3.0] 原作どおり、1マスの移動で体力が1〜2減る（弱るとつぼみ）。体力上限21
         budAt:{ bodyMin:2, hpMax:2 },
-        bud:{ hp:8, reach:2, every:20, flowerAt:8, starveEvery:60, fromMax:10 },   // fromMax：養分11以上の壁からは吸わない
-        flower:{ hp:8, reach:3, every:25, maxBody:11, atk:9, range:3, atkCd:30, stun:12, spores:2, spawnMax:5, perChild:2, fromMax:10 } } },
+        bud:{ hp:8, hpMax:10, reach:2, every:20, flowerAt:8, starveEvery:60, fromMax:10 },   // [v2.7] つぼみは弱った体力（0〜2）のまま。吸うと1回復、上限10   // fromMax：養分11以上の壁からは吸わない
+        flower:{ hp:18, hpMax:21, reach:3, every:25, maxBody:11, atk:9, range:3, atkCd:30, stun:12, spawnMax:5, perChild:2, fromMax:10 } } },   // [v2.7] 花は発生18・上限21。胞子の回数制限はなし（原作）
     // ボルトワーム：幼虫→（eatenTotal 食べる）→サナギ→成虫（adult：大きく強い・中堅の壁役）。成虫だけが卵を産む。
     //   食べる：サビスライム（芽も）と、サビ犬の卵（eatsEgg）
     nejimushi:{ name:'ボルトワーム', line:'iron', tier:2,
-      hp:23,  atk:20, atkCd:10, range:1, moveTicks:5,  life:1600, cap:27,
+      hp:23,  atk:20, atkCd:10, range:1, moveTicks:5,  life:1600, cap:27, hpMax:64, eatHeal:8,   // [v2.7] 上限64。食べると少し回復
       hunger:{ start:60, ticks:6, starveTicks:10 }, aggro:3,
-      eats:{ sabigoro:40 }, eatsEgg:{ tokage:60 },
-      adult:{ hp:37, atk:26, pdef:3, mres:0.5, moveTicks:6, size:1.25 },   // [v2.5] 成虫は魔法に強い（魔法のダメージ×mres）
+      eats:{ sabigoro:40 }, eatsEgg:{ tokage:60, golem:60 }, eatsPhero:true,   // [v2.7] 幼虫はゴーレムの卵も食べる。フェロモンも食べる
+      adult:{ hp:37, hpMax:76, atk:26, pdef:3, mres:0.5, moveTicks:6, size:1.25 },   // [v2.5] 成虫は魔法に強い（魔法のダメージ×mres）
       evolve:{ to:'nejimushi', eatenTotal:0, ageAtLeast:0, pupaTicks:100, pupaHp:44 },
       // [v2.5] 原作のムシ類：養分（鉄分）が pupaBody 以上・体力が一定以上で、上下左右のうち2マスが壁の場所（一本道）でサナギに。
       //   サナギの体力＝幼虫の体力−pupaHpLoss。成虫は鉄分 layAt 以上・体力が一定以上で、親の鉄分が keep を下回らないように幼虫を産む（数匹のことも）。
       //   成虫は卵を食べない（花も食べない＝依頼者の指示）。空腹に耐えられないと幼虫を食べる。ひよっこを倒すと体力全回復＋ひよっこの養分を取りこむ。分かれ道ではランダムに曲がる
-      bug:{ pupaBody:13, pupaHpAtLeast:0.6, pupaHpLoss:20, layAt:13, keep:7, layHpAtLeast:0.5, perLarva:3, maxLarvae:3, starveEatLarva:15, junctionTurn:0.5 },
+      bug:{ pupaBody:13, pupaHpAtLeast:0.6, pupaHpLoss:20, pupaHpMax:44, layAt:13, keep:7, layHpAtLeast:0.5, perLarva:3, maxLarvae:3, starveEatLarva:15, junctionTurn:0.5 },
       breed:{ adultOnly:true, satietyAtLeast:0, eatenSince:0, eggTicks:50, eggHp:8, satietyCost:0 } },
     // サビ犬（2次消費者）：鉄の鉱脈を壊すと生まれる。ボルトワーム（幼虫・成虫）を食べる。
     //   巣（nest）：気に入った広さ（まわり3×3の通路が room 以上の部屋、または行き止まり）でだけ卵を産む。巣の場所が無いと増えない。
     //   ひよっこを見つける（aggro マス以内）と足が速くなる（dashMul）
     tokage:   { name:'サビ犬', line:'iron', tier:3,
-      hp:160, atk:36, pdef:3, atkCd:12, range:1, moveTicks:6,  life:2400, cap:13,
+      hp:160, atk:36, pdef:3, atkCd:12, range:1, moveTicks:6,  life:2400, cap:13, hpMax:240, eatHeal:30,
       hunger:{ start:70, ticks:8, starveTicks:10 }, aggro:5, dashMul:0.5,
       eats:{ nejimushi:50 },
       // [v2.5] 原作のトカゲ：2×3以上の空間に巣を作る（養分を使う、消える）。養分と体力があれば巣で20秒かけて産卵（その間は動かない・年をとらない）。
@@ -120,7 +120,7 @@ const PARAMS = {
     //   火花小鬼・ボルトワームを食べる。体の電力が breed.chargeAtLeast たまると卵を産む（増える）。
     //   体の鉄分が flicker.ironAtLeast 以上だと「ちらつき光」：となりのひよっこを ticks のあいだ動けなくする（cd ごと）
     lamp:     { name:'サビ電灯', line:'charge', tier:2,
-      hp:80,  atk:26, magic:true, atkCd:14, range:9, moveTicks:5,  life:1500, cap:22,
+      hp:80,  atk:26, magic:true, atkCd:14, range:9, moveTicks:5,  life:1500, cap:22, hpMax:180, eatHeal:20, missChance:0.3,   // [v2.7] ときどき1マスずれた所に撃つ
       hunger:{ start:60, ticks:7, starveTicks:10 }, aggro:0,
       eats:{ hibana:35, nejimushi:45 },
       // [v2.5] 原作のリリス：直線9マス先まで敵を見つけて魔弾。角では必ず曲がる。電力 split.at 以上で分裂（電力−split.cost）。
@@ -131,7 +131,7 @@ const PARAMS = {
     // サビゴーレム（切り札）：電気の鉱脈を壊すと生まれる（まれ）。サビ犬・サビ電灯を食べる。まわり1マスをまとめて殴る（物理）。
     //   戦ってHPが layEgg.hpBelow を切ると、卵を産んで倒れる。卵の強さ（boost）は体の鉄分＋電力で決まる
     golem:    { name:'サビゴーレム', line:'charge', tier:3,
-      hp:540, atk:60, pdef:6, atkCd:20, range:1, moveTicks:12, life:3000, cap:7,
+      hp:540, atk:60, pdef:6, atkCd:20, range:1, moveTicks:12, life:3000, cap:7, hpMax:600,
       hunger:{ start:100, ticks:20, starveTicks:15 }, aggro:0,
       // [v2.5] 原作のドラゴン：横にしか動かない・横にしか攻撃しない（上下から攻められるとひとたまりもない）。
       //   かみつき（物理・となり）と火炎（魔法・横一列の2〜fireRange マス。目の前のサビも燃やす）。なんでも食べるが回復は少ない。
@@ -139,7 +139,7 @@ const PARAMS = {
       //   卵の体力：自然に弱って産んだ＝eggHpNatural、ひよっこにやられて産んだ＝eggHp
       horiz:true, eatsAll:true, eats:{}, eatHeal:14, decayEvery:13,
       fire:{ range:4, atkMul:0.67, cd:30, burnMonsters:true },
-      layEgg:{ hpBelow:0.3, eggTicks:120, eggHp:500, eggHpNatural:4, boostPer:0.007, boostMax:1.6 } },
+      layEgg:{ hpBelow:0.3, eggTicks:120, eggHp:500, eggHpNatural:4, hurtBonus:true, boostPer:0.007, boostMax:1.6 } },
   },
   intruderCommon: {
     stamina: 1800, vision: 5, grabTicks: 20, carryMul: 1.3, bossCarryMul: 1.3,   // [pr] carryMul 1.5→1.3  [v2] bossCarryMul 1.0→1.3（大マップ・キャンペーンでボスが強すぎたので）
@@ -773,6 +773,7 @@ function refreshUpg(g) {
   for (const k of KINDS) g.um[k] = monMul(g.P, g.upg, k);
 }
 // [v2.4] 形（form：0＝ふつう・幼虫、1＝ボルトワームの成虫）と卵の強さ（boost：サビゴーレム）を入れた基本値
+function hpCapOf(d, m) { return (m.form && d.adult && d.adult.hpMax) || d.hpMax || m.maxHp; }
 function baseHp(P, kind, form, boost) { const d = P.monsters[kind]; return (form && d.adult ? d.adult.hp : d.hp) * (boost || 1); }
 function monAtkBase(P, m) { const d = P.monsters[m.kind]; return (m.form && d.adult ? d.adult.atk : d.atk) * (m.boost || 1); }
 function monDef(P, m) { const d = P.monsters[m.kind]; return m.form && d.adult ? (d.adult.pdef || 0) : (d.pdef || 0); }
@@ -930,12 +931,47 @@ function pushOut(g, x, y, ir, ch) {
   };
   g.stats.nutrientLost += give(g.iron, ir) + give(g.charge, ch);
 }
+// [v2.7] 原作の配る順番：近い輪から。各輪は 下の列（真ん中→左→右→…）→ 左右の列（下から上へ、左→右）→ 上の列（真ん中→左→右→…）
+const _spreadCache = {};
+function spreadOrder(R) {
+  if (_spreadCache[R]) return _spreadCache[R];
+  const out = [];
+  for (let r = 1; r <= R; r++) {
+    const row = (y) => { out.push([0, y]); for (let k = 1; k <= r; k++) { out.push([-k, y]); out.push([k, y]); } };
+    row(r);
+    for (let y = r - 1; y >= -(r - 1); y--) { out.push([-r, y]); out.push([r, y]); }
+    row(-r);
+  }
+  return (_spreadCache[R] = out);
+}
 // 死亡時の返却：上下左右（入らなければ距離2まで）の土のうち値の高い所へ優先して1ずつ
 function returnNutrients(g, x, y, ir, ch) {
   const max = g.P.soil.max, MC = g.P.monsterCommon;
   // [v2.5] 原作どおり：上下左右それぞれ reach マス以内（十字）に1マス1ずつ配る。そこが通路・岩盤なら、その1は消える。
   //        通路を広げるほど土が減り、養分が失われやすい（広間にしすぎると生態系がやせる）。
   const DS = MC.deathSpread;
+  if (DS && DS.mode === 'square') {
+    const cells = spreadOrder(DS.reach);
+    let lost = 0;
+    // 鉄分：範囲の土にだけ1ずつ（土がいっぱい・無いなら次へ）。全部の土に配っても残った分は消える
+    let a = ir;
+    for (const [dx, dy] of cells) {
+      if (a <= 0) break;
+      const cx = x + dx, cy = y + dy;
+      if (soilOK(g, cx, cy)) { const i = cy * g.W + cx; if (g.iron[i] < max) { g.iron[i]++; a--; } }
+    }
+    lost += a;
+    // 電力：決まった場所に順に1ずつ。通路などに当たった分は消える
+    a = ch;
+    for (const [dx, dy] of cells) {
+      if (a <= 0) break;
+      const cx = x + dx, cy = y + dy; a--;
+      if (soilOK(g, cx, cy)) { const i = cy * g.W + cx; if (g.charge[i] < max) g.charge[i]++; else lost++; } else lost++;
+    }
+    lost += a;
+    g.stats.nutrientLost += lost;
+    return;
+  }
   if (DS && DS.mode === 'cross') {
     const cells = [];
     for (let d = 1; d <= DS.reach; d++) for (let k = 0; k < 4; k++) cells.push([x + DX[k] * d, y + DY[k] * d]);
@@ -1242,6 +1278,10 @@ function layEggCheck(g, m) {
   // [v2.5] 原作：卵になるとき養分の半分（切り上げ）を土に出し、半分（切り捨て）を卵が持つ
   const ki = Math.floor(m.body.iron / 2), kc = Math.floor(m.body.charge / 2);
   returnNutrients(g, m.x, m.y, m.body.iron - ki, m.body.charge - kc);
+  if (L.hurtBonus && m.lastDmgBy === 'intruder') {   // [v2.7] ひよっこにやられて産んだ時は、さらに半分（切り捨て）を土に出す＝その分ふえる
+    const bi = Math.floor(m.body.iron / 2), bc = Math.floor(m.body.charge / 2);
+    g.stats.nutrientIn += bi + bc; returnNutrients(g, m.x, m.y, bi, bc);
+  }
   const e = makeMonster(g, m.kind, m.x, m.y, { iron: ki, charge: kc }, 'egg');
   m.body.iron = 0; m.body.charge = 0; m.cause = 'egg'; m.eaten = true;
   const ehp = (m.lastDmgBy === 'natural' && L.eggHpNatural) ? L.eggHpNatural : L.eggHp;
@@ -1437,7 +1477,7 @@ function monsterUpdate(g, m) {
     if (prey) {
       prey.hp = 0; prey.eaten = true; prey.cause = 'eaten';
       m.satiety = Math.min(C.satietyMax, m.satiety + ((prey.state === 'egg' ? (d.eatsEgg || {})[prey.kind] : d.eats[prey.kind]) || (d.eats.sabigoro || 30)));
-      if (d.eatHeal) m.hp = Math.min(m.maxHp, m.hp + d.eatHeal);   // [v2.5] ドラゴン：食べても回復は少し
+      if (d.eatHeal) { const cap = hpCapOf(d, m); m.maxHp = Math.max(m.maxHp, Math.min(cap, m.hp + d.eatHeal)); m.hp = Math.min(m.maxHp, m.hp + d.eatHeal); }   // [v2.7] 食べると回復（上限＝原作の体力上限）   // [v2.5] ドラゴン：食べても回復は少し
       let exI = 0, exC = 0;
       m.body.iron += prey.body.iron; m.body.charge += prey.body.charge;
       if (m.body.iron > C.bodyMax) { exI = m.body.iron - C.bodyMax; m.body.iron = C.bodyMax; }
@@ -1451,7 +1491,7 @@ function monsterUpdate(g, m) {
   const E = d.evolve;
   const bugOK = !d.bug || (m.body.iron >= d.bug.pupaBody && m.hp >= m.maxHp * d.bug.pupaHpAtLeast && wallSides(g, m.x, m.y) === 2);   // [v2.5]
   if (E && bugOK && !(E.to === m.kind && m.form) && m.eatenTotal >= E.eatenTotal && m.age >= E.ageAtLeast && (E.to === m.kind || capOK(g, E.to))) {
-    const ph = d.bug ? Math.max(1, m.hp - d.bug.pupaHpLoss) : E.pupaHp;
+    const ph = d.bug ? Math.max(1, Math.min(d.bug.pupaHpMax || 999, m.hp - d.bug.pupaHpLoss)) : E.pupaHp;
     m.state = 'pupa'; m.evolveTo = E.to; m.stateTicks = E.pupaTicks; m.hp = ph; m.maxHp = Math.max(ph, E.pupaHp);
     ev(g, { type: 'pupa', id: m.id, kind: m.kind, to: E.to, x: m.x, y: m.y });
     return;
@@ -1508,6 +1548,10 @@ function monsterUpdate(g, m) {
     } else {
       let t = targets[0];
       for (const it of targets) if (it.hp < t.hp) t = it;
+      if (d.missChance && g.rng() < d.missChance) {   // [v2.7] サビ電灯：ときどき1マスずれた所へ撃ってしまう
+        const k = Math.floor(g.rng() * 4);
+        ev(g, { type: 'attack', from: m.id, to: 0, dmg: 0, x: t.x + DX[k], y: t.y + DY[k], fx: m.x, fy: m.y, kind: m.kind, magic: true, miss: true });
+      } else
       hitIntruder(g, t, monsterAtkValue(g, m, d), m, opt);
       // [v2.4] 火花小鬼：MP を減らす
       if (d.drainMp && t.maxMp > 0) {
@@ -1602,7 +1646,17 @@ function pheroTick(g) {
   for (const [i, ph] of g.pheros) {
     if (++ph.t >= F.decayEvery) { ph.t = 0; ph.hp--; }
     if (ph.hp <= 0) { g.pheros.delete(i); continue; }
-    for (const m of g.monsters) if (m.hp > 0 && m.y * W + m.x === i) { ph.hp = F.hp; break; }   // サビが上を通ると回復
+    let eaten = false;
+    for (const m of g.monsters) if (m.hp > 0 && m.state === 'normal' && m.y * W + m.x === i) {
+      const d = g.P.monsters[m.kind];
+      if (d.eatsPhero && m.satiety < g.P.monsterCommon.eatBelow) {   // [v2.7] ボルトワームはフェロモンを食べる
+        m.satiety = Math.min(g.P.monsterCommon.satietyMax, m.satiety + 20); eaten = true;
+        ev(g, { type: 'eat', id: m.id, prey: 0, kind: m.kind, preyKind: 'phero', x: m.x, y: m.y });
+        break;
+      }
+      ph.hp = F.hp; break;   // サビが上を通ると回復
+    }
+    if (eaten) { g.pheros.delete(i); continue; }
     for (const it of g.intruders) if (alive(it) && it.y * W + it.x === i && !(it.stunT > 0) && !((it.pheroImm || 0) > g.tick)) {
       it.stunT = F.stunBase + ph.hp; it.pheroImm = g.tick + it.stunT + F.immune;   // 生命力が多いほど長く止まる
       ev(g, { type: 'flicker', id: 0, x: it.x, y: it.y, hits: [{ id: it.id, x: it.x, y: it.y }] });
@@ -1624,10 +1678,10 @@ function mossUpdate(g, m, d) {
     if (++m.actT >= M.bud.every) {
       m.actT = 0;
       const c = soilAround(M.bud.reach, v => v >= 1 && v <= (M.bud.fromMax || 99));
-      if (c.length) { const i = c[Math.floor(g.rng() * c.length)]; arr[i]--; m.body.iron++; m.starveT = 0; }
+      if (c.length) { const i = c[Math.floor(g.rng() * c.length)]; arr[i]--; m.body.iron++; m.starveT = 0; m.hp = Math.min(m.maxHp, m.hp + 1); }
       else if (++m.starveT * M.bud.every >= M.bud.starveEvery) { m.starveT = 0; m.hp--; if (m.hp <= 0) { m.hp = 0; m.cause = 'wither'; } }
       if (m.body.iron >= M.bud.flowerAt) {
-        m.state = 'flower'; m.hp = M.flower.hp; m.maxHp = M.flower.hp; m.atkT = 0;
+        m.state = 'flower'; m.hp = M.flower.hp; m.maxHp = M.flower.hpMax || M.flower.hp; m.atkT = 0;
         ev(g, { type: 'bloom', id: m.id, kind: m.kind, x: m.x, y: m.y });
       }
     }
@@ -1691,7 +1745,7 @@ function mossUpdate(g, m, d) {
   }
   // 弱ったら、その場でつぼみに
   if (m.body.iron >= M.budAt.bodyMin && m.hp > 0 && m.hp <= M.budAt.hpMax) {
-    m.state = 'bud'; m.hp = M.bud.hp; m.maxHp = M.bud.hp; m.actT = 0; m.starveT = 0;
+    m.state = 'bud'; m.hp = Math.max(1, m.hp); m.maxHp = M.bud.hpMax || M.bud.hp;   // [v2.7] 体力はそのまま m.actT = 0; m.starveT = 0;
     ev(g, { type: 'bud', id: m.id, kind: m.kind, x: m.x, y: m.y });
     return true;
   }
@@ -2404,7 +2458,8 @@ function processDeaths(g) {
     const keep = [];
     for (const m of g.monsters) {
       if (m.hp > 0) { keep.push(m); continue; }
-      if (!m.eaten) returnNutrients(g, m.x, m.y, m.body.iron, m.body.charge);
+      if (m.state === 'egg' && P.monsters[m.kind].layEgg && m.lastDmgBy === 'intruder') g.stats.nutrientLost += m.body.iron + m.body.charge;   // [v2.7] ゴーレムの卵をこわされると中身は消える
+      else if (!m.eaten) returnNutrients(g, m.x, m.y, m.body.iron, m.body.charge);
       ev(g, { type: 'death', id: m.id, kind: m.kind, x: m.x, y: m.y, cause: m.cause || 'battle', state: m.state });
     }
     g.monsters = keep;

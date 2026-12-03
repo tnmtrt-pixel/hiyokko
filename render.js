@@ -1561,6 +1561,12 @@ Renderer.prototype.ev = function (e, now) {
     case 'attack': {
       const [cx, cy] = P(e.x, e.y);
       const toIntr = this.g && this.g.intruders.some(it => it.id === e.to);
+      if (e.miss) {   // [v2.7] サビ電灯のはずれ弾
+        F.texts.push({ x: cx, y: cy - s * .3, text: 'はずれ', color: '#cfd8ff', life: 0, max: 600, size: s * .38 });
+        if (fxImg('impact') && e.fx != null) { const [ax, ay] = P(e.fx, e.fy), L = Math.hypot(cx - ax, cy - ay) || s;
+          F.sprites.push({ name: 'bolt', x: (ax + cx) / 2, y: (ay + cy) / 2, w: L * 1.15 + s * .5, h: s * .9, rot: Math.atan2(cy - ay, cx - ax), life: 0, max: 320 }); }
+        break;
+      }
       if (e.dodge) { F.texts.push({ x: cx, y: cy - s * .3, text: 'ミス', color: '#cfd8ff', life: 0, max: 700, size: s * .42 }); break; }
       F.texts.push({ x: cx + (R() - .5) * s * .4, y: cy - s * .3, text: String(e.dmg), color: toIntr ? '#ffe45a' : '#ff8a8a', life: 0, max: 750, size: s * (toIntr ? .55 : .45) });
       // [v2.4] 踏み込み・のけぞり（やけど・雷・ドローン・トゲは動きなし）
