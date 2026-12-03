@@ -66,7 +66,7 @@ const FX_FW = 192, FX_FH = 144;
 // add：'lighter'（光を足す）で描くか。煙や岩の入った impact と、目を回す dizzy はふつうに重ねる方が見やすかった
 const FX_ADD = { slash: true, spin: true, bolt: true, drain: true, heal: true, stun: true, impact: false, dizzy: false };
 function loadFx(done) { loadImages(FX_NAMES.map(n => 'fx/' + n), done); }
-function fxImg(name) { return IMG['fx/' + name] || null; }
+function fxImg(name) { return IMG['fx/' + name] || IMG['fx2/' + name] || null; }
 // 1コマ描く。k＝0..1（4コマのどこか）、w,h＝表示の大きさ、rot＝回転
 function drawFxFrame(x, name, cx, cy, w, h, k, rot, alpha) {
   const im = fxImg(name); if (!im) return false;
@@ -76,6 +76,71 @@ function drawFxFrame(x, name, cx, cy, w, h, k, rot, alpha) {
   x.globalAlpha = alpha == null ? 1 : alpha;
   x.translate(cx, cy); if (rot) x.rotate(rot);
   x.drawImage(im, f * FX_FW, 0, FX_FW, FX_FH, -w / 2, -h / 2, w, h);
+  x.restore();
+  return true;
+}
+// [v2.5] 新しい素材（img/walk・img/face・img/fx2・img/ui2）。名前の一覧にあるものだけ読む（404を出さない）。読めなければ今までの絵
+//   walk：マイスターの塔2の4方向の歩き絵（128px）。初代5人（soul/fairy/shadow/kura/tako）の歩き絵は盤面では使わない
+const WALK_IDS = ['dodo', 'fox', 'gennou', 'gorilla', 'guardian', 'hakurou', 'hayate', 'kurogane', 'kuromio', 'lionex', 'mouse', 'nero', 'okajun', 'onmyo', 'owl', 'pukari',
+  'raiga', 'raika', 'robot', 'rocker', 'safegear', 'sakamata', 'seraph', 'shion', 'shiranagi', 'spino', 'tsubasa', 'tsukiyo', 'wolf'];
+const WALK_DIRS = ['down', 'up', 'left', 'right'];
+const FACE_IDS = ['aurum', 'dodo', 'fairy', 'fox', 'gennou', 'gorilla', 'guardian', 'hakurou', 'hayate', 'kura', 'kurogane', 'kuromio', 'lionex', 'mouse', 'nero', 'nox', 'okajun',
+  'onmyo', 'owl', 'pukari', 'raiga', 'raika', 'robot', 'rocker', 'safegear', 'sakamata', 'seraph', 'shadow', 'shion', 'shiranagi', 'soul', 'spino', 'tako', 'tsubasa', 'tsukiyo', 'wolf'];
+const FX2_NAMES = ['onibi', 'butterfly', 'puddle', 'soundwave', 'aura', 'jin', 'levelup', 'spawn'];
+const UI2_NAMES = ['sprout_iron', 'sprout_charge', 'nest', 'egg_big', 'star_on', 'star_off', 'medal_gold', 'medal_silver', 'medal_bronze', 'medal_iron', 'lock', 'check',
+  'hourglass', 'chick', 'sabi', 'warn', 'sound_on', 'sound_off', 'frame_talk', 'frame_btn', 'frame_btn_gold', 'frame_panel', 'frame_bubble', 'ribbon'];
+const ART_ON = !/[?&]art=0/.test((typeof location !== 'undefined' && location.search) || '');   // ?art=0 で新しい素材を使わない（フォールバックの確認用）
+Object.assign(FX_ADD, { onibi: true, butterfly: true, puddle: false, soundwave: true, aura: true, jin: true, levelup: true, spawn: false });
+function loadArt(done) {
+  if (!ART_ON) { done && done(); return; }
+  const ids = FACE_IDS.map(n => 'face/' + n).concat(FX2_NAMES.map(n => 'fx2/' + n), UI2_NAMES.map(n => 'ui2/' + n));
+  for (const id of WALK_IDS) for (const d of WALK_DIRS) ids.push('walk/' + id + '_' + d);
+  loadImages(ids, done);
+}
+function faceImg(cid) { return IMG['face/' + cid] || null; }
+function faceURL(cid) { return faceImg(cid) ? 'img/face/' + cid + '.webp' : null; }
+function ui2(name) { return IMG['ui2/' + name] || null; }
+function ui2URL(name) { return ui2(name) ? 'img/ui2/' + name + '.webp' : null; }
+function walkImg(cid, dir) { return IMG['walk/' + cid + '_' + (dir || 'down')] || null; }
+// 顔アイコン（塔2の顔があれば、それを丸の中に。なければ今の丸く切り抜いた立ち絵）
+function faceIcon(cid, size) {
+  size = size || 96;
+  const im = faceImg(cid); if (!im) return headIcon(cid, size);
+  const key = 'F:' + cid + ':' + size; if (HEAD[key]) return HEAD[key];
+  const cv = document.createElement('canvas'); cv.width = cv.height = size;
+  const x = cv.getContext('2d'), ch = C.PARAMS.chars[cid];
+  x.beginPath(); x.arc(size / 2, size / 2, size / 2, 0, TAU); x.clip();
+  const g = x.createRadialGradient(size / 2, size * .4, 2, size / 2, size / 2, size / 2);
+  g.addColorStop(0, '#fff8e8'); g.addColorStop(1, ch ? C.PARAMS.classes[ch.cls].color : '#bcc8e0');
+  x.fillStyle = g; x.fillRect(0, 0, size, size);
+  x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, size, size);
+  HEAD[key] = cv; return cv;
+}
+// 歩き絵の縮小キャッシュ（毎フレーム128pxから縮めない）
+const WALK_CACHE = {};
+function walkSprite(cid, dir, px) {
+  const im = walkImg(cid, dir); if (!im) return null;
+  px = Math.max(8, Math.round(px));
+  const key = cid + dir + ':' + px;
+  let cv = WALK_CACHE[key];
+  if (!cv) { cv = document.createElement('canvas'); cv.width = cv.height = px; const x = cv.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, px, px); WALK_CACHE[key] = cv; }
+  return cv;
+}
+// 1コマを番号で描く（水たまりのように、コマを選んでくり返す用）
+function ui2Sprite(name, px) {
+  const im = ui2(name); if (!im) return null;
+  px = Math.max(8, Math.round(px));
+  const key = 'u2' + name + ':' + px;
+  let cv = UI_CACHE[key];
+  if (!cv) { cv = document.createElement('canvas'); cv.width = cv.height = px; const x = cv.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, px, px); UI_CACHE[key] = cv; }
+  return cv;
+}
+function drawFxCell(x, name, cx, cy, w, h, f, alpha) {
+  const im = fxImg(name); if (!im) return false;
+  x.save();
+  if (FX_ADD[name]) x.globalCompositeOperation = 'lighter';
+  x.globalAlpha = alpha == null ? 1 : alpha;
+  x.drawImage(im, (f | 0) * FX_FW, 0, FX_FW, FX_FH, cx - w / 2, cy - h / 2, w, h);
   x.restore();
   return true;
 }
@@ -330,6 +395,15 @@ function drawMonster(x, kind, cx, cy, s, m, t, mv) {
 }
 // [v2.4] サビの芽：小さなスライムの頭に芽が出ている（動けない）
 function drawSprout(x, kind, s, t, id) {
+  // [v2.5] 芽の画像（鉄系／電気系）
+  const sim = ui2(C.PARAMS.monsters[kind].line === 'iron' ? 'sprout_iron' : 'sprout_charge');
+  if (sim) {
+    const w = s * .78, dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+    x.fillStyle = 'rgba(0,0,0,.25)'; x.beginPath(); x.ellipse(0, s * .32, w * .32, w * .08, 0, 0, TAU); x.fill();
+    x.save(); x.translate(0, s * .34); x.rotate(Math.sin(t * .004 + id) * .06); x.scale(1, 1 + Math.sin(t * .006 + id) * .04);
+    x.drawImage(ui2Sprite(C.PARAMS.monsters[kind].line === 'iron' ? 'sprout_iron' : 'sprout_charge', w * dpr), -w / 2, -w * .95, w, w);
+    x.restore(); return;
+  }
   const sz = s * .5, sp = foeSprite(kind, sz * Math.min(2, (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1) || 1));
   x.fillStyle = 'rgba(0,0,0,.25)'; x.beginPath(); x.ellipse(0, s * .28, sz * .4, sz * .1, 0, 0, TAU); x.fill();
   const sw = Math.sin(t * .004 + id) * .12;
@@ -344,6 +418,7 @@ function drawSprout(x, kind, s, t, id) {
 }
 // [v2.4] サビ犬の巣（卵の下に、ねじや針金を集めた巣）
 function drawNest(x, s) {
+  if (ui2('nest')) { const w = s * .95, dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1; x.drawImage(ui2Sprite('nest', w * dpr), -w / 2, s * .2 - w * .55, w, w); return; }   // [v2.5] 巣の画像
   x.save(); x.translate(0, s * .2);
   x.fillStyle = '#4a3420'; x.beginPath(); x.ellipse(0, 0, s * .4, s * .14, 0, 0, TAU); x.fill();
   x.strokeStyle = '#9a8a70'; x.lineWidth = Math.max(1, s * .03);
@@ -353,6 +428,7 @@ function drawNest(x, s) {
 function drawEgg(x, kind, s, t, id) {
   const line = C.PARAMS.monsters[kind].line;
   x.rotate(Math.sin(t * 0.008 + id) * 0.15);
+  if (kind === 'golem' && ui2('egg_big')) { const w = s * .9; x.drawImage(ui2Sprite('egg_big', w * (window.devicePixelRatio || 1)), -w / 2, -w / 2, w, w); return; }   // [v2.5] サビゴーレムの卵
   const sp = uiSprite(line === 'iron' ? 'egg_iron' : 'egg_charge', s * .72 * (window.devicePixelRatio || 1));   // [v2.3] 卵の画像
   if (sp) { const w = s * .72; x.drawImage(sp, -w / 2, -w / 2, w, w); return; }
   const r = s * 0.2;
@@ -485,10 +561,25 @@ function chestOutlined(px) {
 function drawMaster(x, cx, footY, s, state, t, tag) { drawChest(x, cx, footY, s, state, t, tag); }
 
 // ---------------------------------------------------------------- ひよっこ
-function drawIntruder(x, it, cx, cy, s, t, tag) {
+// [v2.5] 進む向き（4方向）。上下に動いたあとも、止まっている間は最後の向きを保つ
+const WDIR = new WeakMap();
+function walkDir(it) {
+  let d = WDIR.get(it) || 'down';
+  if (it.px != null && (it.px !== it.x || it.py !== it.y)) {
+    const dx = it.x - it.px, dy = it.y - it.py;
+    d = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+    WDIR.set(it, d);
+  }
+  return d;
+}
+// 歩き絵で描いたときの体の大きさ（頭の上・足もとの位置をほかの表示で使う）
+function walkH(it, s) { return s * (it.isBoss ? 1.75 : 1.3); }
+function hasWalk(it) { return !!walkImg(it.cid, 'down'); }
+function drawIntruder(x, it, cx, cy, s, t, tag, moving) {
   const boss = !!it.isBoss;
-  const d = s * (boss ? 1.5 : 1.2), r = d / 2;   // M7: ボスは大きく
   const col = C.PARAMS.classes[it.cls].color;
+  if (hasWalk(it)) { drawIntruderWalk(x, it, cx, cy, s, t, tag, moving, boss, col); return; }
+  const d = s * (boss ? 1.5 : 1.2), r = d / 2;   // M7: ボスは大きく
   x.save();
   if (boss) {
     // M5: ボスは赤い二重枠（宝箱の青と反対の色）
@@ -515,6 +606,44 @@ function drawIntruder(x, it, cx, cy, s, t, tag) {
   if (boss) {
     x.save(); x.translate(cx, cy - r - s * .14); x.fillStyle = '#ffd24a'; x.strokeStyle = '#5a3a00'; x.lineWidth = 1; drawMark(x, 'crown', s * .3); x.restore();
     if (tag) { const ch = C.PARAMS.chars[it.cid]; nameTag(x, cx, cy + r + s * .2, s, ch ? ch.name : 'ボス', '#c01818', '#fff'); }
+  }
+}
+// [v2.5] 歩き絵のひよっこ：全身（4方向）。歩くと軽く上下に揺れる。職業バッジは右下（体の外側寄り）
+function drawIntruderWalk(x, it, cx, cy, s, t, tag, moving, boss, col) {
+  const h = walkH(it, s), dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+  const dir = walkDir(it), foot = cy + s * .42;
+  const hop = moving ? Math.abs(Math.sin(t * .014 + (it.id || 0))) * s * .07 : 0;
+  x.save();
+  // 足もとの影（ボスは赤い光の輪：宝箱の青と反対の色）
+  if (boss) {
+    const gr = x.createRadialGradient(cx, foot, 1, cx, foot, h * .42);
+    gr.addColorStop(0, 'rgba(255,40,40,.75)'); gr.addColorStop(1, 'rgba(255,40,40,0)');
+    x.fillStyle = gr; x.beginPath(); x.ellipse(cx, foot, h * .42, h * .14, 0, 0, TAU); x.fill();
+  }
+  x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); x.ellipse(cx, foot, h * .22 * (1 - hop / s), h * .07, 0, 0, TAU); x.fill();
+  // 職業の色の細い輪（足もと。だれの職業かを色でも見分けられる）
+  x.strokeStyle = col; x.lineWidth = Math.max(1.5, s * .05); x.beginPath(); x.ellipse(cx, foot, h * .26, h * .085, 0, 0, TAU); x.stroke();
+  const sp = walkSprite(it.cid, dir, h * Math.min(3, dpr));
+  if (boss) { x.shadowColor = '#ff2a2a'; x.shadowBlur = Math.max(4, s * .3); }
+  // 画像（128px）の足もとは下から約2%。足が foot に来るように置く
+  x.drawImage(sp, cx - h / 2, foot - h * .98 - hop, h, h);
+  x.shadowBlur = 0;
+  // 職業バッジ（右下・体に重なりすぎない位置）
+  const br = s * (boss ? .3 : .25), bx = cx + h * .3, by = foot - br * .9;
+  const bimg = uiSprite('cls_' + it.cls, br * 2.6 * dpr);
+  if (bimg) {
+    const bw = br * 2.6;
+    x.fillStyle = col; x.beginPath(); x.arc(bx, by, bw * .5, 0, TAU); x.fill();
+    x.drawImage(bimg, bx - bw / 2, by - bw / 2, bw, bw);
+  } else {
+    x.fillStyle = col; badgeShape(x, it.cls, bx, by, br); x.fill();
+    x.strokeStyle = '#fff'; x.lineWidth = 1.5; x.stroke();
+    x.translate(bx, by); drawMark(x, CLASS_MARK[it.cls], br * .85);
+  }
+  x.restore();
+  if (boss) {
+    x.save(); x.translate(cx, foot - h * .98 - hop - s * .02); x.fillStyle = '#ffd24a'; x.strokeStyle = '#5a3a00'; x.lineWidth = 1; drawMark(x, 'crown', s * .3); x.restore();
+    if (tag) { const ch = C.PARAMS.chars[it.cid]; nameTag(x, cx, foot + s * .3, s, ch ? ch.name : 'ボス', '#c01818', '#fff'); }
   }
 }
 // 職業バッジの外形：剣士=丸、魔法使い=ひし形、僧侶=四角、斥候=三角、重装=六角、ボス=丸
@@ -1226,12 +1355,14 @@ Renderer.prototype.draw = function (rt, now) {
     let sc = 1;
     if (age < 380) { const p = age / 380; sc = 1 + 2.70158 * Math.pow(p - 1, 3) + 1.70158 * Math.pow(p - 1, 2); sc = Math.max(.05, sc); }
     if (sc !== 1) { x.save(); x.translate(cx, cy); x.scale(sc, sc); x.translate(-cx, -cy); }
+    const auraOn = g.skillTicks > 0 && m.state === 'normal' && skMon && (g.skillKind === 'tako' || g.skillKind === 'all') && drawFxFrame(x, 'aura', cx, cy + s * .05, s * 1.3, s * .98, ((now * .0015 + m.id * .29) % 1), 0, .85);
     if (mo && mo.blink) x.globalAlpha = .4;
     drawMonster(x, m.kind, cx, cy, s, m, now, kk);
     x.globalAlpha = 1;
     if (sc !== 1) x.restore();
     this.hits.push({ x: cx + this.ox, y: cy, tg: { id: m.id } });
-    if (g.skillTicks > 0 && m.state === 'normal' && skMon) { x.strokeStyle = `rgba(255,220,80,${.5 + .4 * Math.sin(now * .02 + m.id)})`; x.lineWidth = 1.5; x.beginPath(); x.arc(cx, cy, s * .42, 0, TAU); x.stroke(); }
+    if (auraOn) { /* [v2.5] 隊列の気合い（足もと。サビの下に描いた） */ }
+    else if (g.skillTicks > 0 && m.state === 'normal' && skMon) { x.strokeStyle = `rgba(255,220,80,${.5 + .4 * Math.sin(now * .02 + m.id)})`; x.lineWidth = 1.5; x.beginPath(); x.arc(cx, cy, s * .42, 0, TAU); x.stroke(); }
     if (m.stun > 0) { x.fillStyle = '#fff'; x.font = `900 ${s * .4}px sans-serif`; x.textAlign = 'center'; x.fillText('★', cx + Math.sin(now * .01) * s * .2, cy - s * .4); }
     if (m.hp < m.maxHp) hpBar(x, cx, cy - s * .5, s * .7, m.hp / m.maxHp);
     // [v2.3] 強化LV（Lv2以上・1マス18px以上のときだけ。全体表示では省略）
@@ -1282,18 +1413,22 @@ Renderer.prototype.draw = function (rt, now) {
     if (it.state === 'grab') bob = Math.sin(now * .05) * 1.5;
     if (it.stunT > 0) bob = Math.sin(now * .08) * s * .04;
     if (mo && mo.blink) x.globalAlpha = .4;
-    drawIntruder(x, it, cx + bob, cy, s, now, true);
+    const wk = hasWalk(it), top = wk ? cy + s * .42 - walkH(it, s) * .9 : null;   // [v2.5] 歩き絵：頭の上の高さ
+    const carry = it.state === 'carry';
+    drawIntruder(x, it, cx + bob, cy, s, now, true, fy !== it.y || fx !== it.x);
     x.globalAlpha = 1;
     // [v2.4] 守りの構え（青い盾の輪）・しびれ（ちらつき光）
     if (it.guardT > 0) { x.strokeStyle = `rgba(120,190,255,${.55 + .3 * Math.sin(now * .012)})`; x.lineWidth = Math.max(2, s * .08); x.beginPath(); x.arc(cx, cy, s * .7, 0, TAU); x.stroke(); }
     if (it.stunT > 0 && !drawFxFrame(x, 'stun', cx, cy - s * .55, s * 1.3, s * .98, (now % 400) / 400, 0, .9)) { x.fillStyle = '#ffe14a'; x.font = `900 ${s * .4}px sans-serif`; x.textAlign = 'center'; x.fillText('⚡', cx, cy - s * .7); }
     // [v2.4] LV（HPの数字の横）と MP（減っていたら青い棒）
-    if (s >= 14) lvTag(x, cx + s * (it.isBoss ? .85 : .66), cy - s * (it.isBoss ? 1.02 : .8), s * .9, it.lv || 1);
-    if (it.maxMp > 0 && it.mp < it.maxMp) hpBar(x, cx, cy + s * (it.isBoss ? .82 : .66), s * .7, it.mp / it.maxMp, '#5ab0ff', true);
+    // 歩き絵のときは、頭の上（宝箱を運ぶときは宝箱の上）に HP・LV
+    const hy = wk ? (carry ? top - s * .62 : top - s * .12) : cy - s * (it.isBoss ? 1.02 : .78);
+    if (s >= 14) lvTag(x, cx + s * (it.isBoss ? .85 : .66), hy - s * .02, s * .9, it.lv || 1);
+    if (it.maxMp > 0 && it.mp < it.maxMp) hpBar(x, cx, wk ? cy + s * .58 : cy + s * (it.isBoss ? .82 : .66), s * .7, it.mp / it.maxMp, '#5ab0ff', true);
     this.hits.push({ x: cx + this.ox, y: cy, tg: { id: it.id } });
-    hpNum(x, cx, cy - s * (it.isBoss ? 1.02 : .78), s, it.hp, it.maxHp);   // ひよっこのHPは数字で表示
+    if (carry) drawChest(x, cx, wk ? top + s * .12 : cy - s * .38, s * (wk ? .72 : .8), 'carried', now);   // [v2.1] 宝箱を頭の上に持ち上げて運ぶ
+    hpNum(x, cx, hy, s, it.hp, it.maxHp);   // ひよっこのHPは数字で表示
     if (it.state === 'grab' || it.state === 'carry') {
-      if (it.state === 'carry') drawChest(x, cx, cy - s * .38, s * .8, 'carried', now);   // [v2.1] 宝箱を頭の上に持ち上げて運ぶ
       x.fillStyle = '#ff3a3a'; x.font = `900 ${s * .8}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
       x.strokeStyle = '#fff'; x.lineWidth = 3; x.strokeText('!', cx + s * .55, cy - s * .55); x.fillText('!', cx + s * .55, cy - s * .55);
     } else if (it.state === 'retreat') {
@@ -1391,6 +1526,7 @@ Renderer.prototype.ev = function (e, now) {
     case 'spawn': case 'birth': case 'evolve': {
       const [cx, cy] = P(e.x, e.y);
       this.born.set(e.id, now);
+      if (e.type !== 'evolve' && fxImg('spawn')) F.sprites.push({ name: 'spawn', x: cx, y: cy, w: s * 1.5, h: s * 1.12, rot: 0, life: 0, max: 380 });   // [v2.5] サビ誕生の「ぽん」
       for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; F.parts.push({ x: cx, y: cy, vx: Math.cos(a) * 2, vy: Math.sin(a) * 2, life: 0, max: 450, size: 3, color: KIND_COLOR[e.kind] || '#fff', shape: 'star', grav: 0 }); }
       if (e.type === 'evolve') { F.rings.push({ x: cx, y: cy, r0: s * .2, r1: s * 1.2, color: '#ffe14a', life: 0, max: 600, w: 3 }); F.texts.push({ x: cx, y: cy - s * .5, text: e.adult ? '成虫に！' : 'しんか！', color: '#ffe14a', life: 0, max: 1000, size: s * .5 }); }
       break;
@@ -1481,6 +1617,11 @@ Renderer.prototype.ev = function (e, now) {
     case 'egg': case 'pupa': { const [cx, cy] = P(e.x, e.y); F.rings.push({ x: cx, y: cy, r0: 2, r1: s * .6, color: '#fff', life: 0, max: 350, w: 2 }); break; }
     case 'skill': {
       // [v2.1] ソウルの青い鬼火：当たったひよっこに青い炎
+      // [v2.5] S6 始原の陣：見ている範囲のまん中に大きく
+      if (e.founder === 'all' && fxImg('jin')) {
+        const [vx, vy] = this.toCell(this.vw / 2, this.vh / 2), [jx, jy] = P(vx, vy), jw = Math.min(this.vw * 1.1, this.vh * 1.4);
+        F.sprites.push({ name: 'jin', x: jx, y: jy, w: jw, h: jw * .75, rot: 0, life: 0, max: 1600 });
+      }
       for (const h of (e.hits || [])) {
         const [cx, cy] = P(h.x, h.y);
         F.flames.push({ x: cx, y: cy, life: 0, max: 1100 });
@@ -1504,6 +1645,11 @@ Renderer.prototype.ev = function (e, now) {
     case 'guard': { const [cx, cy] = P(e.x, e.y); F.rings.push({ x: cx, y: cy, r0: s * .9, r1: s * .5, color: '#8cc8ff', life: 0, max: 450, w: 4 }); F.texts.push({ x: cx, y: cy - s * .9, text: '守りの構え', color: '#8cc8ff', life: 0, max: 900, size: s * .36 }); break; }
     case 'sense': { const [cx, cy] = P(e.x, e.y); F.rings.push({ x: cx, y: cy, r0: s * .3, r1: s * 2.2, color: '#ffe08a', life: 0, max: 700, w: 3 }); F.texts.push({ x: cx, y: cy - s * .9, text: '気配さがし…', color: '#ffe08a', life: 0, max: 1000, size: s * .36 }); break; }
     case 'grow': { const [cx, cy] = P(e.x, e.y); for (let i = 0; i < 5; i++) F.parts.push({ x: cx, y: cy, vx: (R() - .5) * 2, vy: -1 - R(), life: 0, max: 400, size: 3, color: '#ffb35a', shape: 'star', grav: 0 }); break; }
+    case 'upgrade': {   // [v2.5] 盤面のLVアップ（無限の試練の強化のあと）：見えているサビに光
+      if (!fxImg('levelup') || !this.g) break;
+      let n = 0;
+      for (const m of this.g.monsters) { if (m.state !== 'normal' || ++n > 30) continue; const [cx, cy] = P(m.x, m.y); F.sprites.push({ name: 'levelup', x: cx, y: cy - s * .2, w: s * 1.4, h: s * 1.05, rot: 0, life: -n * 30, max: 700 }); }
+      break; }
     case 'invert': { const [cx, cy] = P(e.x, e.y); F.rings.push({ x: cx, y: cy, r0: s * .3, r1: s * (e.r + .5), color: '#ffffff', life: 0, max: 600, w: 6 }); break; }
   }
 };
@@ -1548,7 +1694,7 @@ Renderer.prototype.drawFx = function (now) {
   x.globalAlpha = 1;
   // [v2.4] エフェクト画像（4コマ）
   F.sprites = F.sprites.filter(p => (p.life += dt) < p.max);
-  for (const p of F.sprites) drawFxFrame(x, p.name, p.x, p.y, p.w, p.h, p.life / p.max, p.rot, p.a);
+  for (const p of F.sprites) if (p.life >= 0) drawFxFrame(x, p.name, p.x, p.y, p.w, p.h, p.life / p.max, p.rot, p.a);
   // 目を回して帰っていくひよっこ
   F.ghosts = F.ghosts.filter(g => (g.life += dt) < g.max);
   for (const gh of F.ghosts) {
@@ -1564,7 +1710,7 @@ Renderer.prototype.drawFx = function (now) {
   }
   // [v2.1] 青い鬼火
   F.flames = F.flames.filter(f => (f.life += dt) < f.max);
-  for (const f of F.flames) { const k = f.life / f.max; drawOnibi(x, f.x, f.y - k * s * .6, s * (.7 - k * .2), 1 - k, now); }
+  for (const f of F.flames) { const k = f.life / f.max; if (!drawFxFrame(x, 'onibi', f.x, f.y - k * s * .5, s * 1.5, s * 1.12, (f.life % 400) / 400, 0, 1 - k * k)) drawOnibi(x, f.x, f.y - k * s * .6, s * (.7 - k * .2), 1 - k, now); }   // [v2.5] 鬼火の画像
   // 文字
   F.texts = F.texts.filter(t => (t.life += dt) < t.max);
   x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -1605,6 +1751,9 @@ Renderer.prototype.drawSkillAura = function (g, SK, now, inView, interp, rt) {
     for (const it of g.intruders) {
       if (!inView(it.x, it.y)) continue;
       const [fx, fy] = interp(it, rt), [cx, cy] = this.cellCenter(fx, fy), yy = cy + s * .38;
+      // [v2.5] 切削液の水たまりの画像：はじめに1コマ目→効果が続く間は2〜3コマ目をくり返す→終わりぎわに4コマ目
+      const el = (SK.ticks || 200) - g.skillTicks, pf = el < 4 ? 0 : g.skillTicks < 8 ? 3 : 1 + (((now / 260) + it.id) | 0) % 2;
+      if (drawFxCell(x, 'puddle', cx, yy - s * .05, s * 1.5, s * 1.12, pf, .9)) continue;
       x.fillStyle = 'rgba(170,240,60,.45)'; x.beginPath(); x.ellipse(cx, yy, s * .58, s * .17, 0, 0, TAU); x.fill();
       const k = (now * .002 + it.id * .3) % 1;
       x.strokeStyle = `rgba(220,255,140,${.8 * (1 - k)})`; x.lineWidth = 1.5; x.beginPath(); x.ellipse(cx, yy, s * .58 * k + 2, s * .17 * k + 1, 0, 0, TAU); x.stroke();
@@ -1632,6 +1781,7 @@ Renderer.prototype.drawSkillAura = function (g, SK, now, inView, interp, rt) {
     for (const it of g.intruders) {
       if (it.hp <= 0 || it.gone) continue;
       const [cx, cy] = this.cellCenter(it.x, it.y);
+      if (drawFxFrame(x, 'soundwave', cx, cy, s * 2.2, s * 1.65, ((now * .0012 + it.id * .2) % 1), 0, .9)) continue;   // [v2.5] 打音の波紋の画像
       for (const ph of [0, .5]) { const k = (now * .0012 + it.id * .2 + ph) % 1; x.strokeStyle = `rgba(200,245,255,${1 - k})`; x.lineWidth = 3; x.beginPath(); x.arc(cx, cy, s * (.45 + k * 1.1), 0, TAU); x.stroke(); }
     }
     x.restore();
@@ -1642,11 +1792,12 @@ Renderer.prototype.drawSkillAura = function (g, SK, now, inView, interp, rt) {
       if (m.state !== 'normal' || !inView(m.x, m.y) || (m.id % 3 && !SK.healEvery)) continue;
       if (++n > 40) break;
       const [fx, fy] = interp(m, rt), [cx, cy] = this.cellCenter(fx, fy);
-      drawButterfly(x, cx + Math.sin(now * .002 + m.id) * s * .3, cy - s * .5 + Math.cos(now * .003 + m.id) * s * .15, s * .22, now, m.id);
+      const bx = cx + Math.sin(now * .002 + m.id) * s * .3, by = cy - s * .5 + Math.cos(now * .003 + m.id) * s * .15;
+      if (!drawFxFrame(x, 'butterfly', bx, by, s * 1.0, s * .75, ((now * .002 + m.id * .37) % 1), 0, .95)) drawButterfly(x, bx, by, s * .22, now, m.id);   // [v2.5] 光の蝶の画像
     }
   }
 };
 function drawMarkStar(x, r) { x.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * .35 : r; x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } x.closePath(); x.fill(); }
 
-root.DigRender = { FX_NAMES, loadFx, fxImg, drawFxFrame, UI_ICONS, loadUiIcons, uiIcon, uiIconURL, uiSprite, SKY, EDGE_K, KIND_COLOR, IMG, FOE, FOE_IDS, TILE, TILE_IDS, loadTiles, soilTile, drawTileSample, loadImages, headIcon, drawMonster, drawMaster, drawChest, chestImgOn, drawIntruder, drawMark, drawGem, badgeShape, Renderer };
+root.DigRender = { loadArt, faceImg, faceURL, faceIcon, ui2, ui2URL, walkImg, WALK_IDS, FX2_NAMES, drawFxCell, FX_NAMES, loadFx, fxImg, drawFxFrame, UI_ICONS, loadUiIcons, uiIcon, uiIconURL, uiSprite, SKY, EDGE_K, KIND_COLOR, IMG, FOE, FOE_IDS, TILE, TILE_IDS, loadTiles, soilTile, drawTileSample, loadImages, headIcon, drawMonster, drawMaster, drawChest, chestImgOn, drawIntruder, drawMark, drawGem, badgeShape, Renderer };
 })(typeof self !== 'undefined' ? self : this);

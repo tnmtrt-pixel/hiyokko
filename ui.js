@@ -221,7 +221,8 @@ function founderOf(gg) { return (gg && gg.founder) || 'kura'; }
 // 顔アイコン（div）の HTML
 function faceHTML(id, cls) {
   if (id === 'all') return `<span class="face5 ${cls || ''}">${F_IDS.map(k => faceHTML(k, 'mini')).join('')}</span>`;
-  const f = FOUNDER[id] || FOUNDER.kura;
+  const f = FOUNDER[id] || FOUNDER.kura, fu = R.faceURL(FOUNDER[id] ? id : 'kura');   // [v2.5] 塔2の顔（img/face）を優先
+  if (fu) return `<span class="fface hasface ${cls || ''}" style="background-image:url(${fu});border-color:${f.color}"></span>`;
   return `<span class="fface ${cls || ''}" style="background-image:url(img/${f.img}.webp);background-position:${f.face[0]};background-size:${f.face[1]};border-color:${f.color}"></span>`;
 }
 
@@ -261,7 +262,7 @@ let cur = null;
 function show(id) {
   for (const s of document.querySelectorAll('.screen')) s.classList.toggle('active', s.id === id);
   cur = id;
-  if (id === 'title') refreshTitle();
+  if (id === 'title') { refreshTitle(); if (typeof persistBook === 'function') persistBook(); }
   if (id === 'select') buildSelect();
 }
 function allStar3() { return P.stages.every(s => (save.stars[s.id] || 0) >= 3); }
@@ -288,11 +289,12 @@ function buildSelect() {
     el.className = 'card' + (lock ? ' locked' : '') + (id === 'endless' ? ' endless' : '');
     el.style.backgroundImage = `url(img/${CARD_BG[id]}.webp)`;
     let st = '';
-    if (id !== 'endless') for (let i = 1; i <= 3; i++) st += `<span class="${i <= starsN ? 'on' : ''}">★</span>`;
+    if (id !== 'endless') for (let i = 1; i <= 3; i++) st += starHTML(i <= starsN);
     el.innerHTML = `<div class="inner"><div class="num">${title}</div><div class="name">${name}</div>` +
       (id !== 'endless' ? `<div class="stars">${st}</div>` : '') + (extra ? `<div class="best">${extra}</div>` : '') + `</div>` +
       `<div class="faces">${faces.slice(0, 5).map(f => `<div class="face${P.chars[f].cls === 'boss' ? ' boss' : ''}" style="background-image:url(img/${f}.webp);border-color:${P.chars[f].cls === 'boss' ? '#e02020' : P.classes[P.chars[f].cls].color}"></div>`).join('')}</div>` +
-      (lock ? `<div class="lock">${id === 'endless' ? 'ステージ3をクリアで解放' : 'まえのステージをクリアで解放'}</div>` : '');
+      (!lock && id !== 'endless' && save.cleared[id] && R.ui2URL('check') ? `<span class="clr">${art2('check')}</span>` : '') +
+      (lock ? `<div class="lock">${art2('lock', 'lic')}${id === 'endless' ? 'ステージ3をクリアで解放' : 'まえのステージをクリアで解放'}</div>` : '');
     if (!lock) el.addEventListener('click', () => { SFX.tap(); startStage(id); });
     list.appendChild(el);
   };
@@ -390,6 +392,7 @@ function startStage(id, opts) {
     if (pre) talk(pre, showIntro); else showIntro();
   }
   if (demo) toast('デモプレイ中（AIが遊んでいます）', 2500);
+  bookStartGame();
 }
 function showIntro() {
   if (!g) return;
@@ -592,14 +595,17 @@ function updateHud() {
   let ph;
   if (g.status === 'prep') {
     const n = g.endless ? (P.endless.countBase) : g.stageDef.waves[0].units.length;
-    ph = `<span class="tag prep">準備</span>${holding && C.prepEndsNext(g) ? '0:00' : fmt((P.prepTicks - g.tick) / 10)} ／ 次のひよっこ ${n}人`;
+    ph = `<span class="tag prep">${art2('hourglass', 'hic')}準備</span>${holding && C.prepEndsNext(g) ? '0:00' : fmt((P.prepTicks - g.tick) / 10)} ／ 次のひよっこ ${n}人`;
   } else {
     const wi = C.waveInfo(g);
-    if (g.endless) ph = `<span class="tag inv">WAVE ${wi.cur}</span>のこり ${wi.left}人 ／ 次まで ${fmt((g.endlessNextAt - (g.tick - g.invasionStart)) / 10)}`;
-    else ph = `<span class="tag inv">WAVE ${Math.max(1, wi.cur)}/${wi.total}</span>のこり ${wi.left}人`;
+    if (g.endless) ph = `<span class="tag inv">WAVE ${wi.cur}</span>のこり ${art2('chick', 'hic')}${wi.left}人 ／ 次まで ${fmt((g.endlessNextAt - (g.tick - g.invasionStart)) / 10)}`;
+    else {
+      if (hudCache.wv !== wi.cur) { if (hudCache.wv != null && wi.cur > 1) waveBan(wi.cur); hudCache.wv = wi.cur; }
+      ph = `<span class="tag inv">WAVE ${Math.max(1, wi.cur)}/${wi.total}</span>のこり ${art2('chick', 'hic')}${wi.left}人`;
+    }
   }
   setText('hudPhase', ph);
-  setText('hudPop', `サビ ${g.monsters.length}`);
+  setText('hudPop', `${art2('sabi', 'hic')}サビ ${g.monsters.length}`);
   // [ls] 侵入中はひよっこの名前とHPを横に並べる（0.25秒ごとに更新）
   const nowH = performance.now();
   if (!hudCache.foeAt || nowH - hudCache.foeAt > 250) {
@@ -607,8 +613,8 @@ function updateHud() {
     const its = g.intruders.filter(it => it.hp > 0 && !it.gone);
     const html = its.slice(0, 8).map(it => {
       const col = it.isBoss ? '#f0c040' : P.classes[it.cls].color, hp = Math.max(0, Math.round(100 * it.hp / it.maxHp));
-      const ci = R.uiIconURL('cls_' + it.cls);   // [v2.3] 職業バッジの画像
-      return `<span class="foe${it.isBoss ? ' boss' : ''}${it.state === 'grab' || it.state === 'carry' ? ' grab' : ''}">${ci ? `<i class="ci" style="background-image:url(${ci});border-color:${col}"></i>` : `<i style="background:${col}"></i>`}${it.name}<small class="lvn">Lv${it.lv || 1}</small><b class="hpn" style="color:${hp > 50 ? '#7dff8a' : hp > 25 ? '#ffd24a' : '#ff6a5a'}">♥${Math.max(0, Math.ceil(it.hp))}</b></span>`;
+      const ci = R.uiIconURL('cls_' + it.cls), fu = R.faceURL(it.cid);   // [v2.3] 職業バッジの画像／[v2.5] 顔（img/face）があれば顔
+      return `<span class="foe${it.isBoss ? ' boss' : ''}${it.state === 'grab' || it.state === 'carry' ? ' grab' : ''}">${fu ? `<i class="ci fc" style="background-image:url(${fu});border-color:${col}"></i>` : ci ? `<i class="ci" style="background-image:url(${ci});border-color:${col}"></i>` : `<i style="background:${col}"></i>`}${it.name}<small class="lvn">Lv${it.lv || 1}</small><b class="hpn" style="color:${hp > 50 ? '#7dff8a' : hp > 25 ? '#ffd24a' : '#ff6a5a'}">♥${Math.max(0, Math.ceil(it.hp))}</b></span>`;
     }).join('') + (its.length > 8 ? `<span class="foe">ほか${its.length - 8}人</span>` : '');
     setText('hudFoes', html);
   }
@@ -682,6 +688,7 @@ function handleEvents(now) {
   let digS = false, birthS = false;
   for (const e of evs) {
     rend.ev(e, now);
+    bookEvent(e);   // [v2.5] 図鑑・きろく
     switch (e.type) {
       case 'dig': digS = true; lastDigTick = g.tick; break;
       case 'undo': SFX.tap(); break;
@@ -691,7 +698,7 @@ function handleEvents(now) {
       case 'knockout': SFX.ko(); break;
       case 'grab':
         SFX.grab(); warnUntil = performance.now() + 2200;
-        $('warnmsg').textContent = '宝箱がつかまった！'; $('warnmsg').classList.add('show');
+        $('warnmsg').innerHTML = art2('warn', 'wic') + '宝箱がつかまった！'; $('warnmsg').classList.add('show');
         if (navigator.vibrate) try { navigator.vibrate([80, 60, 80]); } catch (er) { /* 無視 */ }
         // [ls] カメラ追従は控えめ：宝箱が画面の外にいるときだけ、そこへ1回スクロール（指で操作中はしない）
         if (!pdown && !pinch && !cellOnScreen(g.master.x, g.master.y, .5)) panTo(g.master.x, g.master.y);
@@ -706,23 +713,32 @@ function handleEvents(now) {
         // [r2] はじめての侵入では「侵入中も壊せる」を強く伝える（チュートリアル中は吹き出しで伝える）
         if (!save.invTip && !ai && !tut) { save.invTip = true; persist(); toast('ひよっこがやってきた！ 侵入中も壊せるよ。ハンマーでサビを足し続けよう！', 3800); }
         else toast(g.endless ? 'ウェーブ開始！' : 'ひよっこがやってきた！', 1500);
-        hideSheet(); closeConfirm();   // M3: 侵入開始でシートを閉じる
+        waveBan(1); hideSheet(); closeConfirm();   // M3: 侵入開始でシートを閉じる
         if (tut) { if (tut.step !== 'during') { running = true; tutGo('during'); } }
         break;
-      case 'wave': if (e.n > 1) toast(`WAVE ${e.n}！ ハンマー +${e.bonus}` + (e.veins ? `・新しい鉱脈 +${e.veins}` : ''), 1800); break;
+      case 'wave': waveBan(e.n); if (e.n > 1) toast(`WAVE ${e.n}！ ハンマー +${e.bonus}` + (e.veins ? `・新しい鉱脈 +${e.veins}` : ''), 1800); break;
       case 'won': case 'lost': endTimer = now + 1600; (e.type === 'won' ? SFX.win : SFX.lose)(); break;
     }
   }
+  bookScan();   // [v2.5] 塔に入ってきたひよっこを図鑑に登録
   if (digS) SFX.dig();
   if (birthS) SFX.birth();
   evs.length = 0;
 }
 
+// [v2.5] WAVE の帯（ribbon）
+function waveBan(n) {
+  const el = $('waveban'); if (!el) return;
+  const wi = g ? C.waveInfo(g) : null;
+  el.textContent = g && !g.endless && wi ? `WAVE ${n}/${wi.total}` : `WAVE ${n}`;
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+}
 function frame(now) {
   requestAnimationFrame(frame);
   if (cur !== 'game' || !g) { last = now; return; }
   const dt = Math.min(250, now - (last || now)); last = now;
   if (running && !paused && !holding && (g.status === 'prep' || g.status === 'invasion')) {
+    bookPlayTime(dt);
     acc += dt * speed;
     let n = 0;
     while (acc >= P.tickMs && n < 80) {
@@ -1000,6 +1016,28 @@ function icHTML(name, cls) {
   const u = R.uiIconURL(name);
   return u ? `<span class="uic ${cls || ''}" style="background-image:url(${u})"></span>` : `<span class="uic uic-fb ${cls || ''}">${IC_FB[name] || ''}</span>`;
 }
+// [v2.5] img/ui2 の小さなアイコン（読めなければ空＝今までの表示）
+function art2(name, cls) { const u = R.ui2URL(name); return u ? `<span class="a2 ${cls || ''}" style="background-image:url(${u})"></span>` : ''; }
+function starHTML(on, style) {
+  const u = R.ui2URL(on ? 'star_on' : 'star_off');
+  return u ? `<span class="${on ? 'on ' : ''}st2" style="background-image:url(${u});${style || ''}"></span>` : `<span class="${on ? 'on' : ''}" style="${style || ''}">★</span>`;
+}
+const MEDAL = { S: 'medal_gold', A: 'medal_silver', B: 'medal_bronze', C: 'medal_iron' };
+function medalHTML(rank) {
+  const u = R.ui2URL(MEDAL[rank] || 'medal_iron');
+  return u ? `<div class="rank medal r-${rank}" style="background-image:url(${u})"><b>${rank}</b></div>` : `<div class="rank r-${rank}">${rank}</div>`;
+}
+// 新しい素材が読めたら：画面の枠（9スライス）を使う印を付ける・効果音の絵
+function applyArt() {
+  const fr = ['frame_talk', 'frame_btn', 'frame_btn_gold', 'frame_panel', 'frame_bubble', 'ribbon'].every(n => R.ui2(n));
+  document.documentElement.classList.toggle('art2', fr);
+  syncSoundIc();
+}
+function syncSoundIc() {
+  const el = document.querySelector('.sndic'); if (!el) return;
+  const u = R.ui2URL(save.settings.sound ? 'sound_on' : 'sound_off');
+  el.style.backgroundImage = u ? `url(${u})` : ''; el.style.display = u ? '' : 'none';
+}
 // data-ic の要素（HTML 側）に絵を入れる。下の操作ボタンなどは、画像が読めたときだけ SVG を画像に置きかえる
 function applyIcons() {
   for (const el of document.querySelectorAll('[data-ic]')) {
@@ -1094,7 +1132,7 @@ function upLvFx(el, lv) {
   el.classList.remove('lvup'); void el.offsetWidth; el.classList.add('lvup');
   const fx = $('upFx'), r = el.getBoundingClientRect(), pr = $('upgrade').getBoundingClientRect();
   fx.style.left = (r.left + r.width / 2 - pr.left) + 'px'; fx.style.top = (r.top + r.height / 2 - pr.top) + 'px';
-  fx.innerHTML = `<div class="fx">${icHTML('levelup')}<b>LV ${lv}！</b></div>`;
+  fx.innerHTML = `<div class="fx">${R.fxImg('levelup') ? '<span class="fx2 lvfx"></span>' : icHTML('levelup')}<b>LV ${lv}！</b></div>`;   // [v2.5] LVアップの演出（4コマ）
   clearTimeout(upLvFx.t); upLvFx.t = setTimeout(() => { fx.innerHTML = ''; }, 1000);
 }
 function upHoldStop() { if (upHold) { clearTimeout(upHold.t); if (upHold.el) upHold.el.classList.remove('pour'); upHold = null; } }
@@ -1217,7 +1255,7 @@ function renderSheet() {
       html = `<div class="t">${d.name} <span class="lvb">Lv${mlv}</span></div>HP ${Math.max(0, m.hp)}/${m.maxHp}　攻撃 ${f1(C.monAtkBase(P, m) * (g.um ? g.um[m.kind].atk : 1))}${d.magic ? '（魔法）' : '（物理）'}` + (mdf ? `　物防 ${mdf}` : '') + (d.hunger ? `　まんぷく ${m.satiety}` : '') + `　${(m.age / 10) | 0}秒<br>` +
         `状態：${st}　体の鉄${m.body.iron}/電${m.body.charge}<br><small>${KIND_TX[m.kind]}</small>`;
     } else if (it) {
-      x.drawImage(R.headIcon(it.cid, 96), 8, 8, 96, 96);
+      x.drawImage(R.faceIcon(it.cid, 96), 8, 8, 96, 96);   // [v2.5] 塔2の顔を優先
       const cl = P.classes[it.cls];
       const tr = Object.keys(it.traits).map(k => TRAIT_TX[k] || k).join('、');
       const ci = R.uiIconURL('cls_' + it.cls);
@@ -1259,7 +1297,7 @@ function showResult() {
   if (g.endless) $('rTitle').textContent = `ウェーブ ${r.wave} まで耐えた！`;
   else $('rTitle').textContent = r.won ? 'クリア！' : 'まだ渡すには早い！';
   let st = '';
-  if (!g.endless) for (let i = 1; i <= 3; i++) st += `<span class="${i <= r.stars ? 'on' : ''}" style="animation-delay:${i * .25}s">★</span>`;
+  if (!g.endless) for (let i = 1; i <= 3; i++) st += starHTML(i <= r.stars, `animation-delay:${i * .25}s`);
   $('rStars').innerHTML = st;
   const tk = $('rTak');
   tk.style.display = '';
@@ -1284,6 +1322,7 @@ function showResult() {
   // L3: 負けたときはスコアを出さない（「壊さないほど高い」誤解の防止）
   $('rScore').textContent = (r.won || g.endless) ? `スコア ${r.score}` : 'スコアはクリアしたときに出るよ';
   $('rScore').classList.toggle('dim', !(r.won || g.endless));
+  bookResult(r);   // [v2.5] きろく
   // 保存
   if (!ai) {
     if (g.endless) { if (r.wave > (save.endlessBestWave || 0)) save.endlessBestWave = r.wave; }
@@ -1321,7 +1360,7 @@ function campaignResult(r) {
   campNext = next;
   const cp = next ? next.campaign : null;
   const row = (a, b, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td>${a}</td><td>${b}</td></tr>`;
-  let html = `<div class="rk"><div><b>ステージリザルト</b><br>スコア <b style="font-size:20px;color:#ffe08a">${res.score}</b></div><div class="rank r-${res.rank}">${res.rank}</div></div>`;
+  let html = `<div class="rk"><div><b>ステージリザルト</b><br>スコア <b style="font-size:20px;color:#ffe08a">${res.score}</b></div>${medalHTML(res.rank)}</div>`;
   html += '<table>' + row(`のこりハンマー（ハンマーボーナス）`, `+${res.left}`) +
     row(`試練ボーナス（撃破 ${res.kills}人・サビ${res.monsters}匹）`, `+${res.koboPower}`) +
     row(`タイムボーナス（${res.fastSec > 0 ? `目安より${res.fastSec}秒はやい` : '目安どおり'}）`, `+${res.timePower}`) +
@@ -1339,7 +1378,7 @@ function campaignResult(r) {
   // セーブ：次のステージの開始時点（最後なら消す）
   if (camp) {
     if (next) { camp.snap = next; camp.pre = next; camp.upgPending = !!P.upgrade.on; camp.savedAt = Date.now(); }   // [v2.3] pre＝強化の前（強化からやり直す用）
-    else { save.campaignCleared = true; save.campaignBest = Math.max(save.campaignBest || 0, (g.campaign && g.campaign.totalScore || 0) + res.score); camp = null; }
+    else { if (counting()) { book.rec.campClears++; persistBook(); } save.campaignCleared = true; save.campaignBest = Math.max(save.campaignBest || 0, (g.campaign && g.campaign.totalScore || 0) + res.score); camp = null; }
     if (!persistCamp()) toast('セーブできなかった（ブラウザの保存がいっぱい？）', 2400);
   }
   if (!next) $('rTitle').textContent = '試練クリア！';
@@ -1542,7 +1581,7 @@ function howGo(i) {
   $('howNext').textContent = howIdx === ps.length - 1 ? 'とじる' : 'つぎへ';
 }
 function openHowto(from) { howFrom = from; show('howto'); howGo(0); }
-function closeHowto() { if (howFrom === 'game') { show('game'); } else show('title'); }
+function closeHowto() { if (howFrom === 'game') { show('game'); } else if (howFrom === 'book') { show('book'); $('bookDetail').classList.remove('show'); } else show('title'); }
 
 // ---------------------------------------------------------------- イベント登録
 function bind() {
@@ -1666,7 +1705,7 @@ function closeConfirm() {
   confirmPaused = false; confirmCb = null;
 }
 // [pt] 縦持ちが基本・横持ちにも対応（向きの案内・自動ポーズは出さない）
-function syncSwitches() { $('swCareful').classList.toggle('on', !!save.settings.careful); $('swSound').classList.toggle('on', !!save.settings.sound); $('swConfirm').classList.toggle('on', !!save.settings.confirmEveryWave); }
+function syncSwitches() { $('swCareful').classList.toggle('on', !!save.settings.careful); $('swSound').classList.toggle('on', !!save.settings.sound); $('swConfirm').classList.toggle('on', !!save.settings.confirmEveryWave); syncSoundIc(); }
 function openPause() {
   if (!g) return; paused = true; syncSwitches();
   // M1: ポーズ画面にも目標を表示
@@ -1678,9 +1717,206 @@ function openPause() {
 }
 function closePause() { paused = false; $('pause').classList.remove('show'); }
 
+// ---------------------------------------------------------------- [v2.5] バージョン・おしらせ・きろく・図鑑
+const VERSION = '2.5';   // index.html の ASSET_V（js/css の ?v=）と合わせる
+// 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
+const CHANGELOG = [
+  { ver: '2.5', date: '2026-12-03', items: [
+    'ひよっこが<b>歩き絵</b>で歩くようになった（向きが変わる・宝箱は頭の上に持ち上げて運ぶ）',
+    '顔アイコン・スキルの演出・サビの芽や巣・ボタンや会話の枠など、<b>新しい絵</b>がたくさん',
+    '<b>図鑑</b>（ひよっこ／サビ）・<b>きろく</b>・この<b>おしらせ</b>ができた'] },
+  { ver: '2.4', date: '2026-12-02', items: [
+    '塔が <b>100×70</b> マスの大きさに。ミニマップで動き回れる',
+    '<b>サビたちを作り直し</b>：サビの芽・巣・卵・サナギ。鉱脈からサビ犬・サビゴーレム',
+    'ひよっこに LV・MP・スキル（回転斬り・貫通の雷・回復 など）'] },
+  { ver: '2.3', date: '2026-12-02', items: [
+    'ステージのあとに<b>試練の強化</b>：のこりハンマーでサビやハンマーをLVアップ',
+    'ボタンや卵・サナギに<b>アイコンの絵</b>'] },
+  { ver: '2.2', date: '2026-12-02', items: [
+    '<b>縦持ち</b>が基本の画面に（上にステータス、下に操作ボタン）。横持ちでも遊べる'] },
+  { ver: '2.1', date: '2026-12-02', items: [
+    '<b>ひよっこのくせになまいきだ</b> に生まれ変わり：初代マイスター5人の会話と、ステージごとの担当スキル',
+    '守るものは図面の入った<b>宝箱</b>。入口まで運ばれたら負け'] },
+  { ver: '2.0', date: '2026-12-02', items: [
+    '<b>キャンペーン</b>：S1→S6 を同じ塔で続けて遊ぶ（通路・サビ・宝箱を引き継ぐ）。「つづきから」も'] },
+];
+const BOOK_KEY = 'hiyokko-book-v1';
+let book = { seenVer: null, rec: { plays: 0, campClears: 0, stage: {}, kills: 0, births: 0, endlessBest: 0, playSec: 0 }, foes: {}, mons: {} };
+let bookFresh = true;   // 記録がまだない（はじめての起動）
+try {
+  const b = JSON.parse(localStorage.getItem(BOOK_KEY) || 'null');
+  if (b) { bookFresh = false; book = Object.assign(book, b, { rec: Object.assign(book.rec, b.rec || {}) }); }
+} catch (e) { /* 読めなければ初期値 */ }
+function persistBook() { try { localStorage.setItem(BOOK_KEY, JSON.stringify(book)); } catch (e) { /* 保存できない環境 */ } }
+// 本当のプレイだけ数える（AI・デモは数えない）
+function counting() { return !ai && !demo; }
+let bookSeen = new Set(), playAcc = 0, playSaveAt = 0;
+function bookMeet(cid) {
+  const f = book.foes[cid] || (book.foes[cid] = { met: 0, ko: 0 });
+  f.met++;
+}
+function bookMon(key, n) { book.mons[key] = (book.mons[key] || 0) + (n || 0); }
+// ゲームのイベントから加算（handleEvents から呼ぶ）
+function bookEvent(e) {
+  if (!counting()) return;
+  switch (e.type) {
+    case 'knockout': book.rec.kills++; (book.foes[e.cid] || (book.foes[e.cid] = { met: 1, ko: 0 })).ko++; break;
+    case 'spawn': case 'birth': book.rec.births++; bookMon(e.kind, 1); if (e.how === 'dig' && P.monsters[e.kind].sprout) bookMon('sprout', 0); break;
+    case 'evolve': bookMon(e.kind, 0); break;
+    case 'egg': bookMon('egg', 0); break;
+    case 'pupa': bookMon('pupa', 0); break;
+  }
+}
+// 0.25秒ごと：塔に入ってきたひよっこを登録（はじめて出会う）
+function bookScan() {
+  if (!g || !counting()) return;
+  for (const it of g.intruders) if (!bookSeen.has(it.id)) { bookSeen.add(it.id); bookMeet(it.cid); }
+}
+function bookStartGame() { bookSeen = new Set(); if (counting()) { book.rec.plays++; persistBook(); } }
+function bookPlayTime(dt) {
+  if (!counting()) return;
+  playAcc += dt;
+  if (playAcc >= 1000) { const s = (playAcc / 1000) | 0; book.rec.playSec += s; playAcc -= s * 1000; }
+  const now = performance.now(); if (now - playSaveAt > 30000) { playSaveAt = now; persistBook(); }
+}
+const RANK_ORD = { S: 4, A: 3, B: 2, C: 1 };
+function bookResult(r) {
+  if (!counting()) return;
+  if (g.endless) book.rec.endlessBest = Math.max(book.rec.endlessBest || 0, r.wave || 0);
+  else if (r.won) {
+    let rank = null; try { rank = C.stageResult(g).rank; } catch (e) { rank = null; }
+    const sec = Math.round(g.tick / 10), o = book.rec.stage[stageId] || {};
+    if (rank && (!o.rank || RANK_ORD[rank] > RANK_ORD[o.rank])) o.rank = rank;
+    if (!o.sec || sec < o.sec) o.sec = sec;
+    o.clears = (o.clears || 0) + 1;
+    book.rec.stage[stageId] = o;
+  }
+  persistBook();
+}
+// おしらせ
+function openNews(all) {
+  const list = all ? CHANGELOG : CHANGELOG.slice(0, 1);
+  $('newsTitle').textContent = all ? 'おしらせ（更新のきろく）' : `ver ${VERSION} になったよ！`;
+  $('newsBody').innerHTML = list.map(c => `<div class="nv"><b>ver ${c.ver}</b>${c.date ? `<small>${c.date}</small>` : ''}<ul>${c.items.map(t => `<li>${t}</li>`).join('')}</ul></div>`).join('');
+  $('news').classList.add('show'); $('newsBody').scrollTop = 0;
+  book.seenVer = VERSION; persistBook(); $('newsDot').classList.remove('on');
+}
+function closeNews() { $('news').classList.remove('show'); }
+// 起動時：前に見たバージョンと違えば最新版のおしらせ。はじめての起動（記録なし）は出さない（オープニングを優先）
+function newsOnBoot() {
+  if (bookFresh) { book.seenVer = VERSION; persistBook(); return false; }
+  if (book.seenVer !== VERSION) { openNews(false); return true; }
+  return false;
+}
+// きろく
+function fmtLong(sec) { sec = sec | 0; const h = (sec / 3600) | 0, m = ((sec % 3600) / 60) | 0; return h ? `${h}時間${m}分` : `${m}分${sec % 60}秒`; }
+function openRecords() {
+  const r = book.rec;
+  const row = (a, b) => `<div class="rr"><span>${a}</span><b>${b}</b></div>`;
+  let html = row('遊んだ回数', r.plays + '回') + row('キャンペーンのクリア', r.campClears + '回') + row('倒したひよっこ', r.kills + '人') +
+    row('生まれたサビ', r.births + '匹') + row('無限の試練の最高WAVE', (Math.max(r.endlessBest || 0, save.endlessBestWave || 0) || '—')) + row('合計プレイ時間', fmtLong(r.playSec));
+  html += '<div class="rsh">ステージの最高ランクと最速クリア</div><div class="rstg">';
+  for (const sd of P.stages) {
+    const o = r.stage[sd.id] || {}, u = o.rank ? R.ui2URL(MEDAL[o.rank]) : null;
+    html += `<div class="rs"><span class="rn">S${sd.id}</span>` + (o.rank ? (u ? `<span class="md" style="background-image:url(${u})"><b>${o.rank}</b></span>` : `<span class="md txt"><b>${o.rank}</b></span>`) : '<span class="md none">—</span>') +
+      `<small>${o.sec ? fmt(o.sec) : '--:--'}</small></div>`;
+  }
+  html += '</div>';
+  $('recBody').innerHTML = html;
+  $('recs').classList.add('show');
+}
+// 図鑑
+const MON_BOOK = ['sabigoro', 'nejimushi', 'tokage', 'hibana', 'lamp', 'golem', 'sprout', 'egg', 'pupa'];
+const MON_EXTRA = {
+  sprout: { name: 'サビの芽', icon: () => R.ui2URL('sprout_iron'), tx: `壁を壊すと${MN('sabigoro')}は<b>芽</b>で生まれる。動けない・戦えない。${Math.round(PM.sabigoro.sprout.ticks / 10)}秒で大人に。${MN('nejimushi')}に食べられることも。` },
+  egg: { name: 'サビの卵', icon: () => R.uiIconURL('egg_iron'), tx: `おなかいっぱいのサビが産む。しばらくすると生まれる。${MN('tokage')}は巣の中、${MN('golem')}は弱ると大きな卵を産む。${MN('nejimushi')}は${MN('tokage')}の卵を食べる。` },
+  pupa: { name: 'サナギ', icon: () => R.uiIconURL('pupa'), tx: `${MN('nejimushi')}の幼虫が${PM.nejimushi.evolve.eatenTotal}匹食べるとサナギになり、やがて成虫（大きく強い）になる。` },
+};
+const HOW_TX = { sabigoro: '鉄分が少しある壁', nejimushi: '鉄分が多い壁', tokage: '鉄の鉱脈（大きな結晶）', hibana: '電力が少しある壁', lamp: '電力が多い壁', golem: '電気の鉱脈（まれ）' };
+const GROW_TX = { sabigoro: '鉄分がたまると分裂', nejimushi: '成虫が卵を産む', tokage: '巣（広い部屋か行き止まり）で卵', hibana: '電力がたまると分裂', lamp: '電力がたまると卵', golem: '弱ると卵を産んで倒れる' };
+const ATK_TX = { sabigoro: '物理', nejimushi: '物理', tokage: '物理・見つけると速くなる', hibana: '魔法・MPを減らす', lamp: `魔法・まっすぐ${PM.lamp.range}マスの雷・ちらつき光`, golem: '物理・まわりをまとめて殴る' };
+let bookTab = 'foe';
+function foeIds() { return Object.keys(P.chars).sort((a, b) => (P.chars[a].cls === 'boss') - (P.chars[b].cls === 'boss')); }
+function foeKnown(cid) { return !!(book.foes[cid] && book.foes[cid].met > 0); }
+function monKnown(k) { return book.mons[k] != null; }
+function foePic(cid) { return R.faceURL(cid) || `img/${cid}.webp`; }
+function monPic(k) {
+  if (MON_EXTRA[k]) { const u = MON_EXTRA[k].icon(); if (u) return { url: u }; return { cv: monCanvas(k === 'egg' ? 'sabigoro' : 'nejimushi', k === 'sprout' ? 'sprout' : k) }; }
+  return { cv: monCanvas(k) };
+}
+function openBook(tab) { show('book'); bookTabGo(tab || bookTab); }
+function bookTabGo(t) {
+  bookTab = t; $('bkTabFoe').classList.toggle('on', t === 'foe'); $('bkTabMon').classList.toggle('on', t === 'mon');
+  const gr = $('bookGrid'); gr.innerHTML = '';
+  const ids = t === 'foe' ? foeIds() : MON_BOOK;
+  let n = 0;
+  for (const id of ids) {
+    const known = t === 'foe' ? foeKnown(id) : monKnown(id); if (known) n++;
+    const el = document.createElement('button'); el.className = 'bk' + (known ? '' : ' unk') + (t === 'foe' && P.chars[id].cls === 'boss' ? ' boss' : ''); el.dataset.id = id;
+    const nm = known ? (t === 'foe' ? P.chars[id].name : (MON_EXTRA[id] ? MON_EXTRA[id].name : P.monsters[id].name)) : '？？？';
+    if (t === 'foe') el.innerHTML = `<span class="pic" style="background-image:url(${foePic(id)})"></span><span class="nm">${nm}</span>`;
+    else { const pc = monPic(id); el.innerHTML = `<span class="pic">${pc.url ? `<i style="background-image:url(${pc.url})"></i>` : ''}</span><span class="nm">${nm}</span>`; if (pc.cv) el.querySelector('.pic').appendChild(pc.cv); }
+    el.addEventListener('click', () => { SFX.tap(); bookDetail(t, id); });
+    gr.appendChild(el);
+  }
+  $('bookCount').textContent = `${t === 'foe' ? 'ひよっこ' : 'サビ'} ${n}/${ids.length}`;
+}
+function bookDetail(t, id) {
+  const known = t === 'foe' ? foeKnown(id) : monKnown(id);
+  let html;
+  if (!known) html = `<div class="bdh"><span class="bpic unk" style="background-image:url(${t === 'foe' ? foePic(id) : ''})"></span><div><b class="bnm">？？？</b><br><small>${t === 'foe' ? 'まだ出会っていない。塔に来たら登録されるよ。' : 'まだ生まれていない。' + (HOW_TX[id] ? `ヒント：<b>${HOW_TX[id]}</b>を壊すと…？` : '')}</small></div></div>`;
+  else if (t === 'foe') {
+    const ch = P.chars[id], cl = P.classes[ch.cls], S = C.intruderStats(P, id, 1), b = S.base, f = book.foes[id] || { met: 0, ko: 0 };
+    const ci = R.uiIconURL('cls_' + ch.cls), wk = R.walkImg(id, 'down') ? `img/walk/${id}_down.webp` : null;
+    const tr = Object.keys(ch.traits || {}).map(k => TRAIT_TX[k] || k).join('、');
+    html = `<div class="bdh"><span class="bpic" style="background-image:url(${foePic(id)});border-color:${ch.cls === 'boss' ? '#e02020' : cl.color}"></span>${wk ? `<span class="bwalk" style="background-image:url(${wk})"></span>` : ''}` +
+      `<div><b class="bnm">${ch.name}</b><br>${ci ? `<span class="uic clsic" style="background-image:url(${ci})"></span>` : ''}<b style="color:${ch.cls === 'boss' ? '#ff6a6a' : cl.color}">【${cl.label}】</b>${S.isBoss ? ` <span class="lvb">Lv${S.lv}</span>` : ''}</div></div>` +
+      `<div class="bst"><span>HP<b>${S.hp}</b></span><span>MP<b>${S.mp}</b></span><span>攻撃<b>${f1(S.atk)}</b></span><span>物防<b>${S.pdef}</b></span><span>魔防<b>${S.mdef}</b></span><span>はやさ<b>${S.spd}</b></span></div>` +
+      (b.skill ? `<p>スキル：<b>${b.skill.name}</b>（MP${b.skill.mp}）${SKILL_TX[b.skill.id] || ''}</p>` : '') + (b.magic ? '<p>攻撃は<b>魔法</b>（MPを使う）</p>' : '') +
+      (tr ? `<p>特性：${tr}</p>` : '') + `<p class="bcnt">出会った回数 <b>${f.met}</b>　倒した回数 <b>${f.ko}</b></p>` + (!S.isBoss ? '<p><small>ステータスはLV1のとき。ステージが進むとLVが上がる。</small></p>' : '');
+  } else if (MON_EXTRA[id]) {
+    const pc = monPic(id);
+    html = `<div class="bdh"><span class="bpic mon" ${pc.url ? `style="background-image:url(${pc.url})"` : ''}></span><div><b class="bnm">${MON_EXTRA[id].name}</b></div></div><p>${MON_EXTRA[id].tx}</p>`;
+  } else {
+    const d = P.monsters[id], eats = Object.keys(d.eats || {}).concat(Object.keys(d.eatsEgg || {}).map(k => k + ':egg'));
+    html = `<div class="bdh"><span class="bpic mon" id="bkMonPic"></span><div><b class="bnm">${d.name}</b><br><b style="color:${d.line === 'iron' ? '#ffb35a' : '#8fe6ff'}">${d.line === 'iron' ? '鉄' : '電気'}の系統</b>・${d.tier}段目</div></div>` +
+      `<div class="btb"><div><span>食べるもの</span>${eats.length ? eats.map(k => k.endsWith(':egg') ? MN(k.split(':')[0]) + 'の卵' : MN(k)).join('・') : 'なし（壁の養分を運ぶ）'}</div>` +
+      `<div><span>増え方</span>${GROW_TX[id]}</div><div><span>攻撃</span>${ATK_TX[id]}</div><div><span>生まれ方</span><b>${HOW_TX[id]}</b>を壊す</div></div>` +
+      `<p><small>${KIND_TX[id]}</small></p><p class="bcnt">生まれた数 <b>${book.mons[id] || 0}</b></p>`;
+  }
+  $('bookDetailTx').innerHTML = html;
+  const mp = $('bkMonPic'); if (mp) mp.appendChild(monCanvas(id));
+  $('bkChain').style.display = t === 'mon' ? '' : 'none';
+  $('bookDetail').classList.add('show');
+}
+function bookChain() {
+  $('bookDetail').classList.remove('show');
+  openHowto('book');
+  const sl = [...$('slides').children], i = sl.findIndex(el => el.querySelector('canvas.chain'));
+  if (i >= 0) howGo(i);
+}
+function bindBook() {
+  for (const id of ['verTitle', 'verPause']) $(id).textContent = 'ver ' + VERSION;
+  $('btnBook').addEventListener('click', () => { SFX.tap(); openBook(); });
+  $('btnRec').addEventListener('click', () => { SFX.tap(); openRecords(); });
+  $('btnNews').addEventListener('click', () => { SFX.tap(); openNews(true); });
+  $('newsOk').addEventListener('click', () => { SFX.tap(); closeNews(); });
+  $('recOk').addEventListener('click', () => { SFX.tap(); $('recs').classList.remove('show'); });
+  $('bookBack').addEventListener('click', () => { SFX.tap(); show('title'); });
+  $('bkTabFoe').addEventListener('click', () => { SFX.tap(); bookTabGo('foe'); });
+  $('bkTabMon').addEventListener('click', () => { SFX.tap(); bookTabGo('mon'); });
+  $('bkClose').addEventListener('click', () => { SFX.tap(); $('bookDetail').classList.remove('show'); });
+  $('bkChain').addEventListener('click', () => { SFX.tap(); bookChain(); });
+  $('bookDetail').addEventListener('click', (e) => { if (e.target.id === 'bookDetail') $('bookDetail').classList.remove('show'); });
+  $('newsDot').classList.toggle('on', !bookFresh && book.seenVer !== VERSION);
+  // 図鑑・きろくは、画面を離れるとき・タイトルにもどるときにも保存（遊んでいる間の加算を失わない）
+  addEventListener('pagehide', persistBook);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) persistBook(); });
+}
+
 // ---------------------------------------------------------------- 起動
 function boot() {
-  bind();
+  bind(); bindBook();
   buildHowto();
   const ids = ['bg', 'title3'].concat(F_IDS.map(k => FOUNDER[k].img));
   if (R.chestImgOn()) ids.push('chest');   // [v2.1] 宝箱の画像（スイッチが入っているときだけ）
@@ -1689,6 +1925,7 @@ function boot() {
   R.loadImages(R.FOE_IDS, () => { const i = howIdx; buildHowto(); howGo(i); });
   // [tile] 地形のタイル画像。読めたら盤面（Renderer が自分で描き直す）と遊び方の見本を描き直す。欠けたら図形のまま
   R.loadTiles(() => { const i = howIdx; buildHowto(); howGo(i); });
+  R.loadArt(() => { applyArt(); hudCache = {}; if (cur === 'select') buildSelect(); if (talkQ) talkShow(); if (g) syncSkillBtn(); });   // [v2.5] 歩き絵・顔・スキル演出・小物・画面の枠。読めなければ今の絵とCSS
   R.loadFx();   // [v2.4] 戦闘エフェクト（img/fx）。読めなければ今までの Canvas の絵
   R.loadUiIcons(() => { applyIcons(); const i = howIdx; buildHowto(); howGo(i); });   // [v2.3] UIアイコン（img/ui）。読めなければ今の SVG/Canvas の絵のまま
   R.loadImages(ids, () => {
@@ -1697,7 +1934,7 @@ function boot() {
       startStage(st, { ai: AUTO, speed: Number(Q.get('speed') || 1), skipIntro: true });
     }
   });
-  if (!AUTO) show('title');
+  if (!AUTO) { show('title'); if (!Q.get('debug')) newsOnBoot(); }
   // [v2.1] ?debug=ending：エンディング（会話→記録の札）を直接見る。?debug=opening：オープニング
   const DBG = Q.get('debug');
   if (DBG === 'ending') talk(STORY.ending, () => showEnding(() => show('title')), { ending: true });
@@ -1719,7 +1956,7 @@ function boot() {
     get camp() { return camp; }, get campMode() { return campMode; }, get holding() { return holding; }, get mconf() { return mconf ? { why: mconf.why, moving: mconf.moving } : null; },
     get talk() { return talkQ ? { i: talkQ.i, n: talkQ.lines.length, who: talkQ.lines[talkQ.i][0] } : null; }, talkNext, talkEnd, STORY, FOUNDER, showEnding,
     get rend() { return rend; }, newCampaign, continueCampaign, hooks: HOOKS, get running() { return running; },
-    openSheet, hideSheet, howGo,   // [v2.4] 情報シート・遊び方のテスト用
+    openSheet, hideSheet, howGo, get book() { return book; }, openBook, openRecords, openNews, VERSION,   // [v2.4] 情報シート・遊び方のテスト用
     setAI(name) { ai = name ? A.create(name, g) : null; },
     runTicks(n) { for (let i = 0; i < n && g && (g.status === 'prep' || g.status === 'invasion'); i++) { if (ai && g.tick % 10 === 0) ai.think(g); C.step(g); if (g.events.length > 1500) handleEvents(performance.now()); if (g.upgDue > 0) { endlessUpgrade(); break; } } handleEvents(performance.now()); },
     get upState() { return up ? { left: upLeft(), spent: up.u.spent - up.start.spent, u: JSON.parse(JSON.stringify(up.u)), tab: up.tab } : null; },

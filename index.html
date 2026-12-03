@@ -11,7 +11,9 @@
 <meta name="description" content="初代マイスターになって、無限の塔で宝箱（図面）を守る試練のゲーム">
 <link rel="icon" href="img/icon.png">
 <link rel="apple-touch-icon" href="img/icon.png">
-<link rel="stylesheet" href="style.css">
+<!-- 版番号（?v=）は ui.js の VERSION と合わせる（iPhone Safari が古い js/css を使い続けないように）。版を上げたら下の ASSET_V を1か所だけ書きかえる -->
+<script>window.ASSET_V = '2.5'; document.write('<link rel="stylesheet" href="style.css?v=' + window.ASSET_V + '">');</script>
+<noscript><link rel="stylesheet" href="style.css"></noscript>
 </head>
 <body>
 <div id="app">
@@ -33,9 +35,15 @@
         <button class="btn" id="btnHow">遊び方</button>
         <button class="btn" id="btnStory">ものがたり</button>
       </div>
+      <!-- [v2.5] 図鑑（ひよっこ／サビ）・きろく・おしらせ -->
+      <div class="row sub">
+        <button class="btn" id="btnBook">図鑑</button>
+        <button class="btn" id="btnRec">きろく</button>
+        <button class="btn" id="btnNews">おしらせ<i class="newdot" id="newsDot"></i></button>
+      </div>
       <button class="demo" id="btnDemo">デモを見る（AIが自動でプレイ）</button>
     </div>
-    <div class="ver">v2.3</div>
+    <div class="ver" id="verTitle">ver 2.5</div>
   </section>
 
   <!-- ステージ選択 -->
@@ -74,6 +82,7 @@
       <div class="edgewarn" id="edgewarn"></div>
       <div class="flash" id="flash"></div>
       <div class="warnmsg" id="warnmsg">宝箱がつかまった！</div>
+      <div class="waveban" id="waveban"></div>
       <div class="toast" id="toast"></div>
       <div class="cutin" id="cutin"><div class="band"></div><img alt=""><div class="team"></div><div class="line"></div></div>
     </div>
@@ -126,10 +135,11 @@
       <div class="col">
         <button class="btn gold" id="pResume">つづける</button>
         <div class="toggle">慎重モード（1回目で選ぶ・2回目で壊す。はじめはOFF）<button class="sw" id="swCareful" aria-label="慎重モード"></button></div>
-        <div class="toggle">効果音<button class="sw" id="swSound" aria-label="効果音"></button></div>
+        <div class="toggle"><span>効果音<span class="sndic"></span></span><button class="sw" id="swSound" aria-label="効果音"></button></div>
         <div class="toggle">ウェーブの前に毎回 宝箱の位置を確認（OFF：各ステージの最初だけ）<button class="sw" id="swConfirm" aria-label="毎ウェーブ確認"></button></div>
         <button class="btn ghost" id="pHow">遊び方を見る</button>
       </div>
+      <div class="pver" id="verPause">ver 2.5</div>
       <div class="row2 sep">
         <button class="btn ghost" id="pRetry">やり直す</button>
         <button class="btn ghost" id="pSelect">ステージ選択へ</button>
@@ -190,6 +200,21 @@
     <div class="ulvup" id="upFx"></div>
   </section>
 
+  <!-- [v2.5] 図鑑（ひよっこ／サビ）。はじめて出会う・生まれると登録 -->
+  <section id="book" class="screen bgdark">
+    <div class="topbar">
+      <button class="btn ghost" id="bookBack">もどる</button>
+      <h2>図鑑<small class="bkcount" id="bookCount"></small></h2>
+    </div>
+    <div class="utabs bktabs" role="tablist">
+      <button class="utab on" id="bkTabFoe" role="tab">ひよっこ</button>
+      <button class="utab" id="bkTabMon" role="tab">サビ</button>
+    </div>
+    <div class="scroll"><div class="bkgrid" id="bookGrid"></div></div>
+    <div class="overlay bkdetail" id="bookDetail"><div class="panel"><div id="bookDetailTx"></div>
+      <div class="row2"><button class="btn ghost" id="bkChain">食物連鎖を見る</button><button class="btn" id="bkClose">とじる</button></div></div></div>
+  </section>
+
   <!-- 遊び方 -->
   <section id="howto" class="screen bgdark">
     <div class="topbar">
@@ -216,6 +241,18 @@
     </div>
   </div>
 
+  <!-- [v2.5] おしらせ（更新の内容）・きろく -->
+  <div class="overlay news" id="news"><div class="panel">
+    <h3 id="newsTitle">おしらせ</h3>
+    <div class="newsbody" id="newsBody"></div>
+    <div class="col"><button class="btn gold" id="newsOk">とじる</button></div>
+  </div></div>
+  <div class="overlay recs" id="recs"><div class="panel">
+    <h3>きろく</h3>
+    <div class="recbody" id="recBody"></div>
+    <div class="col"><button class="btn gold" id="recOk">とじる</button></div>
+  </div></div>
+
   <!-- [v2.1] エンディングの札（塔2の記録の言葉につながる） -->
   <div class="overlay ending" id="ending"><div class="panel">
     <div class="efig"></div>
@@ -226,9 +263,6 @@
   </div></div>
 
 </div>
-<script src="core.js"></script>
-<script src="ai.js"></script>
-<script src="render.js"></script>
-<script src="ui.js"></script>
+<script>['core.js', 'ai.js', 'render.js', 'ui.js'].forEach(function (f) { document.write('<script src="' + f + '?v=' + window.ASSET_V + '"><\/script>'); });</script>
 </body>
 </html>
