@@ -1492,9 +1492,18 @@ function buildHowto() {
     label('ゴーレムのごはん', 341, 544, '#ff9a7a', 'center'); label('食べられる', 526, 482, '#ff9a7a');
     x.setLineDash([8, 6]); arrow(214, 512, 214, 420, '#7dff9a'); x.setLineDash([]);
     label('卵を食べる', 226, 470, '#7dff9a');
-    label('幼虫→成虫', 116, 362, '#c9d2de', 'right');
-    d.insertAdjacentHTML('beforeend', `<div class="goalbox"><b>ふえ方</b>：${MN('sabigoro')}は弱ると<b>つぼみ</b>になり、養分を集めて<b>花</b>が咲き、枯れると新しい${MN('sabigoro')}を生む。${MN('hibana')}は体に電力がたまると<b>分裂</b>。${MN('nejimushi')}は<b>成虫</b>が卵を産む。${MN('tokage')}は<b>2×3以上の空間</b>に巣を作って卵を産む。${MN('lamp')}は<b>電力</b>がたまると増える。${MN('golem')}は弱ると<b>卵</b>を産んで倒れる。</div>`);
-    d.insertAdjacentHTML('beforeend', '<p>サビは年をとったり、おなかがすいたり、戦ったりすると「部品にもどった」。そのとき体の養分を まわりの壁に返す。<b>その壁を壊すと、また生まれる！</b>（循環）</p><p>サビ犬が増えすぎるとボルトワームを食べつくして、サビ犬もおなかをすかせる。ボルトワームはサビ犬の卵を食べて数をおさえる。バランスが大事。</p>');
+    label('幼虫→サナギ→成虫', 240, 330, '#c9d2de');
+    // [v2.5] 原作のルールに合わせた追加
+    label('つぼみ→花→ふえる', 240, 140, '#ffd65a');
+    x.setLineDash([4, 6]); arrow(214, 300, 214, 236, '#ffd65a'); x.setLineDash([]);
+    label('花の胞子でしびれ', 226, 262, '#ffd65a');
+    label('体力が多いと分裂', 444, 178, '#8fe6ff', 'right');
+    label('電力で分裂', 446, 410, '#8fe6ff', 'right');
+    label('2×3の巣で卵', 240, 604, '#ffb35a');
+    label('横にしか動かない', 444, 632, '#ff9a7a', 'right');
+    d.insertAdjacentHTML('beforeend', `<div class="goalbox"><b>ふえ方</b>：${MN('sabigoro')}は攻撃されて弱ると<b>つぼみ</b>→養分8で<b>花</b>→枯れると最大5匹生む。${MN('nejimushi')}は一本道で<b>サナギ</b>になり、<b>成虫が幼虫を産む</b>。${MN('tokage')}は<b>2×3以上の空間</b>に巣を作って20秒かけて卵を産む。${MN('hibana')}は<b>体力が多いと分裂</b>。${MN('lamp')}は<b>電力がたまると分裂</b>。${MN('golem')}は弱ると<b>卵を産んで倒れる</b>（数は増えない）。</div>`);
+    d.insertAdjacentHTML('beforeend', `<div class="goalbox"><b>食べる・食べられる</b>：${MN('nejimushi')}は大人の${MN('sabigoro')}と${MN('tokage')}の卵を食べる（芽・つぼみ・花は食べない）。${MN('tokage')}は${MN('nejimushi')}を食べる。${MN('lamp')}は${MN('hibana')}と${MN('nejimushi')}を食べる。${MN('golem')}は<b>なんでも食べる</b>（花と同じゴーレムはのぞく）。${MN('sabigoro')}の花は胞子で${MN('nejimushi')}をしびれさせる。</div>`);
+    d.insertAdjacentHTML('beforeend', '<p>サビが倒れると、体の養分を<b>十字に3マス先までの壁</b>に1ずつ返す。<b>その壁を壊すと、また生まれる！</b>（循環）　通路を広げすぎると返す先の壁が減るので、広間の作りすぎに注意。</p>');
     pages.push(d);
   }
   // 3 ひよっこ
