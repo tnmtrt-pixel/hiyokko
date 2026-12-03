@@ -73,16 +73,16 @@ const PARAMS = {
     // サビスライム（生産者・運び屋）：壁を壊すと「サビの芽」（sprout：動けない・戦えない幼体）で生まれ、sprout.ticks で成体。
     //   まわりの壁から鉄分を吸って体にため（absorb）、移動先の壁に吐き出して鉄分を運ぶ（deposit）。体の鉄分が一定で分裂（split）
     sabigoro: { name:'サビスライム', line:'iron', tier:1,
-      hp:7,   atk:1, atkCd:15, range:1, moveTicks:8,  life:900,  cap:44,   // [v2.5] 寿命は元の900にもどす（依頼者）。歩いて弱る仕組み（moss）もあり
+      hp:6,   atk:1, atkCd:15, range:1, moveTicks:8,  life:900,  cap:44,   // [v2.5] 寿命は元の900にもどす（依頼者）。歩いて弱る仕組み（moss）もあり
       hunger:null, aggro:0,
       sprout:{ ticks:60, hp:3 },
       // [v2.5] 原作のコケの一生：移動→吸う（最大3）と吐く（1を残して全部）を交互に、1歩ごとに弱り、吸うと回復。
       //   弱って（HP≤2）養分2以上ならその場で「サビのつぼみ」（5×5から集める）→ 養分8で「サビの花」（7×7から集め、胞子でしびれ）
       //   → 花は吸うほど弱り、枯れると集めた養分に応じて新しいサビスライムを最大5匹生む（壁を壊さなくても増える）
-      moss:{ absorbMax:3, keep:1, healPerAbsorb:3, hpMax:14, moveLoss:1, moveLoss2Chance:0.15,
+      moss:{ absorbMax:3, keep:1, healPerAbsorb:3, hpMax:21, moveLoss:1, moveLoss2Chance:0.5,   // [v2.5] 原作：1マスの移動で生命力が1〜2減る。体力上限21
         budAt:{ bodyMin:2, hpMax:2 },
         bud:{ hp:8, reach:2, every:20, flowerAt:8, starveEvery:60 },
-        flower:{ hp:14, reach:3, every:25, maxBody:11, atk:4, range:3, atkCd:30, stun:12, spawnMax:5, perChild:2 } } },
+        flower:{ hp:8, reach:3, every:25, maxBody:11, atk:4, range:3, atkCd:30, stun:12, spawnMax:5, perChild:2 } } },
     // ボルトワーム：幼虫→（eatenTotal 食べる）→サナギ→成虫（adult：大きく強い・中堅の壁役）。成虫だけが卵を産む。
     //   食べる：サビスライム（芽も）と、サビ犬の卵（eatsEgg）
     nejimushi:{ name:'ボルトワーム', line:'iron', tier:2,

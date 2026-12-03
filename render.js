@@ -240,6 +240,7 @@ function drawMonster(x, kind, cx, cy, s, m, t, mv) {
   }
   const moving = mv != null && mv < 1;
   const MD = C.PARAMS.monsters[kind];
+  if (MD && MD.moss && m.body && m.body.iron >= 2) x.scale(1.12, 1.12);   // [v2.5] 原作：養分を含んでいるコケは少し大きくなる
   // [v2.4] サビ電灯：体に鉄分がたまると「ちらつき光」（足もとがちらちら光る）
   if (MD && MD.flicker && m.body && m.body.iron >= MD.flicker.ironAtLeast) {
     const fl = (Math.sin(t * .05 + id * 3) > .3 ? .55 : .15) + .1 * Math.sin(t * .013);
