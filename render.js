@@ -795,18 +795,18 @@ function flatten(x, w, h) {
   }
   x.putImageData(d, 0, 0);
 }
-// 壁のタイル：鉄・電力（0〜9）と「生き物が生まれる条件」（PARAMS.dig.t1 / t2）から選ぶ
+// 壁のタイル：鉄・電力（0〜30）と「生き物が生まれる条件」（PARAMS.dig.t1 / t2 / t3）から選ぶ  [v3.0] 原作の大きさ
 //   多いほう < t1（何も生まれない）→ soil0
-//   多いほう ≥ t2（Tier2 が生まれる）→ 鉱脈 vein_iron / vein_charge（旧・宝石マーク）
-//   t1 ≤ 多いほう < t2（Tier1）：両方とも t1〜t2 の中ほど以上 → mix3、それ以外は t1〜t2 を3つに分けて 1〜3段
+//   多いほう ≥ t3（3段目が生まれる）→ 鉱脈 vein_iron / vein_charge（大きな結晶）
+//   t2 ≤ 多いほう < t3（2段目）→ 3段（両方とも t2 以上なら mix3）
+//   t1 ≤ 多いほう < t2（1段目）→ t1〜t2 の前半は1段、後半は2段
 function soilTile(P, iv, cv) {
   const D = P.dig, v = Math.max(iv, cv), line = iv >= cv ? 'iron' : 'charge';
   if (v < D.t1) return 'soil0';
   if (v >= (D.t3 ? D.t3[line] : D.t2)) return line === 'iron' ? 'vein_iron' : 'vein_charge';   // [v2.4] 大きな結晶＝鉱脈（3段目が生まれる）
-  const span = D.t2 - D.t1;
-  if (Math.min(iv, cv) >= D.t1 + span / 2) return 'mix3';
-  const lv = Math.min(3, 1 + Math.floor((v - D.t1) * 3 / span));
-  return line + lv;
+  if (Math.min(iv, cv) >= D.t2) return 'mix3';
+  if (v >= D.t2) return line + 3;
+  return line + (v >= D.t1 + (D.t2 - D.t1) / 2 ? 2 : 1);
 }
 function loadTiles(done) {
   loadImages(TILE_IDS, () => {
@@ -1141,7 +1141,8 @@ Renderer.prototype.drawCellRaw = function (i) {
   x.fillStyle = 'rgba(0,0,0,.12)';
   for (let k = 0; k < 3; k++) x.fillRect(px + rng() * s, py + rng() * s, 2, 2);
   x.fillStyle = 'rgba(255,255,255,.05)'; x.fillRect(px, py, s, 1);
-  const iv = g.iron[i], cv = g.charge[i];
+  const iv0 = g.iron[i], cv0 = g.charge[i], S9 = (v) => v > 0 ? Math.min(9, Math.ceil(v * 9 / (g.P.soil.max || 9))) : 0;   // [v3.0] 0〜30 を 0〜9 粒に
+  const iv = S9(iv0), cv = S9(cv0);
   const pos = [];
   for (let k = 0; k < 9; k++) pos.push([(k % 3 + .5 + (rng() - .5) * .5) / 3, (((k / 3) | 0) + .5 + (rng() - .5) * .5) / 3]);
   for (let k = pos.length - 1; k > 0; k--) { const j = Math.floor(rng() * (k + 1)); const tmp = pos[k]; pos[k] = pos[j]; pos[j] = tmp; }
@@ -1159,7 +1160,7 @@ Renderer.prototype.drawCellRaw = function (i) {
     }
   }
   // 鉱脈（壊すと Tier2 以上が生まれる壁）は宝石マークで示す
-  const vk = C.previewVals(g.P, iv, cv);
+  const vk = C.previewVals(g.P, iv0, cv0);
   if (vk && C.PARAMS.monsters[vk].tier >= 3) drawGem(x, px + s * .5, py + s * .5, s * .3, vk);
 };
 // 養分ビュー：数値を上に重ねる（毎フレーム、見えているマスだけ。マスが小さいときは色の点だけ）
@@ -1167,7 +1168,7 @@ Renderer.prototype.drawInfo = function (ix, px, py, s, iv, cv, vk, small) {
   ix.fillStyle = 'rgba(0,0,0,.5)'; ix.fillRect(px, py, s, s);
   const big = Math.max(iv, cv), isI = iv >= cv;
   if (small) {
-    if (big > 0) { ix.fillStyle = isI ? '#ffb35a' : '#8fe6ff'; ix.globalAlpha = .25 + big * .08; ix.fillRect(px + s * .2, py + s * .2, s * .6, s * .6); ix.globalAlpha = 1; }
+    if (big > 0) { ix.fillStyle = isI ? '#ffb35a' : '#8fe6ff'; ix.globalAlpha = Math.min(1, .25 + big * .72 / (C.PARAMS.soil.max || 9)); ix.fillRect(px + s * .2, py + s * .2, s * .6, s * .6); ix.globalAlpha = 1; }
     return;
   }
   // M6: 1マスに数字は1つ（多いほう）。色で鉄（オレンジ）か電（水色）かを示す

@@ -24,14 +24,14 @@ const PARAMS = {
     entrance: null, preDug: null, masterStart: null, preDugLen: 3,
   },
   soil: {
-    max: 9,
-    ironWeights: [35, 30, 20, 10, 5],          // 値0..4の重み
+    max: 30,   // [v3.0] 原作の大きさ（ふつうの壁 0〜9 が多い、ムシの壁 10〜16 はところどころ、鉱脈 17〜30）
+    ironWeights: [58, 9, 8, 6, 5, 4, 3, 2, 1.5, 1.2, 0.8, 0.5, 0.4, 0.3, 0.2],   // 値0..14の重み
     // [v2] 深さ（0＝上端〜1＝最下段の割合）で電力の重みを変える：浅い所は鉄、深い所ほど電力が多い
-    chargeBands: [ { until: 0.22, w: [85, 15] }, { until: 0.6, w: [50, 25, 15, 7, 3] }, { until: 9, w: [38, 25, 19, 11, 7] } ],
+    chargeBands: [ { until: 0.22, w: [88, 6, 4, 2] }, { until: 0.6, w: [56, 9, 8, 7, 6, 5, 3, 2, 1.5, 1, 0.6, 0.4, 0.3] }, { until: 9, w: [44, 9, 9, 8, 7, 6, 5, 4, 3, 2, 1.2, 0.8, 0.6, 0.4] } ],
     // 鉱脈の深さ（行の割合）。rowMin/rowMax は 0〜1
-    ironVein:   { rowMin: 0.06, rowMax: 0.6,  center: [6, 9], ring: [3, 5] },
-    chargeVein: { rowMin: 0.35, rowMax: 1.0,  center: [6, 9], ring: [3, 5] },
-    mixVein:    { rowMin: 0.22, rowMax: 0.9,  iron: 6, charge: 6 },   // 混合鉱脈（鉄も電力も多い土。多いほうの系統が生まれる）
+    ironVein:   { rowMin: 0.06, rowMax: 0.6,  center: [13, 22], ring: [5, 11] },
+    chargeVein: { rowMin: 0.35, rowMax: 1.0,  center: [13, 22], ring: [5, 11] },
+    mixVein:    { rowMin: 0.22, rowMax: 0.9,  iron: 13, charge: 13 },   // 混合鉱脈（鉄も電力も多い土。多いほうの系統が生まれる）
     // [v2] マップ全体にちらばる鉱脈（土 100マスあたりの数）。ステージの鉱脈（stages[].veins）は通路の近くに出る
     bgVeinsPer100: { iron: 0.5, charge: 0.55, mix: 0.08 },
     // ステージの鉱脈を置く場所：通路から土の中を数えて reachMin〜reachMax マス（掘って届く近さ）
@@ -40,17 +40,17 @@ const PARAMS = {
   },
   dig: {
     cost: { soil: 1, rock: 3 },
-    t1: 3,           // これ以上で1段目（サビスライム／火花小鬼）
-    t2: 6,           // これ以上で2段目（ボルトワーム／サビ電灯）
-    t3: { iron: 9, charge: 9 },   // [v2.4] これ以上で3段目＝鉱脈（鉄の鉱脈→サビ犬、電気の鉱脈→サビゴーレム。電気はまれ）
+    t1: 1,           // [v3.0] 原作：1〜9 で1段目（サビスライム／火花小鬼）
+    t2: 10,          // 10〜16 で2段目（ボルトワーム／サビ電灯）
+    t3: { iron: 17, charge: 17 },   // [v2.4] これ以上で3段目＝鉱脈（鉄の鉱脈→サビ犬、電気の鉱脈→サビゴーレム。電気はまれ）
     // [pr] 鉄と電力が両方多い土（混合鉱脈）は、多いほうの系統が生まれる（同じなら鉄の系統）。専用の いきもの は廃止
   },
   monsterCommon: {
-    deathSpread: { mode:'cross', reach:3, rounds:3, loseOnPassage:false },   // [v2.5] 死んだときの養分：十字に3マス・通路に落ちた分は消える（null で旧方式）
+    deathSpread: { mode:'cross', reach:3, rounds:6, loseOnPassage:false },   // [v2.5] 死んだときの養分：十字に3マス・通路に落ちた分は消える（null で旧方式）
     capTotal: 160,       // いきもの 全体の上限（種ごとの上限は monsters[id].cap）  [v2] 大マップ 80→110
     eatBelow: 80,        // まんぷく度がこれ未満なら食べる
     eatCd: 30,
-    bodyMax: 18,         // body.iron / body.charge それぞれの上限
+    bodyMax: 60,         // body.iron / body.charge それぞれの上限  [v3.0] 原作の大きさ 18→60
     dmgRand: [0.8, 1.2],
     huntRadius: 6,
     depositSearchRadius: 2,
@@ -73,78 +73,78 @@ const PARAMS = {
     // サビスライム（生産者・運び屋）：壁を壊すと「サビの芽」（sprout：動けない・戦えない幼体）で生まれ、sprout.ticks で成体。
     //   まわりの壁から鉄分を吸って体にため（absorb）、移動先の壁に吐き出して鉄分を運ぶ（deposit）。体の鉄分が一定で分裂（split）
     sabigoro: { name:'サビスライム', line:'iron', tier:1,
-      hp:6,   atk:1, atkCd:15, range:1, moveTicks:8,  life:900,  cap:44,   // [v2.5] 寿命は元の900にもどす（依頼者）。歩いて弱る仕組み（moss）もあり
+      hp:6,   atk:13, atkCd:15, range:1, moveTicks:8,  life:900,  cap:44,   // [v2.5] 寿命は元の900にもどす（依頼者）。歩いて弱る仕組み（moss）もあり
       hunger:null, aggro:0,
       sprout:{ ticks:60, hp:3 },
       // [v2.5] 原作のコケの一生：移動→吸う（最大3）と吐く（1を残して全部）を交互に、1歩ごとに弱り、吸うと回復。
       //   弱って（HP≤2）養分2以上ならその場で「サビのつぼみ」（5×5から集める）→ 養分8で「サビの花」（7×7から集め、胞子でしびれ）
       //   → 花は吸うほど弱り、枯れると集めた養分に応じて新しいサビスライムを最大5匹生む（壁を壊さなくても増える）
-      moss:{ absorbMax:3, keep:1, healPerAbsorb:3, hpMax:21, moveLoss:0, moveLoss2Chance:0,   // [v2.5] 依頼者の指示で、歩いても体力は減らない（つぼみになるのは攻撃されて弱ったとき）。体力上限21
+      moss:{ absorbMax:3, keep:1, healPerAbsorb:3, hpMax:21, moveLoss:1, moveLoss2Chance:0.5,   // [v3.0] 原作どおり、1マスの移動で体力が1〜2減る（弱るとつぼみ）。体力上限21
         budAt:{ bodyMin:2, hpMax:2 },
-        bud:{ hp:8, reach:2, every:20, flowerAt:8, starveEvery:60 },
-        flower:{ hp:8, reach:3, every:25, maxBody:11, atk:4, range:3, atkCd:30, stun:12, spawnMax:5, perChild:2 } } },
+        bud:{ hp:8, reach:2, every:20, flowerAt:8, starveEvery:60, fromMax:10 },   // fromMax：養分11以上の壁からは吸わない
+        flower:{ hp:8, reach:3, every:25, maxBody:11, atk:9, range:3, atkCd:30, stun:12, spores:2, spawnMax:5, perChild:2, fromMax:10 } } },
     // ボルトワーム：幼虫→（eatenTotal 食べる）→サナギ→成虫（adult：大きく強い・中堅の壁役）。成虫だけが卵を産む。
     //   食べる：サビスライム（芽も）と、サビ犬の卵（eatsEgg）
     nejimushi:{ name:'ボルトワーム', line:'iron', tier:2,
-      hp:18,  atk:3, atkCd:10, range:1, moveTicks:5,  life:1600, cap:27,
+      hp:23,  atk:20, atkCd:10, range:1, moveTicks:5,  life:1600, cap:27,
       hunger:{ start:60, ticks:6, starveTicks:10 }, aggro:3,
       eats:{ sabigoro:40 }, eatsEgg:{ tokage:60 },
-      adult:{ hp:44, atk:6, pdef:1, mres:0.5, moveTicks:6, size:1.25 },   // [v2.5] 成虫は魔法に強い（魔法のダメージ×mres）
-      evolve:{ to:'nejimushi', eatenTotal:0, ageAtLeast:0, pupaTicks:100, pupaHp:15 },
+      adult:{ hp:37, atk:26, pdef:3, mres:0.5, moveTicks:6, size:1.25 },   // [v2.5] 成虫は魔法に強い（魔法のダメージ×mres）
+      evolve:{ to:'nejimushi', eatenTotal:0, ageAtLeast:0, pupaTicks:100, pupaHp:44 },
       // [v2.5] 原作のムシ類：養分（鉄分）が pupaBody 以上・体力が一定以上で、上下左右のうち2マスが壁の場所（一本道）でサナギに。
       //   サナギの体力＝幼虫の体力−pupaHpLoss。成虫は鉄分 layAt 以上・体力が一定以上で、親の鉄分が keep を下回らないように幼虫を産む（数匹のことも）。
       //   成虫は卵を食べない（花も食べない＝依頼者の指示）。空腹に耐えられないと幼虫を食べる。ひよっこを倒すと体力全回復＋ひよっこの養分を取りこむ。分かれ道ではランダムに曲がる
-      bug:{ pupaBody:8, pupaHpAtLeast:0.6, pupaHpLoss:6, layAt:8, keep:4, layHpAtLeast:0.5, perLarva:2, maxLarvae:3, starveEatLarva:15, junctionTurn:0.5 },
+      bug:{ pupaBody:13, pupaHpAtLeast:0.6, pupaHpLoss:20, layAt:13, keep:7, layHpAtLeast:0.5, perLarva:3, maxLarvae:3, starveEatLarva:15, junctionTurn:0.5 },
       breed:{ adultOnly:true, satietyAtLeast:0, eatenSince:0, eggTicks:50, eggHp:8, satietyCost:0 } },
     // サビ犬（2次消費者）：鉄の鉱脈を壊すと生まれる。ボルトワーム（幼虫・成虫）を食べる。
     //   巣（nest）：気に入った広さ（まわり3×3の通路が room 以上の部屋、または行き止まり）でだけ卵を産む。巣の場所が無いと増えない。
     //   ひよっこを見つける（aggro マス以内）と足が速くなる（dashMul）
     tokage:   { name:'サビ犬', line:'iron', tier:3,
-      hp:60,  atk:7, pdef:1, atkCd:12, range:1, moveTicks:6,  life:2400, cap:13,
+      hp:160, atk:36, pdef:3, atkCd:12, range:1, moveTicks:6,  life:2400, cap:13,
       hunger:{ start:70, ticks:8, starveTicks:10 }, aggro:5, dashMul:0.5,
       eats:{ nejimushi:50 },
       // [v2.5] 原作のトカゲ：2×3以上の空間に巣を作る（養分を使う、消える）。養分と体力があれば巣で20秒かけて産卵（その間は動かない・年をとらない）。
       //   子の鉄分＝親の電力と同じ（親の電力は減らない）。親の電力が0なら子は鉄分0・電力1。孵化18秒。宝箱のある巣では産まない。1歩でたまに体力-1
       nest:{ w:2, h:3, search:10, stay:4 },
-      lizard:{ nestCost:7, nestHp:1, layCost:6, layHp:15, layTicks:200, hpAtLeast:0.5, moveLossChance:0.4 },
+      lizard:{ nestCost:14, nestHp:2, layCost:12, layHp:40, layTicks:200, hpAtLeast:0.5, moveLossChance:1.0 },
       breed:{ nest:true, satietyAtLeast:0, eatenSince:0, eggTicks:180, eggHp:10, satietyCost:0 } },
     // 火花小鬼（電気の運び屋）：壁の電力を吸い（absorb）、運んで吐き出し（deposit）、たまると分裂。
     //   攻撃（魔法）でひよっこの MP を drainMp 減らす（魔法使い・僧侶に強い）
     hibana:   { name:'火花小鬼', line:'charge', tier:1,
-      hp:5,   atk:2, magic:true, drainMp:2, atkCd:10, range:1, moveTicks:3,  life:600,  cap:33,
+      hp:10,  atk:10, magic:true, drainMp:2, atkCd:10, range:1, moveTicks:3,  life:600,  cap:33,
       hunger:null, aggro:0,
       // [v2.5] 原作のエレメント：魔分（電力）版のコケ。吸う（最大3）と吐く（1を残して全部）を交互に。吸うと体力回復。
       //   体力 splitHp 以上で分裂（体力−splitCost、電力は親子とも1＝電力の総量が増える）。攻撃でMP−2、体に電力＋2、ひよっこのそばの土（最大2マス）に電力＋1
-      element:{ absorbMax:3, keep:1, heal:3, hpMax:27, splitHp:26, splitCost:24, gainPerHit:2, soilPerHit:1, soilCells:2 } },
+      element:{ absorbMax:3, keep:1, heal:3, hpMax:54, splitHp:51, splitCost:48, gainPerHit:2, soilPerHit:1, soilCells:2 } },
     // サビ電灯（狙撃手）：上下左右の直線 range マス以内（通路ごし）のひよっこへ雷（魔法）。体は弱い。
     //   火花小鬼・ボルトワームを食べる。体の電力が breed.chargeAtLeast たまると卵を産む（増える）。
     //   体の鉄分が flicker.ironAtLeast 以上だと「ちらつき光」：となりのひよっこを ticks のあいだ動けなくする（cd ごと）
     lamp:     { name:'サビ電灯', line:'charge', tier:2,
-      hp:14,  atk:6, magic:true, atkCd:14, range:9, moveTicks:5,  life:1500, cap:22,
+      hp:80,  atk:26, magic:true, atkCd:14, range:9, moveTicks:5,  life:1500, cap:22,
       hunger:{ start:60, ticks:7, starveTicks:10 }, aggro:0,
       eats:{ hibana:35, nejimushi:45 },
       // [v2.5] 原作のリリス：直線9マス先まで敵を見つけて魔弾。角では必ず曲がる。電力 split.at 以上で分裂（電力−split.cost）。
       //   鉄分 pheromone.cost でフェロモン（ちらつき光）を置く：ひよっこが上を通ると数秒止まる。体力は2秒で1減り、0で消える。サビが上を通ると最大まで回復
-      split:{ at:9, cost:7 },
+      split:{ at:16, cost:12 },
       bolt:{ line:true }, junctionTurn:1,
-      pheromone:{ ironAtLeast:3, cost:3, hp:30, decayEvery:20, stunBase:10, immune:30, spacing:3 } },
+      pheromone:{ ironAtLeast:5, cost:5, hp:30, decayEvery:20, stunBase:10, immune:30, spacing:3 } },
     // サビゴーレム（切り札）：電気の鉱脈を壊すと生まれる（まれ）。サビ犬・サビ電灯を食べる。まわり1マスをまとめて殴る（物理）。
     //   戦ってHPが layEgg.hpBelow を切ると、卵を産んで倒れる。卵の強さ（boost）は体の鉄分＋電力で決まる
     golem:    { name:'サビゴーレム', line:'charge', tier:3,
-      hp:120, atk:9, pdef:2, atkCd:20, range:1, moveTicks:12, life:3000, cap:7,
+      hp:540, atk:60, pdef:6, atkCd:20, range:1, moveTicks:12, life:3000, cap:7,
       hunger:{ start:100, ticks:20, starveTicks:15 }, aggro:0,
       // [v2.5] 原作のドラゴン：横にしか動かない・横にしか攻撃しない（上下から攻められるとひとたまりもない）。
       //   かみつき（物理・となり）と火炎（魔法・横一列の2〜fireRange マス。目の前のサビも燃やす）。なんでも食べるが回復は少ない。
       //   体力は放っておいても少しずつ減る。一定以下になると卵を産んで倒れる（数は増えない）。卵になるとき養分の半分を土に出し、半分を卵が持つ。
       //   卵の体力：自然に弱って産んだ＝eggHpNatural、ひよっこにやられて産んだ＝eggHp
-      horiz:true, eatsAll:true, eats:{}, eatHeal:3, decayEvery:60,
-      fire:{ range:4, atkMul:1.0, cd:30, burnMonsters:true },
-      layEgg:{ hpBelow:0.3, eggTicks:120, eggHp:40, eggHpNatural:4, boostPer:0.02, boostMax:1.6 } },
+      horiz:true, eatsAll:true, eats:{}, eatHeal:14, decayEvery:13,
+      fire:{ range:4, atkMul:0.67, cd:30, burnMonsters:true },
+      layEgg:{ hpBelow:0.3, eggTicks:120, eggHp:500, eggHpNatural:4, boostPer:0.007, boostMax:1.6 } },
   },
   intruderCommon: {
     stamina: 1800, vision: 5, grabTicks: 20, carryMul: 1.3, bossCarryMul: 1.3,   // [pr] carryMul 1.5→1.3  [v2] bossCarryMul 1.0→1.3（大マップ・キャンペーンでボスが強すぎたので）
     scoutBlockCount: 2,
-    knockoutDeposit: { iron:3, charge:3 }, bossKnockoutDeposit: { iron:6, charge:6 },
+    knockoutDeposit: { iron:10, charge:10 }, bossKnockoutDeposit: { iron:20, charge:20 },
     reward: { normal:3, boss:15 },   // [r2] 4→3（侵入中に掘り続けるプレイが強すぎたので）
     // [r2] 疲れ：入ってから歩いたマス数が freeSteps を超えると、1マスごとに攻撃 -perStep（下限 minMul）。ボスは bossRate 倍の速さで疲れる
     //      → 長い通路（つづら折り・行き止まり）で挑戦者を消耗させる意味が出る
@@ -163,7 +163,7 @@ const PARAMS = {
     // [v2.4] ステータス：ダメージ＝攻撃−防御（物理は物防 pdef、魔法は魔防 mdef。最低1）。
     //   lvGrow：ステージのLV（stages[].lv）が1上がるごとに HP・MP・攻撃 が ×(1+値)、防御は defEvery LVごとに +1（ボスは成長しない）
     //   mpRegen：every tick ごとに MP が amt もどる
-    lvGrow: { hp: 0.25, mp: 0.05, atk: 0.15, defEvery: 2 },
+    lvGrow: { hp: 0.25, mp: 0.05, atk: 0.15, defEvery: 2, defAdd: 5 },   // [v3.0] 原作の大きさに合わせて防御の伸びも ×5
     mpRegen: { every: 40, amt: 1 },
   },
   // [v2.4] 職業の基本値（LV1）。spd（はやさ）は表示用＝ 60÷moveTicks。skill＝MPを使うスキル
@@ -172,17 +172,18 @@ const PARAMS = {
   //   priest  回復 heal：MP を mp 使って仲間を回復（MPが無いと回復できない）
   //   scout   気配さがし sense：afterSteps 歩いたら、ticks のあいだ宝箱の方向へまっすぐ向かう
   //   tank    守りの構え guard：サビと戦い始めたら ticks のあいだ 物防 +add
+  // [v3.0] 原作の大きさ：サビの体力・攻撃が大きくなった分、ひよっこの HP×4・攻撃×2.5・防御×5・回復×4（MP とスキルの消費は原作の大きさのまま）
   classes: {
-    warrior:{ label:'剣士',   color:'#e04848', hp:46, mp:12, atk:7, pdef:1, mdef:0, atkCd:12, range:1, moveTicks:6,
+    warrior:{ label:'剣士',   color:'#e04848', hp:184, mp:12, atk:18, pdef:5, mdef:0, atkCd:12, range:1, moveTicks:6,
       skill:{ id:'spin', name:'回転斬り', mp:4, cd:50, minFoes:2, mul:1.0 } },
-    mage:   { label:'魔法使い', color:'#9a5ad8', hp:25, mp:24, atk:6, pdef:0, mdef:3, atkCd:18, range:2, moveTicks:7, aoe:1, magic:true, spellMp:2, weakMul:0.4,
+    mage:   { label:'魔法使い', color:'#9a5ad8', hp:100, mp:24, atk:15, pdef:0, mdef:15, atkCd:18, range:2, moveTicks:7, aoe:1, magic:true, spellMp:2, weakMul:0.4,
       skill:{ id:'bolt', name:'貫通の雷', mp:6, cd:60, len:4, mul:1.5 } },
-    priest: { label:'僧侶',   color:'#3fbf6a', hp:30, mp:30, atk:2, pdef:1, mdef:3, atkCd:15, range:1, moveTicks:7, heal:6, healCd:30, healRange:3,
+    priest: { label:'僧侶',   color:'#3fbf6a', hp:120, mp:30, atk:5, pdef:5, mdef:15, atkCd:15, range:1, moveTicks:7, heal:24, healCd:30, healRange:3,
       skill:{ id:'heal', name:'回復', mp:3 } },
-    scout:  { label:'斥候',   color:'#e0b400', hp:20, mp:10, atk:3, pdef:0, mdef:0, atkCd:10, range:1, moveTicks:3, vision:8,
+    scout:  { label:'斥候',   color:'#e0b400', hp:80, mp:10, atk:8, pdef:0, mdef:0, atkCd:10, range:1, moveTicks:3, vision:8,
       skill:{ id:'sense', name:'気配さがし', mp:5, cd:200, ticks:50, afterSteps:25 } },
-    tank:   { label:'重装',   color:'#8a96a6', hp:100, mp:8, atk:5, pdef:4, mdef:0, atkCd:14, range:1, moveTicks:10,
-      skill:{ id:'guard', name:'守りの構え', mp:3, cd:90, ticks:50, add:4 } },
+    tank:   { label:'重装',   color:'#8a96a6', hp:400, mp:8, atk:13, pdef:20, mdef:0, atkCd:14, range:1, moveTicks:10,
+      skill:{ id:'guard', name:'守りの構え', mp:3, cd:90, ticks:50, add:20 } },
     boss:   { label:'ボス',   color:'#f0c040', mp:0, pdef:0, mdef:0 },
   },
   // 個別キャラ。指定した項目だけクラス値を上書き
@@ -196,41 +197,41 @@ const PARAMS = {
     onmyo:{cls:'mage', name:'オンミョウ', traits:{slow:{ticks:40, mul:2}}},
     tsukiyo:{cls:'mage', name:'ツキヨ', traits:{crit:{chance:0.25, mul:2}}},
     nero:{cls:'mage', name:'ネロ', aoe:0, traits:{stun:{ticks:20}}},
-    shion:{cls:'mage', name:'シオン', traits:{burn:{every:10, dmg:1, times:5}}},
+    shion:{cls:'mage', name:'シオン', traits:{burn:{every:10, dmg:3, times:5}}},
     kuromio:{cls:'mage', name:'クロミオ', aoe:0, traits:{pierce:{len:3}}},
     panpi:{cls:'mage', name:'パンピ', aoe:2, atkCd:30},
     pukari:{cls:'mage', name:'ぷかり', aoe:0, traits:{stun:{ticks:20}}},
-    dodo:{cls:'priest', name:'ドド先輩', hp:34, heal:5},
-    seraph:{cls:'priest', name:'セラフ', heal:7},
-    shiranagi:{cls:'priest', name:'シラナギ', heal:12, healCd:40},
+    dodo:{cls:'priest', name:'ドド先輩', hp:136, heal:20},
+    seraph:{cls:'priest', name:'セラフ', heal:28},
+    shiranagi:{cls:'priest', name:'シラナギ', heal:48, healCd:40},
     tsugi:{cls:'priest', name:'ツギハギ', traits:{revive:{range:3, hp:0.3}}},
-    owl:{cls:'priest', name:'ホー博士', heal:0, traits:{auraAtk:{range:2, add:2}}},
-    gennou:{cls:'priest', name:'ゲンノウ', heal:3, traits:{auraDef:{range:2, add:1}}},
+    owl:{cls:'priest', name:'ホー博士', heal:0, traits:{auraAtk:{range:2, add:6}}},
+    gennou:{cls:'priest', name:'ゲンノウ', heal:12, traits:{auraDef:{range:2, add:5}}},
     fox:{cls:'scout', name:'ギアフォックス', traits:{dodge:{chance:0.2}}},
     mouse:{cls:'scout', name:'チュータ', traits:{call:{range:10, ticks:200}}},   // [r2] call：通路距離10以内の仲間に20秒間 匠の位置を伝える
     hayate:{cls:'scout', name:'ハヤテ', traits:{firstStrike:{mul:3}}},
     tsubasa:{cls:'scout', name:'つばさ', traits:{counter:{chance:0.3}}},
     keta:{cls:'scout', name:'ケタケタ', traits:{fickle:{}}},
     robot:{cls:'tank', name:'メカロボ'},
-    guardian:{cls:'tank', name:'ガーディアン', traits:{thorns:{dmg:1}}},   // [pr] thorns 2→1（いきもの が全滅しやすすぎたので）
+    guardian:{cls:'tank', name:'ガーディアン', traits:{thorns:{dmg:3}}},   // [pr] thorns 2→1（いきもの が全滅しやすすぎたので）
     kurogane:{cls:'tank', name:'クロガネ', traits:{guts:{}}},
-    raiga:{cls:'tank', name:'雷牙', hp:120, moveTicks:12},
-    safegear:{cls:'tank', name:'セーフ・ギア', traits:{grow:{add:1, max:5}}},
-    hakurou:{cls:'tank', name:'ハクロウ', pdef:6},
-    spino:{cls:'tank', name:'スピノボーン', hp:70, atk:12, atkCd:20},
+    raiga:{cls:'tank', name:'雷牙', hp:480, moveTicks:12},
+    safegear:{cls:'tank', name:'セーフ・ギア', traits:{grow:{add:3, max:15}}},
+    hakurou:{cls:'tank', name:'ハクロウ', pdef:30},
+    spino:{cls:'tank', name:'スピノボーン', hp:280, atk:30, atkCd:20},
     // ボス
     // [bal] lionex hp 200→320, 雷 15→18 ／ sora hp 260→430, 移動 6→5, ドローン 80→60tick
     // [v2.4] ボスは個別のステータス（lv は表示用。ステージのLVで成長しない）。雷・ドローンは MP を mp 使う（火花小鬼で止められる）
-    lionex:{cls:'boss', name:'ライオネクス', lv:5, hp:300, mp:40,   // [v2] 420→300
-      atk:8, pdef:2, mdef:1, atkCd:12, range:1, moveTicks:7,
-      traits:{thunder:{every:80, radius:3, dmg:18, mp:5}}},   // [v2] 雷 60→80tick
-    sora:{cls:'boss', name:'匠空', lv:8, hp:280, mp:40, atk:6, pdef:1, mdef:3, atkCd:12, range:3, moveTicks:6,   // [v2] hp 500→280, 移動 5→6
-      traits:{knowsMaster:{}, droneStrike:{every:60, radius:5, dmg:12, mp:5}}},
-    eclipse:{cls:'boss', name:'エクリプス', lv:9, hp:400, mp:20, atk:10, pdef:2, mdef:2, atkCd:14, range:1, moveTicks:7,
+    lionex:{cls:'boss', name:'ライオネクス', lv:5, hp:1200, mp:40,   // [v2] 420→300
+      atk:20, pdef:10, mdef:5, atkCd:12, range:1, moveTicks:7,
+      traits:{thunder:{every:80, radius:3, dmg:54, mp:5}}},   // [v2] 雷 60→80tick
+    sora:{cls:'boss', name:'匠空', lv:8, hp:1120, mp:40, atk:15, pdef:5, mdef:15, atkCd:12, range:3, moveTicks:6,   // [v2] hp 500→280, 移動 5→6
+      traits:{knowsMaster:{}, droneStrike:{every:60, radius:5, dmg:36, mp:5}}},
+    eclipse:{cls:'boss', name:'エクリプス', lv:9, hp:1600, mp:20, atk:25, pdef:10, mdef:10, atkCd:14, range:1, moveTicks:7,
       traits:{invert:{every:100, radius:3}}},
-    nox:{cls:'boss', name:'ノクス', lv:9, hp:300, mp:20, atk:9, pdef:4, mdef:1, atkCd:12, range:1, moveTicks:7, traits:{thorns:{dmg:4}}},
-    aurum:{cls:'boss', name:'アウルム', lv:9, hp:350, mp:20, atk:8, pdef:1, mdef:4, atkCd:12, range:2, moveTicks:8, traits:{regen:{every:30, hp:5}}},
-    verdict:{cls:'boss', name:'ヴェルディクト', lv:9, hp:280, mp:20, atk:7, pdef:2, mdef:2, atkCd:12, range:2, moveTicks:6, traits:{call:{range:10, ticks:200}}},
+    nox:{cls:'boss', name:'ノクス', lv:9, hp:1200, mp:20, atk:23, pdef:20, mdef:5, atkCd:12, range:1, moveTicks:7, traits:{thorns:{dmg:12}}},
+    aurum:{cls:'boss', name:'アウルム', lv:9, hp:1400, mp:20, atk:20, pdef:5, mdef:20, atkCd:12, range:2, moveTicks:8, traits:{regen:{every:30, hp:20}}},
+    verdict:{cls:'boss', name:'ヴェルディクト', lv:9, hp:1120, mp:20, atk:18, pdef:10, mdef:10, atkCd:12, range:2, moveTicks:6, traits:{call:{range:10, ticks:200}}},
   },
   master: {
     confirmNear: 12,   // [v2] 侵入前の「匠はここでいい？」で、入口からの通路の距離がこれより近いと注意を出す
@@ -250,7 +251,7 @@ const PARAMS = {
               line:'静かにしろ。……聞こえたぞ。俺様には 全部お見通しだ！' },
     fairy:  { name:'フェアリー', skill:'光の蝶', desc:'光の蝶がサビたちを全回復。しばらく回復が続く', ticks:150, healFull:true, healEvery:25, healFrac:0.3, monAtkMul:1.2,
               line:'光の蝶さん、みんなを元気にしてあげて……。' },
-    soul:   { name:'ソウル', skill:'青い鬼火', desc:'青い鬼火が塔の中のひよっこ全員にダメージ', burst:{ frac:0.3, flat:12, bossFrac:0.15 }, ticks:60, monAtkMul:1.2,
+    soul:   { name:'ソウル', skill:'青い鬼火', desc:'青い鬼火が塔の中のひよっこ全員にダメージ', burst:{ frac:0.3, flat:48, bossFrac:0.15 }, ticks:60, monAtkMul:1.2,
               line:'ケケッ！ 青い鬼火、いっくよー！' },
     tako:   { name:'タコナイン', skill:'タコ隊列', desc:'隊列のかけ声で、サビたちの攻撃が大きくアップ', ticks:180, monAtkMul:1.7,
               line:'タコナイン、隊列！ 9匹そろって 1人だ！' },
@@ -279,7 +280,7 @@ const PARAMS = {
     stageVeins: true,
     // ステージの合間に、通路のまわり（土の中を maxDist マス以内）の土に養分がしみ出す：count マスに amount ずつ（多いほうの養分。同じなら浅い所は鉄・深い所は電力）
     //   → 前のステージで掘りつくした通路のまわりでも、また いきもの が生まれる土ができる
-    regrow: { count: 14, amount: [2, 4], maxDist: 2 },
+    regrow: { count: 14, amount: [5, 12], maxDist: 2 },
   },
   // [v2.3] 試練の強化（ステージリザルトのあとの画面）。あまったハンマーを、サビ（種ごと）とハンマーそのものに注いで LV を上げる。
   //   LV は 1 から。cost[段][LV-1] ＝ そのLVから次のLVに上げるのに必要なハンマー（上位の段ほど高い・LVが上がるほど増える）。
@@ -338,10 +339,10 @@ const PARAMS = {
     //  newVeins …… ウェーブ開始ごとに、まだ掘っていない土に新しい鉱脈が見つかる（深いウェーブほど深い層に）
     //  spring  …… 侵入中 every tick ごとに、通路から dist 以上はなれた土1マスに養分が1わき戻る（浅い所は鉄・深い所は電力）
     newVeins:{ iron:1, charge:1, mixEvery:3, minDistFromTunnel:2 },
-    spring:{ every:10, amount:1, minDistFromTunnel:1, maxDistFromTunnel:6 },
+    spring:{ every:10, amount:3, minDistFromTunnel:1, maxDistFromTunnel:6 },
     //  refill …… 侵入中 every tick ごとに、idleTicks のあいだ だれも通らなかった「行き止まりの通路」1マスが土にもどる
     //            （養分 nutrient[0]〜[1] 入り。浅い所は鉄・深い所は電力）。匠のいる所・匠の家・入口の近くはもどらない
-    refill:{ every:20, idleTicks:300, nutrient:[2, 5], minRow:3 },
+    refill:{ every:20, idleTicks:300, nutrient:[5, 14], minRow:3 },
     skillPerBoss:1, skillMax:1, bossHpScale:0.7,   // ボスのHPは（ウェーブ倍率×0.7）   // [r2] ボスウェーブで匠スキルが回復
     pool:{ warrior:['wolf','gorilla','rocker','raika','okajun','sakamata'],
            mage:['onmyo','tsukiyo','nero','shion','kuromio','panpi','pukari'],
@@ -1622,7 +1623,7 @@ function mossUpdate(g, m, d) {
   if (m.state === 'bud') {
     if (++m.actT >= M.bud.every) {
       m.actT = 0;
-      const c = soilAround(M.bud.reach, v => v >= 1);
+      const c = soilAround(M.bud.reach, v => v >= 1 && v <= (M.bud.fromMax || 99));
       if (c.length) { const i = c[Math.floor(g.rng() * c.length)]; arr[i]--; m.body.iron++; m.starveT = 0; }
       else if (++m.starveT * M.bud.every >= M.bud.starveEvery) { m.starveT = 0; m.hp--; if (m.hp <= 0) { m.hp = 0; m.cause = 'wither'; } }
       if (m.body.iron >= M.bud.flowerAt) {
@@ -1635,7 +1636,7 @@ function mossUpdate(g, m, d) {
   if (m.state === 'flower') {
     // 胞子：ボルトワーム（成虫・幼虫）を優先、次にひよっこ。しびれさせる
     if (m.atkT > 0) m.atkT--;
-    if (m.atkT <= 0) {
+    if (m.atkT <= 0 && !(M.flower.spores && (m.spores || 0) >= M.flower.spores)) {   // [v3.0] 胞子は spores 発まで
       let t = null;
       for (const o of g.monsters) if (o !== m && o.hp > 0 && o.kind === 'nejimushi' && o.state === 'normal' && man(o.x, o.y, m.x, m.y) <= M.flower.range) { t = o; break; }
       if (t) { hitMonster(g, t, M.flower.atk, null); t.stun = Math.max(t.stun || 0, M.flower.stun); }
@@ -1643,13 +1644,13 @@ function mossUpdate(g, m, d) {
         for (const it of g.intruders) if (alive(it) && man(it.x, it.y, m.x, m.y) <= M.flower.range) { t = it; break; }
         if (t) { hitIntruder(g, t, M.flower.atk * g.um[m.kind].atk, m, { magic: true }); t.stunT = Math.max(t.stunT || 0, M.flower.stun); }
       }
-      if (t) { m.atkT = M.flower.atkCd; ev(g, { type: 'spore', id: m.id, to: t.id, x: t.x, y: t.y, fx: m.x, fy: m.y }); }
+      if (t) { m.atkT = M.flower.atkCd; m.spores = (m.spores || 0) + 1; ev(g, { type: 'spore', id: m.id, to: t.id, x: t.x, y: t.y, fx: m.x, fy: m.y }); }
     }
     // 吸うほど弱る。枯れたら、集めた養分に応じて新しいサビスライムを生む
     if (++m.actT >= M.flower.every) {
       m.actT = 0;
       if (m.body.iron < M.flower.maxBody) {
-        const c = soilAround(M.flower.reach, v => v >= 1);
+        const c = soilAround(M.flower.reach, v => v >= 1 && v <= (M.flower.fromMax || 99));
         if (c.length) { const i = c[Math.floor(g.rng() * c.length)]; arr[i]--; m.body.iron++; }
       }
       m.hp--;
@@ -1827,7 +1828,7 @@ function intruderStats(P, cid, lv, hpMul, atkMul) {
   if (base.def != null && ch.pdef == null) base.pdef = base.def;   // 旧データ（def）は物防
   const isBoss = ch.cls === 'boss';
   const L = isBoss ? (ch.lv || 1) : Math.max(1, lv || 1), k = isBoss ? 0 : L - 1, G = P.intruderCommon.lvGrow || { hp: 0, mp: 0, atk: 0, defEvery: 0 };
-  const dAdd = G.defEvery ? Math.floor(k / G.defEvery) : 0;
+  const dAdd = G.defEvery ? Math.floor(k / G.defEvery) * (G.defAdd || 1) : 0;
   return { base, isBoss, lv: L,
     hp: Math.max(1, Math.round(base.hp * (1 + G.hp * k) * (hpMul || 1))),
     mp: Math.round((base.mp || 0) * (1 + G.mp * k)),
