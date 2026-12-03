@@ -1694,7 +1694,7 @@ function mossUpdate(g, m, d) {
     if (m.atkT <= 0 && !(M.flower.spores && (m.spores || 0) >= M.flower.spores)) {   // [v3.0] 胞子は spores 発まで
       let t = null;
       for (const o of g.monsters) if (o !== m && o.hp > 0 && o.kind === 'nejimushi' && o.state === 'normal' && man(o.x, o.y, m.x, m.y) <= M.flower.range) { t = o; break; }
-      if (t) { hitMonster(g, t, M.flower.atk, null); t.stun = Math.max(t.stun || 0, M.flower.stun); }
+      if (t) { const dm = Math.min(M.flower.atk, t.hp - 1); if (dm > 0) hitMonster(g, t, dm, null); t.stun = Math.max(t.stun || 0, M.flower.stun); }   // [v2.7.3] 胞子はムシをしびれさせるだけで倒さない（原作で倒すのは上位種の花だけ）
       else {
         for (const it of g.intruders) if (alive(it) && man(it.x, it.y, m.x, m.y) <= M.flower.range) { t = it; break; }
         if (t) { hitIntruder(g, t, M.flower.atk * g.um[m.kind].atk, m, { magic: true }); t.stunT = Math.max(t.stunT || 0, M.flower.stun); }

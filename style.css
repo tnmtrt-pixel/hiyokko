@@ -681,8 +681,7 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; }
   border-image: url(img/ui2/frame_btn.webp?v=271) 30 fill / 13px stretch; filter: drop-shadow(0 3px 0 rgba(0,0,0,.45)); }
 .art2 button.btn:active { box-shadow: none; filter: none; }
 .art2 button.btn.ghost { min-height: 44px; padding: 0 8px; font-size: 15px; }
-.art2 button.btn.gold { color: #fff8d8; text-shadow: 0 2px 0 #3a2000, 0 0 8px rgba(0,0,0,.6);
-  border-image: url(img/ui2/frame_btn_gold.webp) 92 32 82 32 fill / 46px 16px 41px 16px / 32px 2px 25px 2px stretch; }
+.art2 button.btn.gold { color: #ffe9a0; text-shadow: 0 2px 0 #3a2000, 0 0 8px rgba(0,0,0,.6); filter: drop-shadow(0 0 7px rgba(255,205,70,.85)) drop-shadow(0 3px 0 rgba(0,0,0,.45)) brightness(1.12); }   /* [v2.7.3] 光の線つきの絵は引き伸ばされるので、枠＋光にした */
 .art2 .panel { background: none; border: 12px solid transparent; border-radius: 0; box-shadow: none; padding: 8px 8px;
   border-image: url(img/ui2/frame_panel.webp?v=271) 42 fill / 21px stretch; filter: drop-shadow(0 10px 24px rgba(0,0,0,.7)); }
 .art2 .talk .tbox { background: none; border: 14px solid transparent; border-radius: 0; box-shadow: none; padding: 0 4px 0 76px;
@@ -702,8 +701,8 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 .art2 #introName { display: inline-block; color: #fff; font-size: 19px; text-shadow: 0 2px 0 #102050; }
 /* タイトルの看板風ボタンも枠の画像に */
 .art2 #title .menu .btn { border: 12px solid transparent; border-image: url(img/ui2/frame_btn.webp?v=271) 30 fill / 13px stretch; padding: 0 8px; }
-.art2 #title .menu .btn.gold, .art2 #title:not(.hascamp) .menu #btnNew { color: #fff8d8; text-shadow: 0 2px 0 #3a2000, 0 0 8px rgba(0,0,0,.6);
-  border-image: url(img/ui2/frame_btn_gold.webp) 92 32 82 32 fill / 46px 16px 41px 16px / 32px 2px 25px 2px stretch; }
+.art2 #title .menu .btn.gold, .art2 #title:not(.hascamp) .menu #btnNew { color: #ffe9a0; text-shadow: 0 2px 0 #3a2000, 0 0 8px rgba(0,0,0,.6);
+  filter: drop-shadow(0 0 8px rgba(255,205,70,.9)) drop-shadow(0 3px 0 rgba(0,0,0,.45)) brightness(1.12); }
 
 /* ---------- [v2.5] 図鑑・きろく・おしらせ・バージョン ---------- */
 #title .menu .row.sub .btn { font-size: 15px; min-height: 44px; }

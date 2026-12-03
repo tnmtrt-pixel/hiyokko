@@ -1027,11 +1027,38 @@ function medalHTML(rank) {
   const u = R.ui2URL(MEDAL[rank] || 'medal_iron');
   return u ? `<div class="rank medal r-${rank}" style="background-image:url(${u})"><b>${rank}</b></div>` : `<div class="rank r-${rank}">${rank}</div>`;
 }
+
+// [v2.7.3] 枠の自動えらび：35種類の枠（img/frm）から、要素の縦横比にいちばん近いものを選んで、引き伸ばしを減らす
+const FRAMES = [["f00", 570, 106, 44], ["f01", 372, 96, 39], ["f02", 248, 85, 38], ["f03", 142, 74, 35], ["f04", 77, 54, 26], ["f05", 471, 134, 44], ["f06", 301, 126, 41], ["f07", 220, 119, 41], ["f08", 154, 110, 39], ["f09", 118, 97, 37], ["f10", 86, 84, 34], ["f11", 353, 170, 45], ["f12", 278, 155, 43], ["f13", 190, 149, 42], ["f14", 145, 147, 40], ["f15", 128, 146, 40], ["f16", 118, 154, 38], ["f17", 109, 176, 39], ["f18", 258, 260, 45], ["f19", 195, 255, 44], ["f20", 177, 252, 44], ["f21", 150, 247, 42], ["f22", 142, 243, 41], ["f23", 119, 241, 41], ["f24", 111, 237, 39], ["f25", 98, 230, 39], ["f26", 228, 208, 47], ["f27", 192, 195, 45], ["f28", 177, 180, 46], ["f29", 168, 165, 44], ["f30", 131, 146, 44], ["f31", 129, 127, 43], ["f32", 114, 110, 42], ["f33", 89, 90, 39], ["f34", 80, 75, 36]];   // [名前, 幅, 高さ, 角の大きさ(px)]
+const FRAME_SEL = '.art2 button.btn, .art2 .panel, .art2 .talk .tbox, .art2 .bk';
+function pickFrame(w, h) {
+  const a = w / h; let best = null, bs = 1e9;
+  for (const f of FRAMES) {
+    const k = Math.min(w / f[1], h / f[2]);
+    const sc = Math.abs(Math.log((f[1] / f[2]) / a)) * 4 + Math.abs(Math.log(k / 0.5)) * 0.3;   // 縦横比を最優先、次に大きさ（高精細で半分くらいが理想）
+    if (sc < bs) { bs = sc; best = f; }
+  }
+  return best;
+}
+function fitFrames() {
+  if (!document.documentElement.classList.contains('art2')) return;
+  for (const el of document.querySelectorAll(FRAME_SEL)) {
+    const w = el.offsetWidth, h = el.offsetHeight; if (w < 8 || h < 8) continue;
+    const key = w + 'x' + h; if (el.dataset.fk === key) continue; el.dataset.fk = key;
+    const f = pickFrame(w, h), k = Math.min(w / f[1], h / f[2]);
+    const d = Math.max(9, Math.min(26, Math.round(f[3] * k)));   // 角は絵と同じ割合で（小さすぎ・大きすぎはおさえる）
+    el.style.borderImage = `url(img/frm/${f[0]}.webp?v=${VERSION}) ${f[3]} fill / ${d}px stretch`;
+  }
+}
+let _fitQ = 0;
+function queueFit() { if (_fitQ) return; _fitQ = requestAnimationFrame(() => { _fitQ = 0; fitFrames(); }); }
+if (typeof MutationObserver !== 'undefined') new MutationObserver(queueFit).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+window.addEventListener('resize', () => { document.querySelectorAll('[data-fk]').forEach(e => delete e.dataset.fk); queueFit(); });
 // 新しい素材が読めたら：画面の枠（9スライス）を使う印を付ける・効果音の絵
 function applyArt() {
   const fr = ['frame_talk', 'frame_btn', 'frame_btn_gold', 'frame_panel', 'frame_bubble', 'ribbon'].every(n => R.ui2(n));
   document.documentElement.classList.toggle('art2', fr);
-  syncSoundIc();
+  syncSoundIc(); queueFit();
 }
 function syncSoundIc() {
   const el = document.querySelector('.sndic'); if (!el) return;
@@ -1730,6 +1757,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.7.3', date: '2026-12-03', items: [ 'ボタン・ウィンドウ・会話・図鑑カードの枠を、<b>形に合った35種類の枠から自動でえらぶ</b>ように（横長・縦長でも引き伸ばされない）', '金色ボタンの光の線が引き伸ばされていたのを直した', '花の胞子でボルトワームが倒されないように（しびれさせて少し弱らせるだけ）' ] },
   { ver: '2.7.2', date: '2026-12-03', items: [ 'ボルトワームの<b>食べすぎ</b>をおさえた（おなかがすく速さを半分、1匹でまんぷくになりやすく、食べての回復なし）', 'サビスライムが弱ってつぼみになりやすく（吸ったときの回復を3→1）、花が枯れると<b>養分1につき1匹（最大8匹）</b>生む' ] },
   { ver: '2.7.1', date: '2026-12-03', items: [ 'ウィンドウ・ボタン・会話の枠を新しい紺と金の枠に' ] },
   { ver: '2.7', date: '2026-12-03', items: [
