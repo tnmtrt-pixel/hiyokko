@@ -226,6 +226,18 @@ function drawMonster(x, kind, cx, cy, s, m, t, mv) {
   if (m.state === 'egg') { if (kind === 'tokage') drawNest(x, s); drawEgg(x, kind, s, t, id); x.restore(); return; }
   if (m.state === 'pupa') { drawPupa(x, kind, s, t, m); x.restore(); return; }
   if (m.state === 'sprout') { drawSprout(x, kind, s, t, id); x.restore(); return; }
+  // [v2.5] サビのつぼみ（芽の絵を少し大きく）／サビの花（さらに大きく、金色の光がゆれる）
+  if (m.state === 'bud' || m.state === 'flower') {
+    const fl = m.state === 'flower', k = fl ? 1.45 : 1.15;
+    if (fl) {
+      const r = s * (.5 + Math.sin(t * .005 + id) * .05);
+      const gr = x.createRadialGradient(0, s * .05, r * .1, 0, s * .05, r);
+      gr.addColorStop(0, 'rgba(255,214,90,.55)'); gr.addColorStop(1, 'rgba(255,214,90,0)');
+      x.fillStyle = gr; x.beginPath(); x.arc(0, s * .05, r, 0, TAU); x.fill();
+    }
+    x.save(); x.scale(k, k); drawSprout(x, kind, s, t, id); x.restore();
+    x.restore(); return;
+  }
   const moving = mv != null && mv < 1;
   const MD = C.PARAMS.monsters[kind];
   // [v2.4] サビ電灯：体に鉄分がたまると「ちらつき光」（足もとがちらちら光る）
@@ -1642,6 +1654,11 @@ Renderer.prototype.ev = function (e, now) {
       const [lx, ly] = P(e.x, e.y); F.rings.push({ x: lx, y: ly, r0: s * .2, r1: s * 1.2, color: '#fff6a0', life: 0, max: 380, w: 4 });
       for (const h of (e.hits || [])) { const [cx, cy] = P(h.x, h.y); if (fxImg('stun')) F.sprites.push({ name: 'stun', x: cx, y: cy, w: s * 1.5, h: s * 1.12, rot: 0, life: 0, max: 450 }); F.texts.push({ x: cx, y: cy - s * .8, text: 'しびれた！', color: '#fff36a', life: 0, max: 900, size: s * .36 }); }
       break; }
+    case 'spore': {   // [v2.5] サビの花の胞子：ねらった相手にしびれ
+      const [cx, cy] = P(e.x, e.y); if (fxImg('stun')) F.sprites.push({ name: 'stun', x: cx, y: cy, w: s * 1.2, h: s * .9, rot: 0, life: 0, max: 420 });
+      for (let i = 0; i < 6; i++) F.parts.push({ x: cx, y: cy, vx: (R() - .5) * 2, vy: (R() - .5) * 2, life: 0, max: 450, size: 3, color: '#ffd65a', grav: 0 });
+      break; }
+    case 'bloom': { const [cx, cy] = P(e.x, e.y); F.rings.push({ x: cx, y: cy, r0: s * .2, r1: s * 1.1, color: '#ffd65a', life: 0, max: 500, w: 3 }); F.texts.push({ x: cx, y: cy - s * .9, text: 'サビの花がさいた！', color: '#ffd65a', life: 0, max: 1100, size: s * .34 }); break; }
     case 'guard': { const [cx, cy] = P(e.x, e.y); F.rings.push({ x: cx, y: cy, r0: s * .9, r1: s * .5, color: '#8cc8ff', life: 0, max: 450, w: 4 }); F.texts.push({ x: cx, y: cy - s * .9, text: '守りの構え', color: '#8cc8ff', life: 0, max: 900, size: s * .36 }); break; }
     case 'sense': { const [cx, cy] = P(e.x, e.y); F.rings.push({ x: cx, y: cy, r0: s * .3, r1: s * 2.2, color: '#ffe08a', life: 0, max: 700, w: 3 }); F.texts.push({ x: cx, y: cy - s * .9, text: '気配さがし…', color: '#ffe08a', life: 0, max: 1000, size: s * .36 }); break; }
     case 'grow': { const [cx, cy] = P(e.x, e.y); for (let i = 0; i < 5; i++) F.parts.push({ x: cx, y: cy, vx: (R() - .5) * 2, vy: -1 - R(), life: 0, max: 400, size: 3, color: '#ffb35a', shape: 'star', grav: 0 }); break; }

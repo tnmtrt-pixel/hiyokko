@@ -46,6 +46,7 @@ const PARAMS = {
     // [pr] 鉄と電力が両方多い土（混合鉱脈）は、多いほうの系統が生まれる（同じなら鉄の系統）。専用の いきもの は廃止
   },
   monsterCommon: {
+    deathSpread: { mode:'cross', reach:3, rounds:3, loseOnPassage:false },   // [v2.5] 死んだときの養分：十字に3マス・通路に落ちた分は消える（null で旧方式）
     capTotal: 160,       // いきもの 全体の上限（種ごとの上限は monsters[id].cap）  [v2] 大マップ 80→110
     eatBelow: 80,        // まんぷく度がこれ未満なら食べる
     eatCd: 30,
@@ -72,12 +73,16 @@ const PARAMS = {
     // サビスライム（生産者・運び屋）：壁を壊すと「サビの芽」（sprout：動けない・戦えない幼体）で生まれ、sprout.ticks で成体。
     //   まわりの壁から鉄分を吸って体にため（absorb）、移動先の壁に吐き出して鉄分を運ぶ（deposit）。体の鉄分が一定で分裂（split）
     sabigoro: { name:'サビスライム', line:'iron', tier:1,
-      hp:7,   atk:1, atkCd:15, range:1, moveTicks:8,  life:900,  cap:44,
+      hp:7,   atk:1, atkCd:15, range:1, moveTicks:8,  life:900,  cap:44,   // [v2.5] 寿命は元の900にもどす（依頼者）。歩いて弱る仕組み（moss）もあり
       hunger:null, aggro:0,
       sprout:{ ticks:60, hp:3 },
-      absorb:{ every:20, fromMin:1, fromMax:3, bodyBelow:6 },
-      deposit:{ bodyAtLeast:3, chance:0.5, toMin:3, toMax:5 },
-      split:{ bodyAtLeast:6, ageAtLeast:150, chance:0.25 } },
+      // [v2.5] 原作のコケの一生：移動→吸う（最大3）と吐く（1を残して全部）を交互に、1歩ごとに弱り、吸うと回復。
+      //   弱って（HP≤2）養分2以上ならその場で「サビのつぼみ」（5×5から集める）→ 養分8で「サビの花」（7×7から集め、胞子でしびれ）
+      //   → 花は吸うほど弱り、枯れると集めた養分に応じて新しいサビスライムを最大5匹生む（壁を壊さなくても増える）
+      moss:{ absorbMax:3, keep:1, healPerAbsorb:3, hpMax:14, moveLoss:1, moveLoss2Chance:0.15,
+        budAt:{ bodyMin:2, hpMax:2 },
+        bud:{ hp:8, reach:2, every:20, flowerAt:8, starveEvery:60 },
+        flower:{ hp:14, reach:3, every:25, maxBody:11, atk:4, range:3, atkCd:30, stun:12, spawnMax:5, perChild:2 } } },
     // ボルトワーム：幼虫→（eatenTotal 食べる）→サナギ→成虫（adult：大きく強い・中堅の壁役）。成虫だけが卵を産む。
     //   食べる：サビスライム（芽も）と、サビ犬の卵（eatsEgg）
     nejimushi:{ name:'ボルトワーム', line:'iron', tier:2,
@@ -396,7 +401,7 @@ function createGame(opts) {
     called: false, lastDig: null,
     campaign: null,   // [v2] キャンペーン中なら { stage, startDig, carried, ... }（snapshot から）
     stats: {
-      kills: 0, retreats: 0, grabbed: false, grabCount: 0, popHistory: [], spawnedBy: { dig:{}, split:{}, egg:{}, evolve:{} },
+      kills: 0, retreats: 0, grabbed: false, grabCount: 0, popHistory: [], spawnedBy: { dig:{}, split:{}, egg:{}, evolve:{}, bloom:{} },
       maxPop: 0, popAtInv: -1, extinct: false, lossBy: null, endTick: -1, digs: 0, digSpent: 0,
       nutrientStart: 0, nutrientIn: 0, nutrientLost: 0, capHit: false, knockedBy: {},
     },
@@ -544,7 +549,7 @@ function stageVeins(g, veins, rng, count, reach, evs) {
 //   { v, stage, W, H, digPower, cells, iron, charge (数字の文字列を RLE), dotBase, nextId, master:{x,y}, monsters:[[...]], campaign:{...} }
 const SNAP_V = 1;
 const MON_KEYS = ['id', 'kind', 'x', 'y', 'hp', 'maxHp', 'age', 'life', 'satiety', 'bi', 'bc', 'state', 'stateTicks', 'evolveTo', 'eatenSince', 'eatenTotal', 'dir', 'form', 'boost'];
-const STATE_CODE = ['normal', 'egg', 'pupa', 'sprout'];   // [v2.4] sprout＝サビの芽
+const STATE_CODE = ['normal', 'egg', 'pupa', 'sprout', 'bud', 'flower'];   // [v2.5] bud＝サビのつぼみ、flower＝サビの花   // [v2.4] sprout＝サビの芽
 function rle(arr) {
   let out = '', i = 0;
   while (i < arr.length) {
@@ -913,6 +918,26 @@ function pushOut(g, x, y, ir, ch) {
 // 死亡時の返却：上下左右（入らなければ距離2まで）の土のうち値の高い所へ優先して1ずつ
 function returnNutrients(g, x, y, ir, ch) {
   const max = g.P.soil.max, MC = g.P.monsterCommon;
+  // [v2.5] 原作どおり：上下左右それぞれ reach マス以内（十字）に1マス1ずつ配る。そこが通路・岩盤なら、その1は消える。
+  //        通路を広げるほど土が減り、養分が失われやすい（広間にしすぎると生態系がやせる）。
+  const DS = MC.deathSpread;
+  if (DS && DS.mode === 'cross') {
+    const cells = [];
+    for (let d = 1; d <= DS.reach; d++) for (let k = 0; k < 4; k++) cells.push([x + DX[k] * d, y + DY[k] * d]);
+    const spread = (arr, amt) => {
+      let lost = 0;
+      for (let round = 0; amt > 0 && round < (DS.rounds || 3); round++) {
+        for (const [cx, cy] of cells) {
+          if (amt <= 0) break;
+          if (soilOK(g, cx, cy)) { const i = cy * g.W + cx; if (arr[i] < max) { arr[i]++; amt--; } }
+          else if (DS.loseOnPassage) { amt--; lost++; }
+        }
+      }
+      return lost + amt;
+    };
+    g.stats.nutrientLost += spread(g.iron, ir) + spread(g.charge, ch);
+    return;
+  }
   const R = Math.max(MC.depositSearchRadius, MC.depositFallbackRadius || 0);
   const give = (arr, amt) => {
     if (amt <= 0) return 0;
@@ -1342,6 +1367,8 @@ function monsterUpdate(g, m) {
   if (m.stun > 0) { m.stun--; return; }
   const slowMul = m.slow > 0 ? 2 : 1;
 
+  // [v2.5] サビスライムの一生（つぼみ・花はここで完結）
+  if (d.moss && mossUpdate(g, m, d)) return;
   // 種固有
   if (d.absorb) {
     if (++m.actT >= Math.max(1, Math.round(d.absorb.every * g.um[m.kind].absorb))) {
@@ -1469,11 +1496,101 @@ function monsterUpdate(g, m) {
     moveEnt(g, m, dir);
     m.moveCd = monMove(P, m) * slowMul * (dash ? d.dashMul : 1);
     m.mvDur = m.moveCd;
+    if (d.moss) { m.hp -= d.moss.moveLoss + (g.rng() < d.moss.moveLoss2Chance ? 1 : 0); if (m.hp <= 0) { if (m.body.iron >= d.moss.budAt.bodyMin) m.hp = 1; else { m.hp = 0; m.cause = 'wither'; } } }   // 養分を持っていれば倒れずにつぼみへ   // [v2.5] 1歩ごとに弱る
   }
+}
+
+// [v2.5] サビスライム（原作のコケ）の一生。つぼみ・花のときは true を返して、ふつうの行動（攻撃・移動）をしない
+function mossUpdate(g, m, d) {
+  const M = d.moss, W = g.W, max = g.P.soil.max, arr = g.iron;
+  const soilAround = (reach, pred) => {
+    const c = [];
+    for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) {
+      const x = m.x + dx, y = m.y + dy;
+      if ((dx || dy) && soilOK(g, x, y) && pred(arr[y * W + x])) c.push(y * W + x);
+    }
+    return c;
+  };
+  if (m.state === 'bud') {
+    if (++m.actT >= M.bud.every) {
+      m.actT = 0;
+      const c = soilAround(M.bud.reach, v => v >= 1);
+      if (c.length) { const i = c[Math.floor(g.rng() * c.length)]; arr[i]--; m.body.iron++; m.starveT = 0; }
+      else if (++m.starveT * M.bud.every >= M.bud.starveEvery) { m.starveT = 0; m.hp--; if (m.hp <= 0) { m.hp = 0; m.cause = 'wither'; } }
+      if (m.body.iron >= M.bud.flowerAt) {
+        m.state = 'flower'; m.hp = M.flower.hp; m.maxHp = M.flower.hp; m.atkT = 0;
+        ev(g, { type: 'bloom', id: m.id, kind: m.kind, x: m.x, y: m.y });
+      }
+    }
+    return true;
+  }
+  if (m.state === 'flower') {
+    // 胞子：ボルトワーム（成虫・幼虫）を優先、次にひよっこ。しびれさせる
+    if (m.atkT > 0) m.atkT--;
+    if (m.atkT <= 0) {
+      let t = null;
+      for (const o of g.monsters) if (o !== m && o.hp > 0 && o.kind === 'nejimushi' && o.state === 'normal' && man(o.x, o.y, m.x, m.y) <= M.flower.range) { t = o; break; }
+      if (t) { hitMonster(g, t, M.flower.atk, null); t.stun = Math.max(t.stun || 0, M.flower.stun); }
+      else {
+        for (const it of g.intruders) if (alive(it) && man(it.x, it.y, m.x, m.y) <= M.flower.range) { t = it; break; }
+        if (t) { hitIntruder(g, t, M.flower.atk * g.um[m.kind].atk, m, { magic: true }); t.stunT = Math.max(t.stunT || 0, M.flower.stun); }
+      }
+      if (t) { m.atkT = M.flower.atkCd; ev(g, { type: 'spore', id: m.id, to: t.id, x: t.x, y: t.y, fx: m.x, fy: m.y }); }
+    }
+    // 吸うほど弱る。枯れたら、集めた養分に応じて新しいサビスライムを生む
+    if (++m.actT >= M.flower.every) {
+      m.actT = 0;
+      if (m.body.iron < M.flower.maxBody) {
+        const c = soilAround(M.flower.reach, v => v >= 1);
+        if (c.length) { const i = c[Math.floor(g.rng() * c.length)]; arr[i]--; m.body.iron++; }
+      }
+      m.hp--;
+      if (m.hp <= 0) {
+        const n = Math.min(M.flower.spawnMax, Math.floor(m.body.iron / M.flower.perChild));
+        let born = 0;
+        for (let k = 0; k < n; k++) {
+          if (!capOK(g, m.kind)) break;
+          const share = Math.floor(m.body.iron / (n - k));
+          m.body.iron -= share;
+          const c = makeMonster(g, m.kind, m.x, m.y, { iron: share, charge: 0 }, 'bloom');
+          c.dir = k % 4; g.pending.push(c); born++;
+          ev(g, { type: 'spawn', id: c.id, kind: c.kind, x: m.x, y: m.y, how: 'bloom' });
+        }
+        m.hp = 0; m.cause = 'wither';
+        ev(g, { type: 'wither', id: m.id, kind: m.kind, x: m.x, y: m.y, born });
+      }
+    }
+    return true;
+  }
+  if (m.state !== 'normal') return false;
+  // ふつうのサビスライム：新しいマスに着いたら、吸うか吐く（同じマスでくり返さない）
+  const idx = m.y * W + m.x;
+  if (m.mossIdx !== idx) {
+    if (m.body.iron <= M.keep) {
+      const c = soilAround(1, v => v >= 1).filter(i => Math.abs((i % W) - m.x) + Math.abs(((i / W) | 0) - m.y) === 1);
+      if (c.length) {
+        const i = c[Math.floor(g.rng() * c.length)], t = Math.min(M.absorbMax, arr[i]);
+        arr[i] -= t; m.body.iron += t; m.maxHp = Math.max(m.maxHp, M.hpMax); m.hp = Math.min(M.hpMax, m.hp + M.healPerAbsorb); m.mossIdx = idx;
+      }
+    } else {
+      const c = soilAround(1, v => v >= 1 && v < max).filter(i => Math.abs((i % W) - m.x) + Math.abs(((i / W) | 0) - m.y) === 1);
+      if (c.length) {
+        const i = c[Math.floor(g.rng() * c.length)], t = Math.min(m.body.iron - M.keep, max - arr[i]);
+        arr[i] += t; m.body.iron -= t; m.mossIdx = idx;
+      }
+    }
+  }
+  // 弱ったら、その場でつぼみに
+  if (m.body.iron >= M.budAt.bodyMin && m.hp > 0 && m.hp <= M.budAt.hpMax) {
+    m.state = 'bud'; m.hp = M.bud.hp; m.maxHp = M.bud.hp; m.actT = 0; m.starveT = 0;
+    ev(g, { type: 'bud', id: m.id, kind: m.kind, x: m.x, y: m.y });
+    return true;
+  }
+  return false;
 }
 function isPrey(d, o) {
   if (o.state === 'egg') return !!(d.eatsEgg && d.eatsEgg[o.kind]);
-  return (o.state === 'normal' || o.state === 'sprout') && !!d.eats[o.kind];
+  return (o.state === 'normal' || o.state === 'sprout' || o.state === 'bud') && !!d.eats[o.kind];
 }
 // [v2.4] 卵を産める状態か（巣の場所は別に見る）
 function breedReady(g, m, d) {
