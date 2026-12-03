@@ -99,8 +99,11 @@ const PARAMS = {
       hp:60,  atk:7, pdef:1, atkCd:12, range:1, moveTicks:6,  life:2400, cap:13,
       hunger:{ start:70, ticks:8, starveTicks:10 }, aggro:5, dashMul:0.5,
       eats:{ nejimushi:50 },
-      nest:{ room:7, deadEnd:true, search:8 },
-      breed:{ nest:true, satietyAtLeast:85, eatenSince:3, eggTicks:80, eggHp:15, satietyCost:50 } },
+      // [v2.5] 原作のトカゲ：2×3以上の空間に巣を作る（養分を使う、消える）。養分と体力があれば巣で20秒かけて産卵（その間は動かない・年をとらない）。
+      //   子の鉄分＝親の電力と同じ（親の電力は減らない）。親の電力が0なら子は鉄分0・電力1。孵化18秒。宝箱のある巣では産まない。1歩でたまに体力-1
+      nest:{ w:2, h:3, search:10, stay:4 },
+      lizard:{ nestCost:7, nestHp:1, layCost:6, layHp:15, layTicks:200, hpAtLeast:0.5, moveLossChance:0.4 },
+      breed:{ nest:true, satietyAtLeast:0, eatenSince:0, eggTicks:180, eggHp:10, satietyCost:0 } },
     // 火花小鬼（電気の運び屋）：壁の電力を吸い（absorb）、運んで吐き出し（deposit）、たまると分裂。
     //   攻撃（魔法）でひよっこの MP を drainMp 減らす（魔法使い・僧侶に強い）
     hibana:   { name:'火花小鬼', line:'charge', tier:1,
@@ -1207,6 +1210,8 @@ function hitIntruder(g, it, raw, src, opt) {
 // モンスターがダメージを受ける（ひよっこからの物理は サビの物防 を引く。最低1）
 function hitMonster(g, m, dmg, it, extra) {
   if (m.hp <= 0) return;
+  // [v2.5] 産卵中のサビ犬：となりから攻撃されたら産卵を中止して戦う（遠くからの魔法では続ける）。残り時間はとっておく
+  if (m.laying > 0 && it && man(it.x, it.y, m.x, m.y) <= 1 && !(extra && extra.magic)) { m.layPause = m.laying; m.laying = 0; }
   if (it && !(extra && (extra.magic || extra.thunder || extra.drone))) dmg = Math.max(1, dmg - monDef(g.P, m));
   m.hp -= dmg;
   ev(g, { type: 'attack', from: it ? it.id : 0, to: m.id, dmg, x: m.x, y: m.y, fx: it ? it.x : m.x, fy: it ? it.y : m.y, cls: it ? it.cls : null, ...(extra || {}) });
@@ -1351,6 +1356,7 @@ function monsterUpdate(g, m) {
   const d = P.monsters[m.kind];
   // 年齢・空腹
   m.age++;
+  if (m.laying) m.age--;   // [v2.5] 産卵中は年をとらない
   if (m.age >= (m.life || d.life)) { m.hp = 0; m.cause = 'age'; return; }
   if (d.hunger) {
     if (++m.hungerT >= d.hunger.ticks) { m.hungerT = 0; if (m.satiety > 0) m.satiety--; }
@@ -1421,7 +1427,8 @@ function monsterUpdate(g, m) {
     return;
   }
   const wantBreed = breedReady(g, m, d);
-  if (wantBreed && (!d.breed.nest || nestOK(g, m.x, m.y, d.nest)) && capOK(g, m.kind)) {
+  if (d.lizard && lizardBreed(g, m, d, wantBreed)) return;
+  if (!d.lizard && wantBreed && (!d.breed.nest || nestOK(g, m.x, m.y, d.nest)) && capOK(g, m.kind)) {
     const body = { iron: Math.floor(m.body.iron / 2), charge: Math.floor(m.body.charge / 2) };
     m.body.iron -= body.iron; m.body.charge -= body.charge;
     const e = makeMonster(g, m.kind, m.x, m.y, body, 'egg');
@@ -1477,7 +1484,7 @@ function monsterUpdate(g, m) {
   // [v2.4] サビ犬：卵を産みたいのに巣にいなければ、近くの気に入った場所へ
   if (dir < 0 && wantBreed && d.breed.nest && !nestOK(g, m.x, m.y, d.nest)) {
     const W = g.W;
-    const r = bfsFind(g, m.x, m.y, d.nest.search, passM, (i) => nestOK(g, i % W, (i / W) | 0, d.nest));
+    const r = bfsFind(g, m.x, m.y, d.nest.search, passM, (i) => (g.nests && g.nests.has(i)) || nestOK(g, i % W, (i / W) | 0, d.nest));
     if (r && r.dir >= 0) dir = r.dir;
   }
   if (dir < 0 && d.eats && m.satiety < C.eatBelow) {
@@ -1496,6 +1503,7 @@ function monsterUpdate(g, m) {
     moveEnt(g, m, dir);
     m.moveCd = monMove(P, m) * slowMul * (dash ? d.dashMul : 1);
     m.mvDur = m.moveCd;
+    if (d.lizard && g.rng() < d.lizard.moveLossChance) { m.hp -= 1; if (m.hp <= 0) { m.hp = 0; m.cause = 'wither'; } }   // [v2.5] トカゲは1歩でたまに体力-1
     if (d.moss) { m.hp -= d.moss.moveLoss + (g.rng() < d.moss.moveLoss2Chance ? 1 : 0); if (m.hp <= 0) { if (m.body.iron >= d.moss.budAt.bodyMin) m.hp = 1; else { m.hp = 0; m.cause = 'wither'; } } }   // 養分を持っていれば倒れずにつぼみへ   // [v2.5] 1歩ごとに弱る
   }
 }
@@ -1588,6 +1596,38 @@ function mossUpdate(g, m, d) {
   }
   return false;
 }
+// [v2.5] サビ犬（原作のトカゲ）の巣作りと産卵。産卵中は true（ほかの行動をしない）
+function lizardBreed(g, m, d, want) {
+  const L = d.lizard, W = g.W, idx = m.y * W + m.x;
+  if (!g.nests) g.nests = new Set();
+  if (m.laying > 0) {
+    if (--m.laying <= 0) {
+      m.laying = 0; m.layPause = 0;
+      if (!capOK(g, m.kind)) return true;
+      const body = m.body.charge > 0 ? { iron: Math.min(g.P.monsterCommon.bodyMax, m.body.charge), charge: 0 } : { iron: 0, charge: 1 };
+      m.body.iron = Math.max(0, m.body.iron - L.layCost);   // 産卵で使った鉄分は消える
+      const e = makeMonster(g, m.kind, m.x, m.y, body, 'egg');
+      e.state = 'egg'; e.stateTicks = d.breed.eggTicks; e.hp = d.breed.eggHp; e.maxHp = d.breed.eggHp;
+      g.pending.push(e);
+      m.hp -= L.layHp; if (m.hp <= 0) { m.hp = 0; m.cause = 'wither'; }   // 体力に関係なく産むので、産んで倒れることもある
+      ev(g, { type: 'egg', id: e.id, kind: m.kind, x: m.x, y: m.y, nest: true });
+    }
+    return true;
+  }
+  if (!want) return false;
+  if (!g.nests.has(idx) && !nestOK(g, m.x, m.y, d.nest)) return false;
+  if (!g.nests.has(idx)) {   // 巣を作る（鉄分を使う、消える）
+    if (m.body.iron < L.nestCost + L.layCost) return false;
+    m.body.iron -= L.nestCost; m.hp -= L.nestHp; g.nests.add(idx); m.nestIdx = idx;
+    ev(g, { type: 'nest', id: m.id, x: m.x, y: m.y });
+    if (m.hp <= 0) { m.hp = 0; m.cause = 'wither'; return true; }
+  }
+  if (g.master && g.master.x === m.x && g.master.y === m.y) return false;   // 宝箱のある巣では産まない
+  m.nestIdx = idx;
+  m.laying = m.layPause > 0 ? m.layPause : L.layTicks;   // 産卵開始（20秒）
+  ev(g, { type: 'laying', id: m.id, x: m.x, y: m.y });
+  return true;
+}
 function isPrey(d, o) {
   if (o.state === 'egg') return !!(d.eatsEgg && d.eatsEgg[o.kind]);
   return (o.state === 'normal' || o.state === 'sprout' || o.state === 'bud') && !!d.eats[o.kind];
@@ -1598,11 +1638,23 @@ function breedReady(g, m, d) {
   if (B.adultOnly && !m.form) return false;
   if (m.satiety < B.satietyAtLeast) return false;
   if (B.chargeAtLeast) return m.body.charge >= B.chargeAtLeast;   // サビ電灯：電力がたまると増える
+  if (d.lizard) return m.body.iron >= d.lizard.layCost + (m.nestIdx == null ? d.lizard.nestCost : 0) && m.hp >= m.maxHp * d.lizard.hpAtLeast;   // [v2.5] 養分と体力
   return m.eatenSince >= B.eatenSince && preyOK(g, m.kind, d);
 }
 // [v2.4] サビ犬の巣：まわり3×3の通路が room マス以上（部屋）か、行き止まり
 function nestOK(g, x, y, N) {
   if (!N) return true;
+  if (N.w) {   // [v2.5] 2×3（または3×2）以上の通路の空間の中。宝箱が入っていたらだめ
+    const mx = g.master ? g.master.x : -9, my = g.master ? g.master.y : -9;
+    for (const [w, h] of [[N.w, N.h], [N.h, N.w]]) {
+      for (let ox = x - w + 1; ox <= x; ox++) for (let oy = y - h + 1; oy <= y; oy++) {
+        let ok = true;
+        for (let yy = oy; yy < oy + h && ok; yy++) for (let xx = ox; xx < ox + w; xx++) if (!passM(g, xx, yy) || (xx === mx && yy === my)) { ok = false; break; }
+        if (ok) return true;
+      }
+    }
+    return false;
+  }
   let open = 0, adj = 0;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (passM(g, x + dx, y + dy)) open++;
   for (let k = 0; k < 4; k++) if (passI(g, x + DX[k], y + DY[k])) adj++;
