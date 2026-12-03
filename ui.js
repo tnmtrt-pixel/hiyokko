@@ -110,8 +110,8 @@ const MN = (k) => P.monsters[k].name;
 // [v2.4] 作り直し後の生態・能力
 const PM = P.monsters;
 const KIND_TX = {
-  sabigoro: `壁を壊すと<b>サビの芽</b>（動けない・戦えない）で生まれ、${Math.round(PM.sabigoro.sprout.ticks / 10)}秒で大人に。まわりの壁から鉄分を吸い、歩いた先の壁に吐き出して<b>鉄分を運ぶ</b>（吸う・吐くを交互に）。1歩ごとに少し弱り、弱ると<b>つぼみ</b>→養分${PM.sabigoro.moss.bud.flowerAt}で<b>花</b>（胞子でしびれさせる）→枯れると吸った養分1につき1匹（最大${PM.sabigoro.moss.flower.spawnMax}匹）生む。${MN('nejimushi')}のごはん。`,
-  nejimushi: `${MN('sabigoro')}（つぼみも。<b>成虫は花も</b>食べる。芽は食べない）と${MN('tokage')}・${MN('golem')}の卵、${MN('lamp')}のフェロモンを食べる。鉄分が${PM.nejimushi.bug.pupaBody}以上たまり体力があると、<b>一本道</b>で<b>サナギ→成虫</b>（大きく強い・魔法に強い）。成虫は<b>幼虫を産む</b>（卵は食べない。おなかがすきすぎると幼虫を食べる）。ひよっこを倒すと体力全回復。物理。`,
+  sabigoro: `壁を壊すとすぐ生まれる。まわりの壁から鉄分を吸い、歩いた先の壁に吐き出して<b>鉄分を運ぶ</b>（吸う・吐くを交互に）。1歩ごとに少し弱り、弱ると<b>つぼみ</b>→養分${PM.sabigoro.moss.bud.flowerAt}で<b>花</b>（胞子でしびれさせる）→枯れると吸った養分1につき1匹（最大${PM.sabigoro.moss.flower.spawnMax}匹）生む。${MN('nejimushi')}のごはん。`,
+  nejimushi: `${MN('sabigoro')}（つぼみも。<b>成虫は花も</b>食べる）と${MN('tokage')}・${MN('golem')}の卵、${MN('lamp')}のフェロモンを食べる。鉄分が${PM.nejimushi.bug.pupaBody}以上たまり体力があると、<b>一本道</b>で<b>サナギ→成虫</b>（大きく強い・魔法に強い）。成虫は<b>幼虫を産む</b>（卵は食べない。おなかがすきすぎると幼虫を食べる）。ひよっこを倒すと体力全回復。物理。`,
   tokage: `鉄の鉱脈から生まれる。${MN('nejimushi')}を食べる。<b>2×3マス以上の空間</b>に巣を作り（鉄分${PM.tokage.lizard.nestCost}）、鉄分${PM.tokage.lizard.layCost}と体力があれば巣で<b>${Math.round(PM.tokage.lizard.layTicks / 10)}秒かけて</b>卵を産む（宝箱のある所では産まない）。ひよっこを見つけると<b>足が速くなる</b>。物理・強い。`,
   hibana: `電力版の${MN('sabigoro')}。壁の電力を吸う・吐くを交互にくり返し、吸うと体力回復。体力が${PM.hibana.element.splitHp}以上になると<b>分裂</b>。攻撃（魔法）でひよっこの<b>MPを減らし</b>、まわりの壁に電力をためる。${MN('lamp')}のごはん。`,
   lamp: `<b>まっすぐ${PM.lamp.range}マス先</b>のひよっこを見つけて雷（魔法）。体は弱い。角では必ず曲がる。${MN('hibana')}・${MN('nejimushi')}を食べる。電力が${PM.lamp.split.at}たまると<b>分裂</b>。鉄分${PM.lamp.pheromone.cost}で床に<b>ちらつき光</b>を置き、上を通ったひよっこを数秒止める（サビが通ると光が強くなる）。`,
@@ -1277,7 +1277,7 @@ function renderSheet() {
     if (m) {
       R.drawMonster(x, m.kind, 56, 56, 80, m, now);
       const d = P.monsters[m.kind];
-      const st = m.state === 'egg' ? (m.kind === 'tokage' ? 'たまご（巣の中）' : 'たまご') : m.state === 'pupa' ? (m.evolveTo === m.kind ? 'サナギ（成虫になる）' : 'サナギ（進化中）') : m.state === 'sprout' ? 'サビの芽（動けない）' : m.form ? '成虫' : m.kind === 'nejimushi' ? '幼虫' : 'げんき';
+      const st = m.state === 'egg' ? (m.kind === 'tokage' ? 'たまご（巣の中）' : 'たまご') : m.state === 'pupa' ? (m.evolveTo === m.kind ? 'サナギ（成虫になる）' : 'サナギ（進化中）') : m.state === 'bud' ? 'つぼみ（動かない）' : m.state === 'flower' ? '花（胞子）' : m.form ? '成虫' : m.kind === 'nejimushi' ? '幼虫' : 'げんき';
       const mlv = g.um && g.um[m.kind] ? g.um[m.kind].lv : 1, mdf = C.monDef(P, m);
       html = `<div class="t">${d.name} <span class="lvb">Lv${mlv}</span></div>HP ${Math.max(0, m.hp)}/${m.maxHp}　攻撃 ${f1(C.monAtkBase(P, m) * (g.um ? g.um[m.kind].atk : 1))}${d.magic ? '（魔法）' : '（物理）'}` + (mdf ? `　物防 ${mdf}` : '') + (d.hunger ? `　まんぷく ${m.satiety}` : '') + `　${(m.age / 10) | 0}秒<br>` +
         `状態：${st}　体の鉄${m.body.iron}/電${m.body.charge}<br><small>${KIND_TX[m.kind]}</small>`;
@@ -1529,7 +1529,7 @@ function buildHowto() {
     label('2×3の巣で卵', 240, 604, '#ffb35a');
     label('横にしか動かない', 444, 632, '#ff9a7a', 'right');
     d.insertAdjacentHTML('beforeend', `<div class="goalbox"><b>ふえ方</b>：${MN('sabigoro')}は1歩ごとに少し弱り、弱ると<b>つぼみ</b>→養分${PM.sabigoro.moss.bud.flowerAt}で<b>花</b>→枯れると養分1につき1匹（最大${PM.sabigoro.moss.flower.spawnMax}匹）生む。${MN('nejimushi')}は一本道で<b>サナギ</b>になり、<b>成虫が幼虫を産む</b>。${MN('tokage')}は<b>2×3以上の空間</b>に巣を作って20秒かけて卵を産む。${MN('hibana')}は<b>体力が多いと分裂</b>。${MN('lamp')}は<b>電力がたまると分裂</b>。${MN('golem')}は弱ると<b>卵を産んで倒れる</b>（数は増えない）。</div>`);
-    d.insertAdjacentHTML('beforeend', `<div class="goalbox"><b>食べる・食べられる</b>：${MN('nejimushi')}は${MN('sabigoro')}とつぼみ・卵・フェロモンを食べる（<b>成虫は花も</b>。芽は食べない）。${MN('tokage')}は${MN('nejimushi')}を食べる。${MN('lamp')}は${MN('hibana')}と${MN('nejimushi')}を食べる。${MN('golem')}は<b>なんでも食べる</b>（花と同じゴーレムはのぞく）。${MN('sabigoro')}の花は胞子で${MN('nejimushi')}をしびれさせる。</div>`);
+    d.insertAdjacentHTML('beforeend', `<div class="goalbox"><b>食べる・食べられる</b>：${MN('nejimushi')}は${MN('sabigoro')}とつぼみ・卵・フェロモンを食べる（<b>成虫は花も</b>）。${MN('tokage')}は${MN('nejimushi')}を食べる。${MN('lamp')}は${MN('hibana')}と${MN('nejimushi')}を食べる。${MN('golem')}は<b>なんでも食べる</b>（花と同じゴーレムはのぞく）。${MN('sabigoro')}の花は胞子で${MN('nejimushi')}をしびれさせる。</div>`);
     d.insertAdjacentHTML('beforeend', '<p>サビやひよっこが倒れると、体の養分を<b>まわり7×7マスの壁</b>に1マス1ずつ返す（近い所から）。<b>その壁を壊すと、また生まれる！</b>（循環）　鉄分は壁が足りないと配りきれずに消え、電力は通路に落ちた分が消える。広間の作りすぎに注意。</p>');
     pages.push(d);
   }
@@ -1757,6 +1757,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.7.5', date: '2026-12-03', items: [ '原作どおり<b>サビの芽をなくした</b>：壁を壊すとすぐサビスライムが生まれる', '図鑑に<b>サビのつぼみ・サビの花</b>を追加（芽の絵で見せ分け）' ] },
   { ver: '2.7.4', date: '2026-12-03', items: [ 'ボルトワームが<b>つぼみ</b>を食べるように（成虫は<b>花</b>も）。原作どおり' ] },
   { ver: '2.7.3', date: '2026-12-03', items: [ 'ボタン・ウィンドウ・会話・図鑑カードの枠を、<b>形に合った35種類の枠から自動でえらぶ</b>ように（横長・縦長でも引き伸ばされない）', '金色ボタンの光の線が引き伸ばされていたのを直した', '花の胞子でボルトワームが倒されないように（しびれさせて少し弱らせるだけ）' ] },
   { ver: '2.7.2', date: '2026-12-03', items: [ 'ボルトワームの<b>食べすぎ</b>をおさえた（おなかがすく速さを半分、1匹でまんぷくになりやすく、食べての回復なし）', 'サビスライムが弱ってつぼみになりやすく（吸ったときの回復を3→1）、花が枯れると<b>養分1につき1匹（最大8匹）</b>生む' ] },
@@ -1817,6 +1818,8 @@ function bookEvent(e) {
     case 'evolve': bookMon(e.kind, 0); break;
     case 'egg': bookMon('egg', 0); break;
     case 'pupa': bookMon('pupa', 0); break;
+    case 'bud': bookMon('bud', 0); break;   // [v2.7.5]
+    case 'bloom': if (!e.how) bookMon('flower', 0); break;
   }
 }
 // 0.25秒ごと：塔に入ってきたひよっこを登録（はじめて出会う）
@@ -1878,9 +1881,10 @@ function openRecords() {
   $('recs').classList.add('show');
 }
 // 図鑑
-const MON_BOOK = ['sabigoro', 'nejimushi', 'tokage', 'hibana', 'lamp', 'golem', 'sprout', 'egg', 'pupa'];
+const MON_BOOK = ['sabigoro', 'nejimushi', 'tokage', 'hibana', 'lamp', 'golem', 'bud', 'flower', 'egg', 'pupa'];
 const MON_EXTRA = {
-  sprout: { name: 'サビの芽', icon: () => R.ui2URL('sprout_iron'), tx: `壁を壊すと${MN('sabigoro')}は<b>芽</b>で生まれる。動けない・戦えない。${Math.round(PM.sabigoro.sprout.ticks / 10)}秒で大人に。${MN('nejimushi')}に食べられることも。` },
+  bud: { name: 'サビのつぼみ', icon: () => R.ui2URL('sprout_iron'), tx: `${MN('sabigoro')}は鉄分${PM.sabigoro.moss.budAt.bodyMin}以上で体力${PM.sabigoro.moss.budAt.hpMax}以下に弱ると<b>つぼみ</b>になる。動かず、まわり2マスの壁から鉄分を吸い、${PM.sabigoro.moss.bud.flowerAt}たまると花に。吸えないと枯れる。${MN('nejimushi')}に食べられる。` },
+  flower: { name: 'サビの花', icon: () => R.ui2URL('sprout_iron'), tx: `<b>胞子</b>で${MN('nejimushi')}（優先）とひよっこをしびれさせる。まわり3マスから鉄分を吸い、枯れると吸った養分1につき1匹（最大${PM.sabigoro.moss.flower.spawnMax}匹）の${MN('sabigoro')}を生む。${MN('nejimushi')}の成虫に食べられる。` },
   egg: { name: 'サビの卵', icon: () => R.uiIconURL('egg_iron'), tx: `おなかいっぱいのサビが産む。しばらくすると生まれる。${MN('tokage')}は巣の中、${MN('golem')}は弱ると大きな卵を産む。${MN('nejimushi')}は${MN('tokage')}の卵を食べる。` },
   pupa: { name: 'サナギ', icon: () => R.uiIconURL('pupa'), tx: `${MN('nejimushi')}の幼虫が${PM.nejimushi.evolve.eatenTotal}匹食べるとサナギになり、やがて成虫（大きく強い）になる。` },
 };
