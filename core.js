@@ -85,11 +85,12 @@ const PARAMS = {
         hpMax:21, moveLoss:1, moveLoss2Chance:0.5,   // [v3.0] 原作どおり、1マスの移動で体力が1〜2減る（弱るとつぼみ）。体力上限21
         budAt:{ bodyMin:2, hpMax:2 },
         bud:{ hp:8, hpMax:10, reach:2, every:20, flowerAt:8, starveEvery:60, fromMax:10 },   // [v2.7] つぼみは弱った体力（0〜2）のまま。吸うと1回復、上限10   // fromMax：養分11以上の壁からは吸わない
-        flower:{ hp:18, hpMax:21, reach:3, every:25, maxBody:11, atk:9, range:3, atkCd:30, stun:12, spawnMax:8, perChild:1, fromMax:10 } } },   // [v2.7.2] 枯れると養分1につき1匹（最大8）   // [v2.7] 花は発生18・上限21。胞子の回数制限はなし（原作）
+        flower:{ hp:18, hpMax:21, reach:3, every:12,   // [v2.7.11] 25→12：花の期間 約45秒→約22秒
+            maxBody:11, atk:9, range:3, atkCd:30, stun:12, spawnMax:8, perChild:1, fromMax:10 } } },   // [v2.7.2] 枯れると養分1につき1匹（最大8）   // [v2.7] 花は発生18・上限21。胞子の回数制限はなし（原作）
     // ボルトワーム：幼虫→（eatenTotal 食べる）→サナギ→成虫（adult：大きく強い・中堅の壁役）。成虫だけが卵を産む。
     //   食べる：サビスライム（芽も）と、サビ犬の卵（eatsEgg）
     nejimushi:{ name:'ボルトワーム', line:'iron', tier:2,
-      hp:23,  atk:20, atkCd:10, range:1, moveTicks:5,  life:1600, cap:27, hpMax:64, timeDecay:true,   // [v2.7] 上限64  [v2.7.2] 食べての回復はなし
+      hp:23,  atk:20, atkCd:10, range:1, moveTicks:5,  life:1600, cap:27, hpMax:64, timeDecay:true, eatHeal:6,   // [v2.7.11] 食べると少し回復（胞子・時間で弱ったままサナギになれないのを防ぐ）   // [v2.7] 上限64  [v2.7.2] 食べての回復はなし
       hunger:{ start:60, ticks:12, starveTicks:10 }, aggro:3,   // [v2.7.2] おなかがすく速さ 6→12（食べすぎ対策）
       eats:{ sabigoro:60 }, eatsEgg:{ tokage:60, golem:60 }, eatsPhero:true,   // [v2.7] 幼虫はゴーレムの卵も食べる。フェロモンも食べる
       adult:{ hp:37, hpMax:76, atk:26, pdef:3, mres:0.5, moveTicks:6, size:1.25 },   // [v2.5] 成虫は魔法に強い（魔法のダメージ×mres）
@@ -97,7 +98,7 @@ const PARAMS = {
       // [v2.5] 原作のムシ類：養分（鉄分）が pupaBody 以上・体力が一定以上で、上下左右のうち2マスが壁の場所（一本道）でサナギに。
       //   サナギの体力＝幼虫の体力−pupaHpLoss。成虫は鉄分 layAt 以上・体力が一定以上で、親の鉄分が keep を下回らないように幼虫を産む（数匹のことも）。
       //   成虫は卵を食べない（花も食べない＝依頼者の指示）。空腹に耐えられないと幼虫を食べる。ひよっこを倒すと体力全回復＋ひよっこの養分を取りこむ。分かれ道ではランダムに曲がる
-      bug:{ pupaBody:13, pupaHpAtLeast:0.6, pupaHpLoss:20, pupaHpMax:44, layAt:13, keep:7, layHpAtLeast:0.5, perLarva:3, maxLarvae:3, starveEatLarva:15, junctionTurn:0.5 },
+      bug:{ pupaBody:13, pupaHpAtLeast:0.5, pupaHpLoss:20, pupaHpMax:44, layAt:13, keep:7, layHpAtLeast:0.5, perLarva:3, maxLarvae:3, starveEatLarva:15, junctionTurn:0.5 },
       breed:{ adultOnly:true, satietyAtLeast:0, eatenSince:0, eggTicks:50, eggHp:8, satietyCost:0 } },
     // サビ犬（2次消費者）：鉄の鉱脈を壊すと生まれる。ボルトワーム（幼虫・成虫）を食べる。
     //   巣（nest）：気に入った広さ（まわり3×3の通路が room 以上の部屋、または行き止まり）でだけ卵を産む。巣の場所が無いと増えない。
@@ -1501,7 +1502,7 @@ function monsterUpdate(g, m) {
   }
   // 進化（繁殖より優先）。[v2.4] ボルトワームの幼虫 → サナギ → 成虫
   const E = d.evolve;
-  const bugOK = !d.bug || (m.body.iron >= d.bug.pupaBody && m.hp >= m.maxHp * d.bug.pupaHpAtLeast && wallSides(g, m.x, m.y) === 2);   // [v2.5]
+  const bugOK = !d.bug || (m.body.iron >= d.bug.pupaBody && m.hp >= Math.min(m.maxHp, d.hp) * d.bug.pupaHpAtLeast && wallSides(g, m.x, m.y) === 2);   // [v2.5]
   if (E && bugOK && !(E.to === m.kind && m.form) && m.eatenTotal >= E.eatenTotal && m.age >= E.ageAtLeast && (E.to === m.kind || capOK(g, E.to))) {
     const ph = d.bug ? Math.max(1, Math.min(d.bug.pupaHpMax || 999, m.hp - d.bug.pupaHpLoss)) : E.pupaHp;
     m.state = 'pupa'; m.evolveTo = E.to; m.stateTicks = E.pupaTicks; m.hp = ph; m.maxHp = Math.max(ph, E.pupaHp);
