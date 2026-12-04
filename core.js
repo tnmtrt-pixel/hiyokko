@@ -184,6 +184,7 @@ const PARAMS = {
     mage:   { label:'魔法使い', color:'#9a5ad8', hp:100, mp:24, atk:15, pdef:0, mdef:15, atkCd:18, range:2, moveTicks:7, aoe:1, magic:true, spellMp:2, weakMul:0.4,
       skill:{ id:'bolt', name:'貫通の雷', mp:6, cd:60, len:4, mul:1.5 } },
     priest: { label:'僧侶',   color:'#3fbf6a', hp:120, mp:30, atk:5, pdef:5, mdef:15, atkCd:15, range:1, moveTicks:7, heal:24, healCd:30, healRange:3,
+              revive:{ mp:20, ticks:80, hp:0.5, safe:2 }, noTire:true,   // [v2.8.3] 回復役はあきらめて帰らない。仲間が倒れたら、まわりにサビがいない所で詠唱して復活させる（攻撃されると詠唱やりなおし）
       skill:{ id:'heal', name:'回復', mp:3 } },
     scout:  { label:'斥候',   color:'#e0b400', hp:80, mp:10, atk:8, pdef:0, mdef:0, atkCd:10, range:1, moveTicks:3, vision:8,
       skill:{ id:'sense', name:'気配さがし', mp:5, cd:200, ticks:50, afterSteps:25 } },
@@ -1944,7 +1945,7 @@ function makeIntruder(g, cid, hpMul, atkMul, lv) {
     vision: base.vision || P.intruderCommon.vision,
     traits: ch.traits || {}, ts: {}, growBonus: 0,
     state: ch.cls === 'priest' ? 'follow' : 'explore',
-    stamina: isBoss ? -1 : P.intruderCommon.stamina,
+    stamina: (isBoss || base.noTire) ? -1 : P.intruderCommon.stamina,
     moveCd: base.moveTicks, atkT: 0, healT: base.healCd || 0, grabT: 0, timers: {},
     visits: new Uint8Array(g.N), lastIdx: -1,
     steps: 0, holdT: 0, callT: 0, saw: false, numb: 0, numbMul: 1,
@@ -2202,6 +2203,27 @@ function intruderUpdate(g, it) {
   // [v2.4] MP の回復・スキルの待ち時間・守りの構え
   const MR = IC.mpRegen;
   if (MR && it.maxMp > 0 && it.mp < it.maxMp && ++it.mpT >= MR.every) { it.mpT = 0; it.mp = Math.min(it.maxMp, it.mp + MR.amt); }
+  // [v2.8.3] 復活の詠唱（回復役）：倒れた仲間がいて MP が足りれば、まわりにサビがいない所で立ち止まって詠唱。攻撃されたら最初からやりなおし
+  const RV = P.classes[it.cls] && P.classes[it.cls].revive;
+  if (RV && g.fallen && g.fallen.length && it.state !== 'carry' && it.state !== 'grab' && !(it.stunT > 0)) {
+    if (it.chantT > 0) {
+      if (it.hp < (it.chantHp || it.hp)) { it.chantT = 0; ev(g, { type: 'chantbreak', id: it.id, x: it.x, y: it.y }); }   // 攻撃されたら詠唱は中断（安全になったら最初から）
+      else if (--it.chantT <= 0) {
+        const f = g.fallen.shift();
+        const r = makeIntruder(g, f.cid, 1, 1, f.lv);
+        Object.assign(r, { lv: f.lv, maxHp: f.maxHp, hp: Math.max(1, Math.round(f.maxHp * RV.hp)), maxMp: f.maxMp, mp: f.maxMp, atk: f.atk, pdef: f.pdef, mdef: f.mdef, title: f.title, line: f.line, wave: f.wave });
+        r.x = r.px = it.x; r.y = r.py = it.y; r.mvTick = g.tick; r.visits[it.y * g.W + it.x] = 1;
+        g.pending.push(r); it.mp -= RV.mp;
+        ev(g, { type: 'revive', id: r.id, by: it.id, cid: r.cid, name: r.name, x: it.x, y: it.y });
+      }
+      if (it.chantT > 0) { it.chantHp = it.hp; return; }   // 詠唱中は動かない・攻撃しない
+    }
+    if (it.mp >= RV.mp) {
+      let near = false;
+      for (const m of g.monsters) if (m.hp > 0 && man(m.x, m.y, it.x, it.y) <= RV.safe) { near = true; break; }
+      if (!near) { it.chantT = RV.ticks; it.chantHp = it.hp; ev(g, { type: 'chant', id: it.id, name: it.name, cid: it.cid, x: it.x, y: it.y }); return; }
+    }
+  } else it.chantT = 0;
   if (it.skillCd > 0) it.skillCd--;
   if (it.guardT > 0) it.guardT--;
   // [r2] call の効果切れ：自分で匠を見ていなければ探索にもどる
@@ -2506,6 +2528,7 @@ function processDeaths(g) {
         ev(g, { type: 'revive', id: it.id, by: reviver.id, x: it.x, y: it.y });
         keep.push(it); continue;
       }
+      if (!it.isBoss) (g.fallen || (g.fallen = [])).push({ cid: it.cid, lv: it.lv, maxHp: it.maxHp, maxMp: it.maxMp, atk: it.atk, pdef: it.pdef, mdef: it.mdef, title: it.title || '', line: it.line || '', wave: it.wave });   // [v2.8.3] 復活の詠唱の対象
       const dep = it.isBoss ? IC.bossKnockoutDeposit : IC.knockoutDeposit;
       const bugK = it.killedBy && g.monsters.find(o => o.id === it.killedBy && o.hp > 0 && P.monsters[o.kind].bug);
       if (bugK) {   // [v2.5] ムシ類がひよっこを倒すと、体力全回復＋ひよっこの養分を体に取りこむ（あふれた分は土へ）

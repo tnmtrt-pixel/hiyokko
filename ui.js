@@ -731,6 +731,9 @@ function handleEvents(now) {
         break;
       case 'drop': toast('宝箱を取りもどした！ その場に置かれたよ', 1600); break;
       case 'boss': cutin(e.cid, e.line ? '「' + e.line + '」' : P.chars[e.cid].name, (e.title ? e.title + '　' + P.chars[e.cid].name : BOSS_SUB[e.cid]) || 'ボス登場！', true); break;
+      case 'chant': toast(`${e.name}が 復活の呪文を となえはじめた！ 止めるなら今！`, 2200); break;   // [v2.8.3]
+      case 'chantbreak': toast('詠唱を止めた！', 1000); break;
+      case 'revive': if (e.by) toast(`${e.name}が 復活した！`, 1600); break;
       case 'enter': if (e.line) cutin(e.cid, '「' + e.line + '」', (e.title ? e.title + '　' : '') + e.name, false); break;   // [v2.8] 登場のセリフ
       // [v2.1] 試練の担当のスキル：本人の絵とセリフのカットイン
       case 'skill': { SFX.skill(); const F = FOUNDER[e.founder] || FOUNDER.kura; cutin(F.img, '「' + e.line + '」', `${F.name}のスキル「${e.skill}」`, 'founder', !!F.team); break; }
@@ -1784,6 +1787,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.8.3', date: '2026-12-04', items: [ '回復役は<b>あきらめて帰らない</b>。仲間が倒れると、まわりにサビがいない所で立ち止まって<b>復活の呪文</b>をとなえ、仲間を復活させる（攻撃すると詠唱やりなおし）' ] },
   { ver: '2.8.2', date: '2026-12-04', items: [ 'ひよっこが<b>早く帰りすぎ</b>ないように：つかれて帰るまでの時間を 3分→10分に' ] },
   { ver: '2.8.1', date: '2026-12-04', items: [ 'ボルトワームが<b>食べられすぎ</b>ないように：サビ犬・サビ電灯は おなかがすいた時だけ食べる（おなかのすく速さも ゆっくりに）' ] },
   { ver: '2.8', date: '2026-12-04', items: [ '<b>表ストーリーを作り直した</b>：ステージ1〜8。1ステージ1回の侵入で、ひよっこは1〜3人', '配役はマイスターの塔のキャラ（vol.1中心＋vol.2）。題名・セリフ・会話はオリジナル', 'ひよっこの強さ・人数・来るまでの時間は原作の流れに合わせた（ステージごとに準備時間がちがう）', 'ひよっこが入ってくるときに、肩書きとセリフが出る' ] },
