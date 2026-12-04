@@ -315,21 +315,31 @@ const PARAMS = {
   // [v2.4] lv＝そのステージのひよっこのLV（S4 から1つ飛ばしで上がる）。carryDig を S4 62→48、S5 48→45、S6 80→60（作り直しでサビが強くなったので）。
   //   freshLv・dig＝新しい塔で1ステージだけ遊ぶとき（ステージ選択）の強化LVとハンマー（キャンペーンには関係ない）
   stages: [
-    { id:1, lv:1, founder:'kura', name:'はじめての試練', dig:55, carryDig:0,  parSec:210, veins:{iron:4, charge:1, mix:0}, rockRate:0.03,
-      waves:[ {at:40, units:['wolf']}, {at:90, units:['gorilla']}, {at:150, units:['wolf','gorilla']} ] },
-    { id:2, lv:2, founder:'shadow', name:'火花の階', dig:60, carryDig:42, parSec:210, veins:{iron:3, charge:3, mix:0}, rockRate:0.05,
-      waves:[ {at:0, units:['rocker','tsukiyo']}, {at:70, units:['onmyo','rocker']}, {at:145, units:['tsukiyo','onmyo','rocker','shion','rocker']} ] },
-    { id:3, lv:3, founder:'soul', name:'回復するひよっこ', dig:58, carryDig:56, parSec:220, veins:{iron:3, charge:3, mix:1}, rockRate:0.05,
-      waves:[ {at:0, units:['wolf','dodo']}, {at:70, units:['gorilla','nero','seraph']}, {at:130, units:['wolf','gorilla','nero','dodo','seraph']} ] },
-    { id:4, lv:5, freshLv:3, founder:'fairy', name:'雷獅子来襲', dig:75, carryDig:48, parSec:260, veins:{iron:3, charge:3, mix:1}, rockRate:0.05,
-      waves:[ {at:0, units:['fox','mouse']}, {at:60, units:['robot','owl']}, {at:130, units:['fox','gorilla','robot']},
-              {at:200, units:['lionex','shiranagi','mouse']} ] },
-    { id:5, lv:6, freshLv:5, founder:'tako', name:'鉄壁の行軍', dig:100, carryDig:45, parSec:280, veins:{iron:3, charge:4, mix:2}, rockRate:0.06,
-      waves:[ {at:0, units:['guardian','kurogane','dodo']}, {at:70, units:['tsubasa','kuromio']},
-              {at:140, units:['raiga','seraph','safegear','sakamata']}, {at:215, units:['guardian','kuromio','tsubasa','seraph']} ] },
-    { id:6, lv:7, freshLv:4, founder:'all', name:'匠空、飛来', dig:100, carryDig:60, parSec:270, veins:{iron:4, charge:4, mix:2}, rockRate:0.06,
-      waves:[ {at:0, units:['hayate','fox']}, {at:60, units:['gorilla','shion','shiranagi']},
-              {at:130, units:['kurogane','guardian','owl']}, {at:200, units:['sora','wolf','seraph','shiranagi','hayate']} ] },
+    // [v2.8] 表ストーリー：原作（勇者のくせになまいきだ。）ST1〜8の人数・Lv・HP・MP・攻撃・防御・魔防・出現までの時間（prep秒）に合わせた。名前・題名・セリフはオリジナル
+    //   units はステータスを直接指定（title＝肩書き、line＝登場のセリフ）。1ステージ＝1回の侵入
+    { id:1, lv:1, founder:'kura', name:'ひよっこ、塔に来る', prep:25, dig:40, carryDig:0, parSec:150, veins:{iron:2, charge:2, mix:0}, rockRate:0.05,
+      waves:[ {at:0, units:[ {id:'wolf', lv:2, hp:30, mp:28, atk:6, pdef:9, mdef:0, title:'かけだしのひよっこ', line:'よーし、ここで修行だ！ 図面はおれがいただく！'} ]} ] },
+    { id:2, lv:2, founder:'shadow', name:'スパナと鉄拳', prep:90, dig:60, carryDig:40, parSec:150, veins:{iron:2, charge:2, mix:0}, rockRate:0.05,
+      waves:[ {at:0, units:[ {id:'okajun', lv:8, hp:88, mp:80, atk:38, pdef:16, mdef:0, title:'工業科の小さな巨人', line:'工業なめんなよ。壁ごとぶち抜いてやる！'} ]} ] },
+    { id:3, lv:3, founder:'soul', name:'ふたりなら こわくない', prep:120, dig:70, carryDig:45, parSec:180, veins:{iron:2, charge:2, mix:0}, rockRate:0.05,
+      waves:[ {at:0, units:[ {id:'wolf', lv:10, hp:144, mp:48, atk:68, pdef:32, mdef:0, title:'ちょっと成長したひよっこ', line:'前のおれとは ちがうぞ！ 今日は先輩もいる！'},
+        {id:'dodo', lv:14, hp:132, mp:140, atk:72, pdef:29, mdef:20, title:'ふかふかの回復役', line:'ケガしたら ふかふか羽毛で なおしてあげるよ〜'} ]} ] },
+    { id:4, lv:4, founder:'fairy', name:'おそざきの天才たち', prep:100, dig:75, carryDig:45, parSec:180, veins:{iron:2, charge:2, mix:0}, rockRate:0.05,
+      waves:[ {at:0, units:[ {id:'gorilla', lv:17, hp:300, mp:100, atk:100, pdef:28, mdef:10, title:'おくれてきた天才', line:'おくれたぶん、まとめて取りかえすウホ！'},
+        {id:'rocker', lv:17, hp:300, mp:100, atk:100, pdef:28, mdef:10, title:'おくれてきた天才', line:'ロックンロールで 塔ごと ゆらしてやるぜ！'} ]} ] },
+    { id:5, lv:5, founder:'tako', name:'騎士と魔女の行軍', prep:135, dig:90, carryDig:50, parSec:210, veins:{iron:2, charge:2, mix:0}, rockRate:0.05,
+      waves:[ {at:0, units:[ {id:'guardian', lv:22, hp:310, mp:170, atk:92, pdef:68, mdef:0, title:'鉄壁のワニ騎士', line:'我が盾の前に、ひざまずくがいい！'},
+        {id:'hakurou', lv:21, hp:290, mp:170, atk:90, pdef:67, mdef:0, title:'白銀の騎士', line:'……風が、そなたを試している。'},
+        {id:'tsukiyo', lv:26, hp:240, mp:220, atk:110, pdef:62, mdef:14, title:'強気な月の魔女', line:'こんな塔、ちょちょいのちょいよ！'} ]} ] },
+    { id:6, lv:6, founder:'shadow', name:'宝箱に、うらみあり', prep:90, dig:85, carryDig:50, parSec:180, veins:{iron:2, charge:2, mix:0}, rockRate:0.05,
+      waves:[ {at:0, units:[ {id:'onmyo', lv:36, hp:380, mp:330, atk:148, pdef:56, mdef:26, title:'図面を追う陰陽師', line:'初代の図面……今度こそ 返してもらう。'},
+        {id:'nero', lv:26, hp:330, mp:140, atk:170, pdef:60, mdef:21, title:'あまくない鎖使い', line:'甘いのは飴だけ。あたしは ちがうよ。'} ]} ] },
+    { id:7, lv:7, founder:'soul', name:'ひよっこ、ふたたび', prep:135, dig:100, carryDig:55, parSec:210, veins:{iron:2, charge:2, mix:0}, rockRate:0.05,
+      waves:[ {at:0, units:[ {id:'wolf', lv:40, hp:400, mp:210, atk:220, pdef:64, mdef:32, title:'もう ひよっこじゃない', line:'もう ひよっことは 呼ばせない！'},
+        {id:'dodo', lv:38, hp:360, mp:250, atk:138, pdef:57, mdef:41, title:'たよれる先輩', line:'みんなの体力は、ぼくが まもるよ。'},
+        {id:'tsukiyo', lv:38, hp:350, mp:250, atk:120, pdef:61, mdef:42, title:'月の魔女', line:'三人なら、どこまでも 行ける。'} ]} ] },
+    { id:8, lv:8, founder:'all', name:'伝説のマイスター', prep:75, dig:100, carryDig:60, parSec:150, veins:{iron:2, charge:2, mix:0}, rockRate:0.05,
+      waves:[ {at:0, units:[ {id:'sora', lv:46, hp:500, mp:500, atk:200, pdef:67, mdef:45, title:'伝説のマイスター', line:'……図面の続きを、見せてもらおう。'} ]} ] },
   ],
   endless: {
     id:'endless', founder:'kura', name:'無限の試練',
@@ -442,11 +452,12 @@ function createGame(opts) {
       state: 'idle', stun: 0, moveCd: 0, grabber: 0 };
   }
   makeDotSeed(g);
+  g.prepT = (!endless && stageDef.prep) ? stageDef.prep * 10 : 0;
   // ウェーブ
   if (!endless) {
     for (let wi = 0; wi < stageDef.waves.length; wi++) {
       const w = stageDef.waves[wi];
-      w.units.forEach((u, k) => g.waveQueue.push({ at: w.at * 10 + k * P.entryInterval, unit: u, wave: wi + 1, hpMul: 1, atkMul: 1, lv: stageDef.lv || 1 }));
+      w.units.forEach((u, k) => g.waveQueue.push({ at: w.at * 10 + k * P.entryInterval, unit: typeof u === 'string' ? u : u.id, ov: typeof u === 'string' ? null : u, wave: wi + 1, hpMul: 1, atkMul: 1, lv: (typeof u === 'object' && u.lv) || stageDef.lv || 1 }));
       g.waveTotal += w.units.length;
     }
     g.waveQueue.sort((a, b) => a.at - b.at);
@@ -2414,10 +2425,11 @@ function masterEntDist(g) {
   return d[ma.homeY * g.W + ma.homeX];
 }
 //   次の1tickで準備が終わって侵入が始まるか
-function prepEndsNext(g) { return g.status === 'prep' && g.tick + 1 >= g.P.prepTicks; }
+function prepOf(g) { return g.prepT || g.P.prepTicks; }   // [v2.8] ステージごとの準備時間（原作の「出現までの時間」）
+function prepEndsNext(g) { return g.status === 'prep' && g.tick + 1 >= prepOf(g); }
 //   次に入ってくる挑戦者（{ wave, inTicks }、いなければ null）。無限工房は次のウェーブ
 function nextEntry(g) {
-  if (g.status === 'prep') return { wave: 1, inTicks: g.P.prepTicks - g.tick };
+  if (g.status === 'prep') return { wave: 1, inTicks: prepOf(g) - g.tick };
   if (g.status !== 'invasion') return null;
   const invT = g.tick - g.invasionStart;
   if (g.endless) return { wave: g.endlessWave + 1, inTicks: g.endlessNextAt - invT };
@@ -2535,7 +2547,7 @@ function step(g) {
   const P = g.P;
   // 1
   g.tick++;
-  if (g.status === 'prep' && g.tick >= P.prepTicks) startInvasion(g);
+  if (g.status === 'prep' && g.tick >= prepOf(g)) startInvasion(g);
   if (g.skillTicks > 0) skillTick(g);
   pheroTick(g);   // [v2.5] フェロモン
   // 2 入場
@@ -2544,12 +2556,19 @@ function step(g) {
     const invT = g.tick - g.invasionStart;
     while (g.waveQueue.length && g.waveQueue[0].at <= invT) {
       const q = g.waveQueue.shift();
-      q.unit = noDupUnit(g, q.unit);   // [v2.5] 塔の中に同じキャラが2人いないようにする
+      if (!q.ov) q.unit = noDupUnit(g, q.unit);   // [v2.5] 塔の中に同じキャラが2人いないようにする（配役が決まっているステージはそのまま）
       const it = makeIntruder(g, q.unit, q.hpMul, q.atkMul, q.lv);
+      if (q.ov) {   // [v2.8] ステージで決めたステータス（原作の数値）
+        const o = q.ov;
+        if (o.lv) it.lv = o.lv;
+        if (o.hp) { it.hp = it.maxHp = o.hp; } if (o.mp != null) { it.mp = it.maxMp = o.mp; }
+        if (o.atk != null) it.atk = o.atk; if (o.pdef != null) it.pdef = o.pdef; if (o.mdef != null) it.mdef = o.mdef;
+        it.title = o.title || ''; it.line = o.line || '';
+      }
       it.wave = q.wave;
       g.pending.push(it);
       g.waveSpawned++;
-      ev(g, { type: it.isBoss ? 'boss' : 'enter', id: it.id, cid: it.cid, name: it.name, cls: it.cls, wave: q.wave, x: it.x, y: it.y });
+      ev(g, { type: it.isBoss ? 'boss' : 'enter', id: it.id, cid: it.cid, name: it.name, cls: it.cls, wave: q.wave, x: it.x, y: it.y, title: it.title || '', line: it.line || '' });
     }
   }
   // 3 匠
@@ -2626,7 +2645,7 @@ return {
   PARAMS, T, DX, DY, KINDS,
   mulberry32, createGame, step, run, intruderAtkBase, canDig, previewDig, previewVals, dig, canUndo, undoDig, moveMaster, startInvasion, useSkill, fatigueMul,
   distMap, bfsFind, passI, passM, nutrientTotal, hashGame, waveInfo, countAll, simulateExplore, inLine, capOf, pathWithin,
-  gridInfo, exportSnapshot, stageResult, nextStageSnapshot, campaignStart, canTeleportMaster, masterEntDist, prepEndsNext, nextEntry, soilDepthMap, rle, unrle,
+  gridInfo, exportSnapshot, stageResult, nextStageSnapshot, campaignStart, canTeleportMaster, masterEntDist, prepEndsNext, prepOf, nextEntry, soilDepthMap, rle, unrle,
   newUpg, normUpg, upgMax, upgNeed, upgPour, monMul, bagBonus, rewardBonus, rockCostOf, applyUpgGame, upgradeSnapshot,
   intruderStats, monAtkBase, monDef, monMove, baseHp, nestOK, intruderDef,
 };

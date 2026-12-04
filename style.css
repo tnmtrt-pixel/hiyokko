@@ -777,3 +777,9 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 /* [v2.7.1] 図鑑のカード：紺と金の枠 */
 .art2 .bk { border: 10px solid transparent; border-radius: 0; background: none; padding: 0 0 2px; border-image: url(img/ui2/frame_card.webp?v=271) 36 fill / 18px stretch; }
 .art2 .bk.boss { filter: drop-shadow(0 0 4px rgba(255,60,60,.9)); }
+
+/* [v2.8] モードのタブ */
+.modetabs { grid-column: 1 / -1; display: flex; gap: 6px; margin: 0 0 10px; flex-wrap: wrap; }
+.modetabs .mtab { flex: 1 1 0; min-width: 70px; padding: 8px 4px; border-radius: 10px; border: 1px solid rgba(240,192,64,.5); background: rgba(10,16,40,.7); color: #cfd6ea; font-weight: 800; font-size: 12px; white-space: nowrap; letter-spacing: -.5px; }
+.modetabs .mtab.on { background: linear-gradient(180deg,#f6d36a,#c99a20); color: #2a1a00; border-color: #ffe08a; }
+.card.soon .name { opacity: .7; }

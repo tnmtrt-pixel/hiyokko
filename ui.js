@@ -87,12 +87,14 @@ const SFX = {
 
 // ---------------------------------------------------------------- 文言
 const GOALS = {
-  1: 'はじめの壁は養分が少ない。サビスライムが養分を運んで、たまった壁を壊すと強いサビが生まれるよ。宝箱は通路の奥に置こう！',
-  2: '魔法使いは まとめて攻撃してくる。下のほうの壁を壊して 電気のサビを育てよう。',
-  3: '僧侶は仲間を回復する。先に倒すか、横穴のサビで通りがかりをねらおう。',
-  4: '斥候チュータは宝箱を見つけると近くの仲間に知らせる。ボス「ライオネクス」は止まらずに押し進んでくるよ。侵入中も壊してサビを足そう！',
-  5: 'かたい重装には 強いサビが必要。生態系を育てきろう。',
-  6: '最後の試練！ 匠空は宝箱の場所を知っていて、一直線に押し進んでくる。長い通路で疲れさせて、通り道に守りを重ねよう。',
+  1: 'ひよっこは1人だけ。壁を壊してサビスライムを出し、宝箱は通路のおくに置こう。すぐ来るので急いで！',
+  2: '力の強い戦士が1人。まとめて斬る「回転斬り」に注意。サビをばらけさせて、養分をためて強いサビを育てよう。',
+  3: '戦士と回復役の2人組。回復される前に、横穴のサビで回復役をねらおう。',
+  4: '強い戦士が2人。準備時間を使って、ボルトワームやサビ犬を育てておこう。',
+  5: '守りのかたい騎士2人と魔女。魔法使いは まとめて攻撃してくる。かたい相手には強いサビ（サビ犬・サビゴーレム）を。',
+  6: '魔法を使う2人組。魔法にはボルトワームの成虫が強い。準備は短めなので手早く。',
+  7: '成長した3人組がそろって来る。これまでの塔を総動員して守ろう。',
+  8: '最後の試練！ 伝説のマイスターは宝箱の場所を知っていて、一直線に向かってくる。通り道に守りを固めよう。',
   endless: `何ウェーブ耐えられるかな？ ウェーブごとに ハンマー+${P.endless.digPerWave}・新しい鉱脈が見つかる。使わない行き止まりは壁にもどって養分がたまるよ。ボスのウェーブで担当が交代！`,
 };
 const STATE_TX = { explore: 'たんけん中', chase: '宝箱をねらっている！', grab: '宝箱をつかんでいる！', carry: '宝箱を運んでいる！', retreat: 'やる気切れで帰るところ', follow: '仲間について歩いている' };
@@ -134,7 +136,7 @@ function foeStatsHTML(it) {
     (sk ? `<br>スキル：<b>${sk.name}</b>（MP${sk.mp}）${SKILL_TX[sk.id] || ''}` : '');
 }
 // ボス登場カットインの一言
-const BOSS_SUB = { sora: 'ボス登場！ 宝箱の場所を知っている', lionex: 'ボス登場！ 雷をあやつる獅子' };
+const BOSS_SUB = { sora: '伝説のマイスター　宝箱の場所を知っている', lionex: 'ボス登場！ 雷をあやつる獅子' };
 
 // ---------------------------------------------------------------- [v2.1] 初代マイスター（会話・カットイン・スキル）
 // face：顔アイコンの切り抜き（background-position と background-size）。short：スキルボタンの短い名前
@@ -168,42 +170,49 @@ const STORY = {
   pre: {
     1: [['kura', '最初の試練は クーラが たんとうぷる！'],
         ['kura', '壁をハンマーで壊すと、サビたちが生まれるぷる。宝箱は 通路のおくに かくすぷる！'],
-        ['shadow', 'ひよっこが来るぞ。剣士たちだな……足音が軽い。']],
-    2: [['shadow', '次は俺様の番だ。魔法使いどもが来る。'],
-        ['shadow', '俺様の「打音検査」なら、塔のどこにいても 足音とひびで まるわかりだ。'],
-        ['kura', 'シャドー、かっこつけてるぷる。'],
-        ['shadow', '……うるさい。']],
-    3: [['soul', 'ケケッ！ 次はボクの番！ 仲間を回復するひよっこが来るんだって。'],
-        ['soul', '回復される前に、青い鬼火で まとめて どーん！ だよ。'],
-        ['fairy', 'ソウル、いたずらは ほどほどにね。']],
-    4: [['fairy', '雷をあやつる<ruby>獅子<rt>しし</rt></ruby>、ライオネクスが来ます……。'],
-        ['fairy', 'サビたちが きずついたら、わたしの光の蝶で 元気にしますね。'],
-        ['shadow', '雷の音がうるさそうだ。ヘッドホンの音を上げておくか。'],
-        ['kura', 'サビたち、がんばるぷる！']],
-    5: [['tako', '「鉄壁の行軍」だと？ 隊列なら われらタコナインの とくいわざだ！'],
-        ['tako', '9匹そろって1人！ サビたちにも 隊列のかけ声を とどけるぞ！'],
-        ['kura', 'タコナイン、たのもしいぷる！']],
-    6: [['shadow', '……来るぞ。空から、まっすぐ宝箱へ向かう足音だ。'],
-        ['soul', '匠空だ！ 宝箱の場所が わかっちゃうんだって！'],
-        ['fairy', '最後の試練は、5人でいきましょう。'],
-        ['kura', 'みんなの技を あわせるぷる！'],
-        ['tako', '9匹……いや、ここにいる全員で 1つだ！']],
+        ['shadow', '足音がひとつ……軽いな。もう 入口まで来ているぞ。いそげ。']],
+    2: [['shadow', '次は俺様の番だ。……重い足音。工具の音もするな。'],
+        ['soul', 'ケケッ、スパナをふりまわす子だって！ 壁ごと こわしに来るよ。'],
+        ['shadow', 'サビたちを ばらけさせておけ。まとめて斬られるぞ。']],
+    3: [['soul', 'ケケッ！ 次はボクの番！ 前に来た あの子が、先輩をつれてきたよ。'],
+        ['fairy', 'ふかふかの羽で、仲間を回復するそうです。'],
+        ['soul', '回復される前に、どーん！ だね。']],
+    4: [['fairy', '今度は 遅れてきた天才が ふたり……ずっと力をためていたそうです。'],
+        ['kura', 'ふたりとも 力がすごいぷる……！'],
+        ['fairy', '準備の時間で、強いサビたちを 育てておきましょう。']],
+    5: [['tako', '騎士がふたりと 魔女がひとり！ 隊列なら われらタコナインの とくいわざだ！'],
+        ['shadow', '盾の音が かたい。ふつうのサビでは 歯が立たんぞ。'],
+        ['tako', '9匹そろって1人！ サビたちも 力を合わせるのだ！']],
+    6: [['shadow', '……この足音、知っている。昔、俺様たちの図面を 追っていた一族だ。'],
+        ['fairy', 'うらみを持って 来るのですね……。'],
+        ['shadow', '魔法の音がふたつ。手早く 守りを固めろ。']],
+    7: [['soul', 'ケケッ……！ あの三人だよ。最初の子、先輩、魔女の子！'],
+        ['kura', 'みんな、すっかり たくましくなったぷる。'],
+        ['soul', 'こっちも 今までの塔、ぜんぶで むかえうつよ！']],
+    8: [['shadow', '……空気が変わった。足音が、ひとつだけ。'],
+        ['fairy', '伝説のマイスター……宝箱の場所も、わかっているはずです。'],
+        ['kura', '最後の試練ぷる。'],
+        ['tako', 'ここにいる 全員で 1つだ！'],
+        ['soul', 'ケケッ、さあ、いこう！']],
     endless: [['soul', 'ケケッ！ ここからは 終わらない試練だよ。'],
         ['fairy', 'ボスのウェーブのたびに、たんとうが交代します。どこまで行けるかしら。']],
   },
   post: {
-    1: [['kura', 'やったぷる！ ひよっこたち、目を回して帰っていったぷる〜。'],
-        ['soul', 'ケケッ、でも あいつら、またすぐ来るよ。'],
-        ['fairy', '次は、もう少し強い子たちが 来るみたいですね。']],
-    2: [['shadow', 'フン、悪くない。魔法の火花も、サビたちが受けきったな。'],
-        ['fairy', 'ひよっこたちも、少しずつ 上手になっていますね。']],
-    3: [['soul', 'ケケケッ！ みんな目を回してた！ 楽しかったー！'],
-        ['tako', '次は われらの出番か？'],
-        ['shadow', 'いや、その前に……大物の足音がする。']],
-    4: [['fairy', 'ライオネクスも 帰っていきました。……あの子、いい目をしていましたね。'],
-        ['soul', 'ケケッ、ちょっとだけ ドキドキしたよ。']],
-    5: [['tako', '見たか、隊列の力！ ……ひよっこたちの隊列も、なかなかだった。'],
-        ['fairy', '次が、最後の試練ですね。']],
+    1: [['kura', 'やったぷる！ あの子、目を回して帰っていったぷる〜。'],
+        ['soul', 'ケケッ、でも 「また来る！」って言ってたよ。']],
+    2: [['shadow', 'フン、工具の音も 静かになった。'],
+        ['fairy', 'ひよっこたちの うわさが 広まっているみたいですね。']],
+    3: [['soul', 'ケケケッ！ ふたりとも 目を回してた！'],
+        ['shadow', '……だが、あの新米の足音、前より しっかりしていた。']],
+    4: [['fairy', '天才ふたりも 帰っていきました。'],
+        ['kura', '次は もっと大人数が 来るって うわさぷる……！']],
+    5: [['tako', '見たか、隊列の力！ ……騎士たちの隊列も、なかなかだった。'],
+        ['fairy', 'あの魔女の子、帰りぎわに「また来るから」って。']],
+    6: [['shadow', '……追い返したか。だが、うらみは 消えんだろうな。'],
+        ['fairy', 'いつか、図面の続きを いっしょに かけたら いいのに。']],
+    7: [['soul', 'ケケッ……つかれたー！ でも、楽しかった！'],
+        ['shadow', 'あいつら、もう ひよっこの足音じゃなかった。'],
+        ['fairy', '……次が、最後の試練ですね。']],
   },
   ending: [
     ['fairy', '……とうとう、ここまで来ましたね。'],
@@ -278,11 +287,23 @@ function unlocked(id) {
   return id === 1 || !!save.cleared[id - 1];
 }
 // M9: ボスを先頭に（カードではボスを大きく表示）
-function stageUnits(sd) { const u = []; for (const w of sd.waves) for (const x of w.units) if (!u.includes(x)) u.push(x); return u.filter(c => P.chars[c].cls === 'boss').concat(u.filter(c => P.chars[c].cls !== 'boss')); }
-const CARD_BG = { 1: 'tower-meister', 2: 'tower-sougi', 3: 'tower-ex', 4: 'tower-judge', 5: 'tower-halloween', 6: 'tower-inf', endless: 'tower-inf' };
+function stageUnits(sd) { const u = []; for (const w of sd.waves) for (const x0 of w.units) { const x = x0.id || x0; if (!u.includes(x)) u.push(x); } return u.filter(c => P.chars[c].cls === 'boss').concat(u.filter(c => P.chars[c].cls !== 'boss')); }
+const CARD_BG = { 1: 'tower-meister', 2: 'tower-sougi', 3: 'tower-ex', 4: 'tower-judge', 5: 'tower-halloween', 6: 'tower-sougi', 7: 'tower-ex', 8: 'tower-inf', endless: 'tower-inf' };
 
+// [v2.8] モード：表ストーリー／裏ストーリー／トレーニング／チャレンジ（無限の試練はチャレンジの1つ）
+let selMode = 'omote';
+const MODES = [['omote', '表ストーリー'], ['ura', '裏ストーリー'], ['training', 'トレーニング'], ['challenge', 'チャレンジ']];
 function buildSelect() {
   const list = $('stageList'); list.innerHTML = '';
+  const tabs = document.createElement('div'); tabs.className = 'modetabs';
+  for (const [k, label] of MODES) {
+    const b = document.createElement('button'); b.className = 'mtab' + (k === selMode ? ' on' : ''); b.textContent = label;
+    b.addEventListener('click', () => { SFX.tap(); selMode = k; buildSelect(); });
+    tabs.appendChild(b);
+  }
+  list.appendChild(tabs);
+  const soon = (title, msg) => { const el = document.createElement('div'); el.className = 'card locked soon'; el.style.backgroundImage = 'url(img/tower-inf.webp)';
+    el.innerHTML = `<div class="inner"><div class="num">${title}</div><div class="name">じゅんび中</div></div><div class="lock">${art2('lock', 'lic')}${msg}</div>`; list.appendChild(el); };
   const mk = (id, title, name, starsN, faces, extra) => {
     const el = document.createElement('div');
     const lock = !unlocked(id);
@@ -298,8 +319,13 @@ function buildSelect() {
     if (!lock) el.addEventListener('click', () => { SFX.tap(); startStage(id); });
     list.appendChild(el);
   };
-  for (const sd of P.stages) mk(sd.id, `STAGE ${sd.id}`, sd.name, save.stars[sd.id] || 0, stageUnits(sd), save.best[sd.id] ? `ベストスコア ${save.best[sd.id]}` : '');
-  mk('endless', 'おまけ', '無限の試練', 0, P.endless.bossOrder.slice(0, 3), save.endlessBestWave ? `ベスト ウェーブ ${save.endlessBestWave}` : 'どこまで耐えられる？');
+  if (selMode === 'omote') for (const sd of P.stages) mk(sd.id, `STAGE ${sd.id}`, sd.name, save.stars[sd.id] || 0, stageUnits(sd), save.best[sd.id] ? `ベストスコア ${save.best[sd.id]}` : '');
+  else if (selMode === 'ura') soon('裏ストーリー', '表ストーリーをクリアで解放（じゅんび中）');
+  else if (selMode === 'training') soon('トレーニング', 'サビたちの育て方を練習するモード（じゅんび中）');
+  else {
+    mk('endless', 'チャレンジ 10', '無限の試練', 0, P.endless.bossOrder.slice(0, 3), save.endlessBestWave ? `ベスト ウェーブ ${save.endlessBestWave}` : 'どこまで耐えられる？');
+    soon('チャレンジ 1〜9', 'ほかのチャレンジは じゅんび中');
+  }
 }
 
 // ---------------------------------------------------------------- ゲーム
@@ -398,7 +424,7 @@ function showIntro() {
   if (!g) return;
   const id = stageId, sd = g.stageDef, fid = founderOf(g), F = FOUNDER[fid], sk = P.founders[fid];
   $('introName').textContent = id === 'endless' ? '無限の試練' : `ステージ${id}　${sd.name}`;
-  $('introPower').innerHTML = `ハンマー <b style="color:#ffe08a;font-size:20px">${g.digPower}</b>　準備 ${P.prepTicks / 10}秒`;
+  $('introPower').innerHTML = `ハンマー <b style="color:#ffe08a;font-size:20px">${g.digPower}</b>　準備 ${C.prepOf(g) / 10}秒`;
   const cp = g.campaign;
   $('introGoal').innerHTML = `<div class="tanto">${faceHTML(fid)}<div><small>試練の担当</small><b style="color:${F.color}">${F.name}</b>　スキル「${sk.skill}」<br><small>${sk.desc}（1回だけ）</small></div></div>` +
     // [v2] キャンペーンの2ステージ目から：引き継いだ塔のようす
@@ -595,7 +621,7 @@ function updateHud() {
   let ph;
   if (g.status === 'prep') {
     const n = g.endless ? (P.endless.countBase) : g.stageDef.waves[0].units.length;
-    ph = `<span class="tag prep">${art2('hourglass', 'hic')}準備</span>${holding && C.prepEndsNext(g) ? '0:00' : fmt((P.prepTicks - g.tick) / 10)} ／ 次のひよっこ ${n}人`;
+    ph = `<span class="tag prep">${art2('hourglass', 'hic')}準備</span>${holding && C.prepEndsNext(g) ? '0:00' : fmt((C.prepOf(g) - g.tick) / 10)} ／ 次のひよっこ ${n}人`;
   } else {
     const wi = C.waveInfo(g);
     if (g.endless) ph = `<span class="tag inv">WAVE ${wi.cur}</span>のこり ${art2('chick', 'hic')}${wi.left}人 ／ 次まで ${fmt((g.endlessNextAt - (g.tick - g.invasionStart)) / 10)}`;
@@ -704,7 +730,8 @@ function handleEvents(now) {
         if (!pdown && !pinch && !cellOnScreen(g.master.x, g.master.y, .5)) panTo(g.master.x, g.master.y);
         break;
       case 'drop': toast('宝箱を取りもどした！ その場に置かれたよ', 1600); break;
-      case 'boss': cutin(e.cid, P.chars[e.cid].name, BOSS_SUB[e.cid] || 'ボス登場！', true); break;
+      case 'boss': cutin(e.cid, e.line ? '「' + e.line + '」' : P.chars[e.cid].name, (e.title ? e.title + '　' + P.chars[e.cid].name : BOSS_SUB[e.cid]) || 'ボス登場！', true); break;
+      case 'enter': if (e.line) cutin(e.cid, '「' + e.line + '」', (e.title ? e.title + '　' : '') + e.name, false); break;   // [v2.8] 登場のセリフ
       // [v2.1] 試練の担当のスキル：本人の絵とセリフのカットイン
       case 'skill': { SFX.skill(); const F = FOUNDER[e.founder] || FOUNDER.kura; cutin(F.img, '「' + e.line + '」', `${F.name}のスキル「${e.skill}」`, 'founder', !!F.team); break; }
       case 'thunder': { const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); break; }
@@ -937,7 +964,7 @@ function showMasterConfirm() {
   const ma = g.master, d = C.masterEntDist(g);
   // 宝箱が盤面の上のほう（確認の札に隠れない所）に来るようにスクロール
   if (!pdown && !pinch) panTo(ma.homeX, ma.homeY, .36);
-  const left = g.status === 'prep' ? Math.ceil((P.prepTicks - g.tick) / 10) : 0;
+  const left = g.status === 'prep' ? Math.ceil((C.prepOf(g) - g.tick) / 10) : 0;
   $('mcDist').innerHTML = `入口から宝箱まで 通路 <b>${d < 0 ? '?' : d}マス</b>` +
     (mconf.why === 'auto' ? '　<small>（準備時間おわり）</small>' : left >= 5 && g.status === 'prep' ? `　<small>（準備時間 のこり${left}秒）</small>` : '') +
     (mconf.why === 'wave' ? `　<small>（つぎは WAVE ${mconf.wave}）</small>` : '');
@@ -1422,7 +1449,7 @@ function lossHints() {
   if (hd >= 0 && hd < 6) out.push(`宝箱が入口に近かった（入口から <b>${hd}マス</b>）。「宝箱いどう」で通路の奥へ動かそう。`);
   else if (hd >= 0 && hd < 16) out.push(`宝箱まで通路 <b>${hd}マス</b> だった。通路を長く（つづら折りや行き止まり。ひよっこは突き当たりまでまっすぐ進む）すると、ひよっこが<b>歩きつかれて弱くなる</b>よ。`);
   if (g.digPower >= (g.endless ? 30 : 10)) out.push(`ハンマーが <b>${g.digPower}</b> 残っていたよ。<b>侵入中も壊せる！</b> ひよっこが来てからも壊してサビを生み出そう。`);
-  if (g.invasionStart >= 0 && g.invasionStart < P.prepTicks - 200) out.push(`準備時間が <b>${Math.round((P.prepTicks - g.invasionStart) / 10)}秒</b> 残っていたよ。あわてず準備しよう。`);
+  if (g.invasionStart >= 0 && g.invasionStart < C.prepOf(g) - 200) out.push(`準備時間が <b>${Math.round((C.prepOf(g) - g.invasionStart) / 10)}秒</b> 残っていたよ。あわてず準備しよう。`);
   return out.slice(0, 3);
 }
 const GRAPH_COL = { sabigoro: '#f0a050', nejimushi: '#ffd08a', tokage: '#c06010', hibana: '#bff4ff', lamp: '#5ad0ff', golem: '#2a7ad0' };
@@ -1757,6 +1784,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.8', date: '2026-12-04', items: [ '<b>表ストーリーを作り直した</b>：ステージ1〜8。1ステージ1回の侵入で、ひよっこは1〜3人', '配役はマイスターの塔のキャラ（vol.1中心＋vol.2）。題名・セリフ・会話はオリジナル', 'ひよっこの強さ・人数・来るまでの時間は原作の流れに合わせた（ステージごとに準備時間がちがう）', 'ひよっこが入ってくるときに、肩書きとセリフが出る' ] },
   { ver: '2.7.12', date: '2026-12-04', items: [ 'はじめの壁の養分を<b>3〜5くらい</b>に上げた（スライムに1回吸われても空っぽになりにくい）' ] },
   { ver: '2.7.11', date: '2026-12-04', items: [ '<b>花の期間を短く</b>（約45秒→約22秒）', '<b>ボルトワームが育ちやすく</b>：食べると少し回復し、サナギになれる体力を6割→5割に（胞子で弱ったまま育たなかった）' ] },
   { ver: '2.7.10', date: '2026-12-04', items: [ '上のステータス帯の高さを固定。2段目はひよっこ用にいつも空けておくので、<b>盤面が上下に動かない</b>' ] },

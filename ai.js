@@ -83,8 +83,8 @@ function strategic(g, rng) {
   const carried = !!(g.campaign && g.campaign.stage > 1);
   const tunnelBudget = Math.floor(start * Number(carried ? (ENV.TUNNEL2 || 0.25) : (ENV.TUNNEL || 0.45)));
   const ecoLimit = Math.floor(start * 0.75);
-  const stageBoss = !g.endless && g.stageDef.waves.some(w => w.units.some(u => P.chars[u] && P.chars[u].cls === 'boss'));
-  const knowsBoss = !g.endless && g.stageDef.waves.some(w => w.units.some(u => P.chars[u] && P.chars[u].traits && P.chars[u].traits.knowsMaster));
+  const stageBoss = !g.endless && g.stageDef.waves.some(w => w.units.some(u => { u = u.id || u; return P.chars[u] && P.chars[u].cls === 'boss'; }));
+  const knowsBoss = !g.endless && g.stageDef.waves.some(w => w.units.some(u => { u = u.id || u; return P.chars[u] && P.chars[u].traits && P.chars[u].traits.knowsMaster; }));
   const PRE_BOSS = Number(ENV.PREBOSS || 200);
   const plan = [];
   const e = g.ent;
@@ -558,7 +558,7 @@ function planUpgrade(name, P, upg, budget, info, seed) {
   }
   // [v2.4] 次のステージのひよっこの職業 → 重装が多いなら電気系、魔法使い・僧侶が多いなら火花小鬼を重く
   const sd = P.stages.find(x => x.id === stg), mix = { tank: 0, caster: 0, n: 0 };
-  if (sd) for (const w of sd.waves) for (const u of w.units) { const c = P.chars[u].cls; mix.n++; if (c === 'tank') mix.tank++; if (c === 'mage' || c === 'priest') mix.caster++; }
+  if (sd) for (const w of sd.waves) for (const u0 of w.units) { const c = P.chars[u0.id || u0].cls; mix.n++; if (c === 'tank') mix.tank++; if (c === 'mage' || c === 'priest') mix.caster++; }
   const lineMul = (k) => {
     if (!mix.n) return 1;
     let m = 1;
