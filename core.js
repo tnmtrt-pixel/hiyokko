@@ -105,7 +105,7 @@ const PARAMS = {
     //   ひよっこを見つける（aggro マス以内）と足が速くなる（dashMul）
     tokage:   { name:'サビ犬', line:'iron', tier:3,
       hp:160, atk:36, pdef:3, atkCd:12, range:1, moveTicks:6,  life:2400, cap:13, hpMax:240, eatHeal:30, timeDecay:true,
-      hunger:{ start:70, ticks:8, starveTicks:10 }, aggro:5, dashMul:0.5,
+      hunger:{ start:70, ticks:12, starveTicks:10 }, aggro:5, dashMul:0.5, eatBelow:40,   // [v2.8.1] おなかがすいた時だけ食べる（ワームの食べられすぎ対策）
       eats:{ nejimushi:50 },
       // [v2.5] 原作のトカゲ：2×3以上の空間に巣を作る（養分を使う、消える）。養分と体力があれば巣で20秒かけて産卵（その間は動かない・年をとらない）。
       //   子の鉄分＝親の電力と同じ（親の電力は減らない）。親の電力が0なら子は鉄分0・電力1。孵化18秒。宝箱のある巣では産まない。1歩でたまに体力-1
@@ -125,7 +125,7 @@ const PARAMS = {
     //   体の鉄分が flicker.ironAtLeast 以上だと「ちらつき光」：となりのひよっこを ticks のあいだ動けなくする（cd ごと）
     lamp:     { name:'サビ電灯', line:'charge', tier:2,
       hp:80,  atk:26, magic:true, atkCd:14, range:9, moveTicks:5,  life:1500, cap:22, hpMax:180, eatHeal:20, missChance:0.3, timeDecay:true,   // [v2.7] ときどき1マスずれた所に撃つ
-      hunger:{ start:60, ticks:7, starveTicks:10 }, aggro:0,
+      hunger:{ start:60, ticks:12, starveTicks:10 }, aggro:0, eatBelow:40,   // [v2.8.1] 同上
       eats:{ hibana:35, nejimushi:45 },
       // [v2.5] 原作のリリス：直線9マス先まで敵を見つけて魔弾。角では必ず曲がる。電力 split.at 以上で分裂（電力−split.cost）。
       //   鉄分 pheromone.cost でフェロモン（ちらつき光）を置く：ひよっこが上を通ると数秒止まる。体力は2秒で1減り、0で消える。サビが上を通ると最大まで回復
@@ -1492,7 +1492,7 @@ function monsterUpdate(g, m) {
     }
   }
   // 食事（[v2.4] サビの芽も食べられる。eatsEgg＝その種の卵も食べる）
-  if (d.eats && m.satiety < C.eatBelow && m.eatCd <= 0) {
+  if (d.eats && m.satiety < (d.eatBelow || C.eatBelow) && m.eatCd <= 0) {
     let prey = null;
     for (const o of g.monsters) {
       if (o === m || o.hp <= 0 || !isPrey(d, o, m)) continue;
@@ -1609,7 +1609,7 @@ function monsterUpdate(g, m) {
     const r = bfsFind(g, m.x, m.y, d.nest.search, passM, (i) => (g.nests && g.nests.has(i)) || nestOK(g, i % W, (i / W) | 0, d.nest));
     if (r && r.dir >= 0) dir = r.dir;
   }
-  if (dir < 0 && d.eats && m.satiety < C.eatBelow) {
+  if (dir < 0 && d.eats && m.satiety < (d.eatBelow || C.eatBelow)) {
     const R = C.huntRadius;
     let any = false;
     for (const o of g.monsters) if (o.hp > 0 && isPrey(d, o, m) && man(o.x, o.y, m.x, m.y) <= R) { any = true; break; }
