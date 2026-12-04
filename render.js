@@ -86,10 +86,10 @@ function drawFxFrame(x, name, cx, cy, w, h, k, rot, alpha) {
 // [v2.5] 新しい素材（img/walk・img/face・img/fx2・img/ui2）。名前の一覧にあるものだけ読む（404を出さない）。読めなければ今までの絵
 //   walk：マイスターの塔2の4方向の歩き絵（128px）。初代5人（soul/fairy/shadow/kura/tako）の歩き絵は盤面では使わない
 const WALK_IDS = ['dodo', 'fox', 'gennou', 'gorilla', 'guardian', 'hakurou', 'hayate', 'kurogane', 'kuromio', 'lionex', 'mouse', 'nero', 'okajun', 'onmyo', 'owl', 'pukari',
-  'raiga', 'raika', 'robot', 'rocker', 'safegear', 'sakamata', 'seraph', 'shion', 'shiranagi', 'spino', 'tsubasa', 'tsukiyo', 'wolf'];
+  'raiga', 'raika', 'robot', 'rocker', 'safegear', 'sakamata', 'seraph', 'shion', 'shiranagi', 'sora', 'spino', 'tsubasa', 'tsukiyo', 'wolf'];
 const WALK_DIRS = ['down', 'up', 'left', 'right'];
 const FACE_IDS = ['aurum', 'dodo', 'fairy', 'fox', 'gennou', 'gorilla', 'guardian', 'hakurou', 'hayate', 'kura', 'kurogane', 'kuromio', 'lionex', 'mouse', 'nero', 'nox', 'okajun',
-  'onmyo', 'owl', 'pukari', 'raiga', 'raika', 'robot', 'rocker', 'safegear', 'sakamata', 'seraph', 'shadow', 'shion', 'shiranagi', 'soul', 'spino', 'tako', 'tsubasa', 'tsukiyo', 'wolf'];
+  'onmyo', 'owl', 'pukari', 'raiga', 'raika', 'robot', 'rocker', 'safegear', 'sakamata', 'seraph', 'shadow', 'shion', 'shiranagi', 'sora', 'soul', 'spino', 'tako', 'tsubasa', 'tsukiyo', 'wolf'];
 const FX2_NAMES = ['onibi', 'butterfly', 'puddle', 'soundwave', 'aura', 'jin', 'levelup', 'spawn'];
 const UI2_NAMES = ['sprout_iron', 'sprout_charge', 'nest', 'egg_big', 'star_on', 'star_off', 'medal_gold', 'medal_silver', 'medal_bronze', 'medal_iron', 'lock', 'check',
   'hourglass', 'chick', 'sabi', 'warn', 'sound_on', 'sound_off', 'frame_talk', 'frame_btn', 'frame_btn_gold', 'frame_panel', 'frame_bubble', 'ribbon'];
