@@ -12,7 +12,7 @@
 <link rel="icon" href="img/icon.png">
 <link rel="apple-touch-icon" href="img/icon.png">
 <!-- 版番号（?v=）は ui.js の VERSION と合わせる（iPhone Safari が古い js/css を使い続けないように）。版を上げたら下の ASSET_V を1か所だけ書きかえる -->
-<script>window.ASSET_V = '2.8.3';   /* [版番号はここ1か所] 公開のたびに上げる。ui.js の VERSION・おしらせ・js/css の ?v= はここから決まる */ document.write('<link rel="stylesheet" href="style.css?v=' + window.ASSET_V + '">');</script>
+<script>window.ASSET_V = '2.9';   /* [版番号はここ1か所] 公開のたびに上げる。ui.js の VERSION・おしらせ・js/css の ?v= はここから決まる */ document.write('<link rel="stylesheet" href="style.css?v=' + window.ASSET_V + '">');</script>
 <noscript><link rel="stylesheet" href="style.css"></noscript>
 </head>
 <body>
@@ -27,11 +27,9 @@
     <h1 class="sr">マイスターの塔3 ひよっこのくせになまいきだ</h1>
     <img class="wave-takumi" src="img/founder/soul.webp" alt="">
     <div class="menu">
-      <!-- [v2] 本編は1本のキャンペーン（S1→S6 で塔を引き継ぐ）。セーブがあれば「つづきから」 -->
-      <button class="btn gold big" id="btnCont">つづきから<small id="contInfo"></small></button>
-      <button class="btn big" id="btnNew">はじめから</button>
+      <!-- [v2.9] 「あそぶ」からモードを選ぶ（ストーリーは通しで遊ぶ。つづき／はじめからは無し） -->
+      <button class="btn gold big" id="btnPlay">あそぶ<small id="contInfo"></small></button>
       <div class="row">
-        <button class="btn" id="btnPlay">ステージ</button>
         <button class="btn" id="btnHow">遊び方</button>
         <button class="btn" id="btnStory">ものがたり</button>
       </div>
@@ -50,7 +48,7 @@
   <section id="select" class="screen bgdark">
     <div class="topbar">
       <button class="btn ghost" id="selBack">もどる</button>
-      <h2>ステージをえらぶ<small class="selsub">モードをえらぶ（ステージは新しい塔で1つだけ遊ぶ）</small></h2>
+      <h2>あそぶ<small class="selsub">モードをえらぶ</small></h2>
     </div>
     <div class="scroll" id="stageList"></div>
   </section>

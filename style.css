@@ -783,3 +783,10 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 .modetabs .mtab { flex: 1 1 0; min-width: 70px; padding: 8px 4px; border-radius: 10px; border: 1px solid rgba(240,192,64,.5); background: rgba(10,16,40,.7); color: #cfd6ea; font-weight: 800; font-size: 12px; white-space: nowrap; letter-spacing: -.5px; }
 .modetabs .mtab.on { background: linear-gradient(180deg,#f6d36a,#c99a20); color: #2a1a00; border-color: #ffe08a; }
 .card.soon .name { opacity: .7; }
+
+/* [v2.9] ストーリーのカード */
+.card.story .best { display: flex; gap: 4px; margin-top: 6px; }
+.card.story .sdot { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; background: rgba(0,0,0,.45); color: #9aa3bd; border: 1px solid rgba(255,255,255,.2); }
+.card.story .sdot.on { background: #c99a20; color: #2a1a00; }
+.card.story .sdot.now { outline: 2px solid #ffe08a; color: #fff; }
+#stageList .restart { grid-column: 1 / -1; justify-self: center; margin: 2px 0 10px; font-size: 12px; }

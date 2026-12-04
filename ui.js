@@ -279,7 +279,7 @@ function refreshTitle() {
   $('title').classList.toggle('all3', allStar3());
   loadCamp();
   $('title').classList.toggle('hascamp', !!camp);
-  if (camp) $('contInfo').textContent = `ステージ${camp.snap.stage}「${P.stages.find(sd => sd.id === camp.snap.stage).name}」から`;
+  $('contInfo').textContent = camp ? `ストーリー：ステージ${camp.snap.stage}から` : '';
 }
 function unlocked(id) {
   if (UNLOCK_ALL) return true;
@@ -292,12 +292,13 @@ const CARD_BG = { 1: 'tower-meister', 2: 'tower-sougi', 3: 'tower-ex', 4: 'tower
 
 // [v2.8] モード：表ストーリー／裏ストーリー／トレーニング／チャレンジ（無限の試練はチャレンジの1つ）
 let selMode = 'omote';
-const MODES = [['omote', '表ストーリー'], ['ura', '裏ストーリー'], ['training', 'トレーニング'], ['challenge', 'チャレンジ']];
+const MODES = [['omote', 'ストーリー'], ['ura', '裏ストーリー'], ['training', 'トレーニング'], ['challenge', 'チャレンジ']];
+function storyCleared() { return UNLOCK_ALL || !!save.story8Cleared; }   // [v2.9] 8ステージ版のストーリーをクリアしたか
 function buildSelect() {
   const list = $('stageList'); list.innerHTML = '';
   const tabs = document.createElement('div'); tabs.className = 'modetabs';
   for (const [k, label] of MODES) {
-    const b = document.createElement('button'); b.className = 'mtab' + (k === selMode ? ' on' : ''); b.textContent = label;
+    const b = document.createElement('button'); b.className = 'mtab' + (k === selMode ? ' on' : ''); b.textContent = (k === 'ura' && !storyCleared()) ? '？？？' : label;
     b.addEventListener('click', () => { SFX.tap(); selMode = k; buildSelect(); });
     tabs.appendChild(b);
   }
@@ -319,8 +320,20 @@ function buildSelect() {
     if (!lock) el.addEventListener('click', () => { SFX.tap(); startStage(id); });
     list.appendChild(el);
   };
-  if (selMode === 'omote') for (const sd of P.stages) mk(sd.id, `STAGE ${sd.id}`, sd.name, save.stars[sd.id] || 0, stageUnits(sd), save.best[sd.id] ? `ベストスコア ${save.best[sd.id]}` : '');
-  else if (selMode === 'ura') soon('裏ストーリー', '表ストーリーをクリアで解放（じゅんび中）');
+  if (selMode === 'omote') {   // [v2.9] ストーリーは通しで遊ぶ（ステージ1→8、塔を引き継ぐ）。セーブがあれば続きから
+    loadCamp();
+    const at = camp ? camp.snap.stage : 1, sd = P.stages.find(s => s.id === at) || P.stages[0];
+    const el = document.createElement('div'); el.className = 'card story'; el.style.backgroundImage = `url(img/${CARD_BG[at] || 'tower-meister'}.webp)`;
+    el.innerHTML = `<div class="inner"><div class="num">ストーリー　${camp ? 'つづき' : (save.story8Cleared ? 'もう一度' : 'はじめる')}</div><div class="name">STAGE ${at}　${sd.name}</div>` +
+      `<div class="best">${P.stages.map(s => `<span class="sdot${save.cleared[s.id] ? ' on' : ''}${s.id === at ? ' now' : ''}">${s.id}</span>`).join('')}</div></div>` +
+      `<div class="faces">${stageUnits(sd).slice(0, 3).map(f => `<div class="face" style="background-image:url(img/${f}.webp)"></div>`).join('')}</div>`;
+    el.addEventListener('click', () => { SFX.tap(); audio(); continueCampaign(); });
+    list.appendChild(el);
+    if (camp) { const rb = document.createElement('button'); rb.className = 'btn ghost restart'; rb.textContent = 'ストーリーを最初からやりなおす';
+      rb.addEventListener('click', () => { SFX.tap(); askConfirmT(`ストーリーを<b>最初から</b>遊ぶ？<br><small>いまのセーブ（ステージ${camp.snap.stage}）は消えるよ</small>`, '最初から', newCampaign); });
+      list.appendChild(rb); }
+  }
+  else if (selMode === 'ura') soon(storyCleared() ? '裏ストーリー' : '？？？', storyCleared() ? 'じゅんび中' : 'ストーリーをクリアすると…？');
   else if (selMode === 'training') soon('トレーニング', 'サビたちの育て方を練習するモード（じゅんび中）');
   else {
     mk('endless', 'チャレンジ 10', '無限の試練', 0, P.endless.bossOrder.slice(0, 3), save.endlessBestWave ? `ベスト ウェーブ ${save.endlessBestWave}` : 'どこまで耐えられる？');
@@ -1435,7 +1448,7 @@ function campaignResult(r) {
   // セーブ：次のステージの開始時点（最後なら消す）
   if (camp) {
     if (next) { camp.snap = next; camp.pre = next; camp.upgPending = !!P.upgrade.on; camp.savedAt = Date.now(); }   // [v2.3] pre＝強化の前（強化からやり直す用）
-    else { if (counting()) { book.rec.campClears++; persistBook(); } save.campaignCleared = true; save.campaignBest = Math.max(save.campaignBest || 0, (g.campaign && g.campaign.totalScore || 0) + res.score); camp = null; }
+    else { if (counting()) { book.rec.campClears++; persistBook(); } save.campaignCleared = true; save.story8Cleared = true; save.campaignBest = Math.max(save.campaignBest || 0, (g.campaign && g.campaign.totalScore || 0) + res.score); camp = null; }
     if (!persistCamp()) toast('セーブできなかった（ブラウザの保存がいっぱい？）', 2400);
   }
   if (!next) $('rTitle').textContent = '試練クリア！';
@@ -1652,10 +1665,6 @@ function closeHowto() { if (howFrom === 'game') { show('game'); } else if (howFr
 // ---------------------------------------------------------------- イベント登録
 function bind() {
   $('btnPlay').addEventListener('click', () => { audio(); SFX.tap(); show('select'); });
-  $('btnCont').addEventListener('click', () => { audio(); SFX.tap(); continueCampaign(); });
-  $('btnNew').addEventListener('click', () => { audio(); SFX.tap(); loadCamp();
-    if (camp) askConfirmT(`キャンペーンを<b>はじめから</b>遊ぶ？<br><small>いまのセーブ（ステージ${camp.snap.stage}）は消えるよ</small>`, 'はじめから', newCampaign);
-    else newCampaign(); });
   $('btnHow').addEventListener('click', () => { SFX.tap(); openHowto('title'); });
   // [v2.1] ものがたり：オープニングの会話をもう一度
   $('btnStory').addEventListener('click', () => { SFX.tap(); talk(STORY.opening, null, { force: true }); });
@@ -1787,6 +1796,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.9', date: '2026-12-04', items: [ 'メニューを整理：タイトルは「あそぶ」から <b>ストーリー／トレーニング／チャレンジ</b> を選ぶ', 'ストーリーは<b>通しで遊ぶ</b>（ステージ1→8）。「つづきから」「はじめから」はなくし、ストーリーを選ぶと続きから始まる', 'ストーリーをクリアすると<b>裏ストーリー</b>が出る（それまでは ？？？）' ] },
   { ver: '2.8.3', date: '2026-12-04', items: [ '回復役は<b>あきらめて帰らない</b>。仲間が倒れると、まわりにサビがいない所で立ち止まって<b>復活の呪文</b>をとなえ、仲間を復活させる（攻撃すると詠唱やりなおし）' ] },
   { ver: '2.8.2', date: '2026-12-04', items: [ 'ひよっこが<b>早く帰りすぎ</b>ないように：つかれて帰るまでの時間を 3分→10分に' ] },
   { ver: '2.8.1', date: '2026-12-04', items: [ 'ボルトワームが<b>食べられすぎ</b>ないように：サビ犬・サビ電灯は おなかがすいた時だけ食べる（おなかのすく速さも ゆっくりに）' ] },
