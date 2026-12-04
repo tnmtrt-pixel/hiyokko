@@ -146,7 +146,8 @@ const PARAMS = {
       layEgg:{ hpBelow:0.3, eggTicks:120, eggHp:500, eggHpNatural:4, hurtBonus:true, boostPer:0.007, boostMax:1.6 } },
   },
   intruderCommon: {
-    stamina: 1800, vision: 5, grabTicks: 20, carryMul: 1.3, bossCarryMul: 1.3,   // [pr] carryMul 1.5→1.3  [v2] bossCarryMul 1.0→1.3（大マップ・キャンペーンでボスが強すぎたので）
+    stamina: 6000, vision: 5,   // [v2.8.2] 1800（3分）→6000（10分）：ひよっこの帰宅が早すぎた
+    grabTicks: 20, carryMul: 1.3, bossCarryMul: 1.3,   // [pr] carryMul 1.5→1.3  [v2] bossCarryMul 1.0→1.3（大マップ・キャンペーンでボスが強すぎたので）
     scoutBlockCount: 2,
     knockoutDeposit: { iron:10, charge:10 }, bossKnockoutDeposit: { iron:20, charge:20 },
     reward: { normal:3, boss:15 },   // [r2] 4→3（侵入中に掘り続けるプレイが強すぎたので）
