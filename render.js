@@ -66,7 +66,11 @@ const FX_FW = 192, FX_FH = 144;
 // add：'lighter'（光を足す）で描くか。煙や岩の入った impact と、目を回す dizzy はふつうに重ねる方が見やすかった
 const FX_ADD = { slash: true, spin: true, bolt: true, drain: true, heal: true, stun: true, impact: false, dizzy: false };
 function loadFx(done) { loadImages(FX_NAMES.map(n => 'fx/' + n), done); }
-function fxImg(name) { return IMG['fx/' + name] || IMG['fx2/' + name] || null; }
+function fxImg(name) { return IMG['fx/' + name] || IMG['fx2/' + name] || IMG['eco/' + name] || null; }
+// [v2.11] サビのつぼみ・花・胞子・ゴーレムの卵・フェロモン・復活の詠唱の絵
+const ECO_NAMES = ['bud_s', 'bud_l', 'flower', 'flower_wilt', 'spore', 'stunspark', 'golem_egg', 'phero', 'chant_circle', 'chant_pillar', 'revive_burst', 'chant_break'];
+function ecoImg(n) { return IMG['eco/' + n] || null; }
+function drawEco(x, n, cx, cy, w, alpha) { const im = ecoImg(n); if (!im) return false; const h = w * im.height / im.width; if (alpha != null) x.globalAlpha *= alpha; x.drawImage(im, cx - w / 2, cy - h / 2, w, h); if (alpha != null) x.globalAlpha /= alpha; return true; }
 // 1コマ描く。k＝0..1（4コマのどこか）、w,h＝表示の大きさ、rot＝回転
 function drawFxFrame(x, name, cx, cy, w, h, k, rot, alpha) {
   const im = fxImg(name); if (!im) return false;
@@ -93,7 +97,7 @@ const ART_ON = !/[?&]art=0/.test((typeof location !== 'undefined' && location.se
 Object.assign(FX_ADD, { onibi: true, butterfly: true, puddle: false, soundwave: true, aura: true, jin: true, levelup: true, spawn: false });
 function loadArt(done) {
   if (!ART_ON) { done && done(); return; }
-  const ids = FACE_IDS.map(n => 'face/' + n).concat(FX2_NAMES.map(n => 'fx2/' + n), UI2_NAMES.map(n => 'ui2/' + n));
+  const ids = FACE_IDS.map(n => 'face/' + n).concat(FX2_NAMES.map(n => 'fx2/' + n), UI2_NAMES.map(n => 'ui2/' + n), ECO_NAMES.map(n => 'eco/' + n));
   for (const id of WALK_IDS) for (const d of WALK_DIRS) ids.push('walk/' + id + '_' + d);
   loadImages(ids, done);
 }
@@ -223,12 +227,19 @@ function drawMonster(x, kind, cx, cy, s, m, t, mv) {
   m = m || { body: { iron: 4, charge: 4 }, dir: 1, id: 1, state: 'normal' };
   const id = m.id || 1;
   x.save(); x.translate(cx, cy);
-  if (m.state === 'egg') { if (kind === 'tokage') drawNest(x, s); drawEgg(x, kind, s, t, id); x.restore(); return; }
+  if (m.state === 'egg') { if (kind === 'tokage') drawNest(x, s); if (kind === 'golem' && drawEco(x, 'golem_egg', 0, Math.sin(t * .004 + id) * s * .03, s * 1.05)) { x.restore(); return; } drawEgg(x, kind, s, t, id); x.restore(); return; }
   if (m.state === 'pupa') { drawPupa(x, kind, s, t, m); x.restore(); return; }
   if (m.state === 'sprout') { drawSprout(x, kind, s, t, id); x.restore(); return; }
   // [v2.5] サビのつぼみ（芽の絵を少し大きく）／サビの花（さらに大きく、金色の光がゆれる）
   if (m.state === 'bud' || m.state === 'flower') {
     const fl = m.state === 'flower', k = fl ? 1.45 : 1.15;
+    // [v2.11] 絵があれば：つぼみ（小→大）・花・枯れかけの花
+    const MM = C.PARAMS.monsters[kind] && C.PARAMS.monsters[kind].moss;
+    const en = !fl ? ((MM && m.body && m.body.iron >= MM.bud.flowerAt / 2) ? 'bud_l' : 'bud_s') : (m.maxHp && m.hp < m.maxHp * .35 ? 'flower_wilt' : 'flower');
+    if (ecoImg(en)) {
+      if (fl && en === 'flower') { const r = s * (.55 + Math.sin(t * .005 + id) * .05); const gr = x.createRadialGradient(0, 0, r * .1, 0, 0, r); gr.addColorStop(0, 'rgba(255,214,90,.45)'); gr.addColorStop(1, 'rgba(255,214,90,0)'); x.fillStyle = gr; x.beginPath(); x.arc(0, 0, r, 0, TAU); x.fill(); }
+      drawEco(x, en, 0, -s * .05, s * (fl ? 1.25 : en === 'bud_l' ? 1.05 : .9)); x.restore(); return;
+    }
     if (fl) {
       const r = s * (.5 + Math.sin(t * .005 + id) * .05);
       const gr = x.createRadialGradient(0, s * .05, r * .1, 0, s * .05, r);
@@ -1364,6 +1375,7 @@ Renderer.prototype.draw = function (rt, now) {
       if (!inView(px, py)) continue;
       const [cx, cy] = this.cellCenter(px, py);
       const a = .25 + .5 * (ph.hp / PH.hp) * (.7 + .3 * Math.sin(now * .012 + i));
+      if (drawEco(x, 'phero', cx, cy - s * .05 + Math.sin(now * .004 + i) * s * .05, s * .95, Math.min(1, a + .3))) continue;   // [v2.11]
       const gr = x.createRadialGradient(cx, cy + s * .25, 1, cx, cy + s * .25, s * .55);
       gr.addColorStop(0, `rgba(255,246,150,${a})`); gr.addColorStop(1, 'rgba(255,246,150,0)');
       x.fillStyle = gr; x.beginPath(); x.ellipse(cx, cy + s * .25, s * .55, s * .28, 0, 0, TAU); x.fill();
@@ -1442,7 +1454,9 @@ Renderer.prototype.draw = function (rt, now) {
     if (mo && mo.blink) x.globalAlpha = .4;
     const wk = hasWalk(it), top = wk ? cy + s * .42 - walkH(it, s) * .9 : null;   // [v2.5] 歩き絵：頭の上の高さ
     const carry = it.state === 'carry';
+    if (it.chantT > 0) { x.save(); x.globalAlpha = .85; x.translate(cx, cy + s * .3); x.scale(1, .45); x.rotate(now * .002); drawEco(x, 'chant_circle', 0, 0, s * 1.5); x.restore(); }   // [v2.11] 復活の詠唱：足もとの魔法陣
     drawIntruder(x, it, cx + bob, cy, s, now, true, fy !== it.y || fx !== it.x);
+    if (it.chantT > 0) drawEco(x, 'chant_pillar', cx, cy - s * .35, s * 1.1, .55 + .25 * Math.sin(now * .01));
     x.globalAlpha = 1;
     // [v2.4] 守りの構え（青い盾の輪）・しびれ（ちらつき光）
     if (it.guardT > 0) { x.strokeStyle = `rgba(120,190,255,${.55 + .3 * Math.sin(now * .012)})`; x.lineWidth = Math.max(2, s * .08); x.beginPath(); x.arc(cx, cy, s * .7, 0, TAU); x.stroke(); }
@@ -1676,7 +1690,9 @@ Renderer.prototype.ev = function (e, now) {
       for (const h of (e.hits || [])) { const [cx, cy] = P(h.x, h.y); if (fxImg('stun')) F.sprites.push({ name: 'stun', x: cx, y: cy, w: s * 1.5, h: s * 1.12, rot: 0, life: 0, max: 450 }); F.texts.push({ x: cx, y: cy - s * .8, text: 'しびれた！', color: '#fff36a', life: 0, max: 900, size: s * .36 }); }
       break; }
     case 'spore': {   // [v2.5] サビの花の胞子：ねらった相手にしびれ
-      const [cx, cy] = P(e.x, e.y); if (fxImg('stun')) F.sprites.push({ name: 'stun', x: cx, y: cy, w: s * 1.2, h: s * .9, rot: 0, life: 0, max: 420 });
+      const [cx, cy] = P(e.x, e.y);
+      if (ecoImg('spore')) { F.sprites.push({ name: 'spore', x: cx, y: cy, w: s * .9, h: s * .9, rot: 0, life: 0, max: 300 }); F.sprites.push({ name: 'stunspark', x: cx, y: cy - s * .3, w: s * 1.1, h: s * .95, rot: 0, life: 0, max: 600 }); break; }   // [v2.11]
+      if (fxImg('stun')) F.sprites.push({ name: 'stun', x: cx, y: cy, w: s * 1.2, h: s * .9, rot: 0, life: 0, max: 420 });
       for (let i = 0; i < 6; i++) F.parts.push({ x: cx, y: cy, vx: (R() - .5) * 2, vy: (R() - .5) * 2, life: 0, max: 450, size: 3, color: '#ffd65a', grav: 0 });
       break; }
     case 'fire': {   // [v2.5] サビゴーレムの火炎（横一列）
@@ -1684,6 +1700,8 @@ Renderer.prototype.ev = function (e, now) {
       for (let i = 1; i <= n; i++) { const t = i / n; F.parts.push({ x: ax + (bx - ax) * t, y: ay + (by - ay) * t, vx: (R() - .5), vy: -R(), life: 0, max: 380, size: 5, color: R() < .5 ? '#ff8a3a' : '#ffd24a', grav: 0 }); }
       if (fxImg('impact')) F.sprites.push({ name: 'impact', x: bx, y: by, w: s * 1.2, h: s * .9, rot: 0, life: 0, max: 400 });
       break; }
+    case 'chantbreak': { const [cx, cy] = P(e.x, e.y); if (ecoImg('chant_break')) F.sprites.push({ name: 'chant_break', x: cx, y: cy + s * .2, w: s * 1.4, h: s * 1.4, rot: 0, life: 0, max: 500 }); F.texts.push({ x: cx, y: cy - s * .9, text: '詠唱をとめた！', color: '#9cff8a', life: 0, max: 900, size: s * .34 }); break; }   // [v2.11]
+    case 'revive': { if (!e.by) break; const [cx, cy] = P(e.x, e.y); if (ecoImg('revive_burst')) F.sprites.push({ name: 'revive_burst', x: cx, y: cy - s * .2, w: s * 1.8, h: s * 1.8, rot: 0, life: 0, max: 900 }); F.texts.push({ x: cx, y: cy - s, text: '復活！', color: '#ffffff', life: 0, max: 1000, size: s * .38 }); break; }
     case 'bloom': { const [cx, cy] = P(e.x, e.y); F.rings.push({ x: cx, y: cy, r0: s * .2, r1: s * 1.1, color: '#ffd65a', life: 0, max: 500, w: 3 }); F.texts.push({ x: cx, y: cy - s * .9, text: 'サビの花がさいた！', color: '#ffd65a', life: 0, max: 1100, size: s * .34 }); break; }
     case 'guard': { const [cx, cy] = P(e.x, e.y); F.rings.push({ x: cx, y: cy, r0: s * .9, r1: s * .5, color: '#8cc8ff', life: 0, max: 450, w: 4 }); F.texts.push({ x: cx, y: cy - s * .9, text: '守りの構え', color: '#8cc8ff', life: 0, max: 900, size: s * .36 }); break; }
     case 'sense': { const [cx, cy] = P(e.x, e.y); F.rings.push({ x: cx, y: cy, r0: s * .3, r1: s * 2.2, color: '#ffe08a', life: 0, max: 700, w: 3 }); F.texts.push({ x: cx, y: cy - s * .9, text: '気配さがし…', color: '#ffe08a', life: 0, max: 1000, size: s * .36 }); break; }

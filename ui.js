@@ -289,7 +289,7 @@ function unlocked(id) {
 }
 // M9: ボスを先頭に（カードではボスを大きく表示）
 function stageUnits(sd) { const u = []; for (const w of sd.waves) for (const x0 of w.units) { const x = x0.id || x0; if (!u.includes(x)) u.push(x); } return u.filter(c => P.chars[c].cls === 'boss').concat(u.filter(c => P.chars[c].cls !== 'boss')); }
-const CARD_BG = { 1: 'tower-meister', 2: 'tower-sougi', 3: 'tower-ex', 4: 'tower-judge', 5: 'tower-halloween', 6: 'tower-sougi', 7: 'tower-ex', 8: 'tower-inf', endless: 'tower-inf' };
+const CARD_BG = { 1: 'tower-meister', 2: 'tower-sougi', 3: 'tower-ex', 4: 'tower-judge', 5: 'tower-halloween', 6: 'tower-sougi', 7: 'tower-ex', 8: 'tower-inf', endless: 'mode_challenge' };
 
 // [v2.8] モード：表ストーリー／裏ストーリー／トレーニング／チャレンジ（無限の試練はチャレンジの1つ）
 let selMode = 'omote';
@@ -304,13 +304,13 @@ function buildSelect() {
     tabs.appendChild(b);
   }
   list.appendChild(tabs);
-  const soon = (title, msg) => { const el = document.createElement('div'); el.className = 'card locked soon'; el.style.backgroundImage = 'url(img/tower-inf.webp)';
+  const soon = (title, msg, bg) => { const el = document.createElement('div'); el.className = 'card locked soon'; el.style.backgroundImage = `url(img/${bg || 'tower-inf'}.webp)`;
     el.innerHTML = `<div class="inner"><div class="num">${title}</div><div class="name">じゅんび中</div></div><div class="lock">${art2('lock', 'lic')}${msg}</div>`; list.appendChild(el); };
   const mk = (id, title, name, starsN, faces, extra) => {
     const el = document.createElement('div');
     const lock = !unlocked(id);
     el.className = 'card' + (lock ? ' locked' : '') + (id === 'endless' ? ' endless' : '');
-    el.style.backgroundImage = `url(img/${CARD_BG[id] || 'tower-judge'}.webp)`;
+    el.style.backgroundImage = `url(img/${CARD_BG[id] || 'mode_challenge'}.webp)`;
     let st = '';
     if (id !== 'endless') for (let i = 1; i <= 3; i++) st += starHTML(i <= starsN);
     el.innerHTML = `<div class="inner"><div class="num">${title}</div><div class="name">${name}</div>` +
@@ -324,7 +324,7 @@ function buildSelect() {
   if (selMode === 'omote') {   // [v2.9] ストーリーは通しで遊ぶ（ステージ1→8、塔を引き継ぐ）。セーブがあれば続きから
     loadCamp();
     const at = camp ? camp.snap.stage : 1, sd = P.stages.find(s => s.id === at) || P.stages[0];
-    const el = document.createElement('div'); el.className = 'card story'; el.style.backgroundImage = `url(img/${CARD_BG[at] || 'tower-meister'}.webp)`;
+    const el = document.createElement('div'); el.className = 'card story'; el.style.backgroundImage = 'url(img/mode_story.webp)';
     el.innerHTML = `<div class="inner"><div class="num">ストーリー　${camp ? 'つづき' : (save.story8Cleared ? 'もう一度' : 'はじめる')}</div><div class="name">STAGE ${at}　${sd.name}</div>` +
       `<div class="best">${P.stages.map(s => `<span class="sdot${save.cleared[s.id] ? ' on' : ''}${s.id === at ? ' now' : ''}">${s.id}</span>`).join('')}</div></div>` +
       `<div class="faces">${stageUnits(sd).slice(0, 3).map(f => `<div class="face" style="background-image:url(img/${f}.webp)"></div>`).join('')}</div>`;
@@ -334,8 +334,8 @@ function buildSelect() {
       rb.addEventListener('click', () => { SFX.tap(); askConfirmT(`ストーリーを<b>最初から</b>遊ぶ？<br><small>いまのセーブ（ステージ${camp.snap.stage}）は消えるよ</small>`, '最初から', newCampaign); });
       list.appendChild(rb); }
   }
-  else if (selMode === 'ura') soon(storyCleared() ? '裏ストーリー' : '？？？', storyCleared() ? 'じゅんび中' : 'ストーリーをクリアすると…？');
-  else if (selMode === 'training') soon('トレーニング', 'サビたちの育て方を練習するモード（じゅんび中）');
+  else if (selMode === 'ura') soon(storyCleared() ? '裏ストーリー' : '？？？', storyCleared() ? 'じゅんび中' : 'ストーリーをクリアすると…？', 'mode_ura');
+  else if (selMode === 'training') soon('トレーニング', 'サビたちの育て方を練習するモード（じゅんび中）', 'mode_training');
   else {
     for (const cd of P.challenges) mk(cd.id, `チャレンジ ${cd.id.slice(1)}`, cd.name, save.stars[cd.id] || 0, stageUnits(cd), cd.desc);
     mk('endless', 'チャレンジ 10', '無限の試練', 0, P.endless.bossOrder.slice(0, 3), save.endlessBestWave ? `ベスト ウェーブ ${save.endlessBestWave}` : 'どこまで耐えられる？');
@@ -1800,6 +1800,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.11', date: '2026-12-04', items: [ '新しい絵：<b>サビのつぼみ（小・大）・サビの花・枯れかけの花</b>、胞子としびれ、ゴーレムの卵、フェロモン', '回復役の<b>復活の詠唱</b>に魔法陣と光の柱、復活・詠唱を止めたときのエフェクト', 'あそぶ画面のカードの背景を新しい絵に（ストーリー／？？？／トレーニング／チャレンジ）' ] },
   { ver: '2.10.2', date: '2026-12-04', items: [ 'ステージ8のボスの名前を「匠空」から<b>「匠」</b>に（同じ人物）' ] },
   { ver: '2.10.1', date: '2026-12-04', items: [ '一時停止の「タイトルへ」の確認で、ボタンが両方「もどる」だったのを「やめる／タイトルへ」に。古い「つづきから」の説明を直した' ] },
   { ver: '2.10', date: '2026-12-04', items: [ '<b>チャレンジ1〜9</b>を追加（わんわん大行進／宝箱のゆめ／スライムだけの塔／ゴーレムをさがせ／ワームの行進／電灯まつり／ハンマー節約令／ふたりの騎士／スライム名人）', '目標つきのチャレンジは、上の帯に のこり時間と目標の進み具合が出る' ] },
