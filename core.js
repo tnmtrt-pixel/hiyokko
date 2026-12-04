@@ -231,7 +231,7 @@ const PARAMS = {
     lionex:{cls:'boss', name:'ライオネクス', lv:5, hp:1200, mp:40,   // [v2] 420→300
       atk:20, pdef:10, mdef:5, atkCd:12, range:1, moveTicks:7,
       traits:{thunder:{every:80, radius:3, dmg:54, mp:5}}},   // [v2] 雷 60→80tick
-    sora:{cls:'boss', name:'匠空', lv:8, hp:1120, mp:40, atk:15, pdef:5, mdef:15, atkCd:12, range:3, moveTicks:6,   // [v2] hp 500→280, 移動 5→6
+    sora:{cls:'boss', name:'匠', lv:8, hp:1120, mp:40, atk:15, pdef:5, mdef:15, atkCd:12, range:3, moveTicks:6,   // [v2] hp 500→280, 移動 5→6
       traits:{knowsMaster:{}, droneStrike:{every:60, radius:5, dmg:36, mp:5}}},
     eclipse:{cls:'boss', name:'エクリプス', lv:9, hp:1600, mp:20, atk:25, pdef:10, mdef:10, atkCd:14, range:1, moveTicks:7,
       traits:{invert:{every:100, radius:3}}},
