@@ -343,6 +343,32 @@ const PARAMS = {
     { id:8, lv:8, founder:'all', name:'伝説のマイスター', prep:75, dig:100, carryDig:60, parSec:150, veins:{iron:2, charge:2, mix:0}, rockRate:0.05,
       waves:[ {at:0, units:[ {id:'sora', lv:46, hp:500, mp:500, atk:200, pdef:67, mdef:45, title:'伝説のマイスター', line:'……図面の続きを、見せてもらおう。'} ]} ] },
   ],
+  // [v2.10] チャレンジ（題名・内容はオリジナル。ステージと同じ形＋ only＝生まれるサビの種類、goal＝勝ちの条件）
+  //   goal: born＝合計で生み出す数（間引いても減らない）／alive＝同時にいる数。goal があるステージはひよっこが来ず、準備時間（prep）内に達成で勝ち、時間切れで負け
+  challenges: [
+    { id:'c1', lv:3, founder:'kura', name:'わんわん大行進', desc:'サビ犬を合計15匹 生み出そう（間引いても数は減らない）。ひよっこは来ない。', prep:420, dig:120, parSec:540, veins:{iron:2, charge:2, mix:0}, rockRate:0.05, goal:{type:'born', kind:'tokage', n:15},
+      waves:[] },
+    { id:'c2', lv:3, founder:'kura', name:'宝箱のゆめ', desc:'少ないハンマーで、ひよっこ2人から宝箱を守ろう。', prep:90, dig:45, parSec:210, veins:{iron:2, charge:2, mix:0}, rockRate:0.05,
+      waves:[ {at:0, units:[ {id:'hayate', lv:12, hp:150, mp:60, atk:70, pdef:30, mdef:0, title:'安全第一のひよっこ', line:'安全確認よし！ 宝箱、いただきます！'},
+        {id:'seraph', lv:14, hp:132, mp:140, atk:60, pdef:29, mdef:20, title:'やさしい回復役', line:'けがをしたら、わたしが なおすからね。'} ]} ] },
+    { id:'c3', lv:3, founder:'kura', name:'スライムだけの塔', desc:'生まれるのはサビスライムだけ。ひよっこ1人から守ろう。', prep:120, dig:60, parSec:240, veins:{iron:2, charge:2, mix:0}, rockRate:0.05, only:['sabigoro'],
+      waves:[ {at:0, units:[ {id:'kurogane', lv:10, hp:144, mp:48, atk:60, pdef:30, mdef:0, title:'九つの命の黒猫', line:'にゃっ！ スライムなんて こわくないにゃ！'} ]} ] },
+    { id:'c4', lv:3, founder:'kura', name:'ゴーレムをさがせ', desc:'5分以内に サビゴーレムを1匹 生み出そう。ひよっこは来ない。', prep:300, dig:110, parSec:420, veins:{iron:2, charge:2, mix:0}, rockRate:0.05, goal:{type:'born', kind:'golem', n:1},
+      waves:[] },
+    { id:'c5', lv:3, founder:'kura', name:'ワームの行進', desc:'ボルトワームの成虫を 同時に5匹 そろえよう（生まれるのはスライムとワームだけ）。', prep:360, dig:90, parSec:480, veins:{iron:2, charge:2, mix:0}, rockRate:0.05, only:['sabigoro','nejimushi'], goal:{type:'alive', kind:'nejimushi', adult:true, n:5},
+      waves:[] },
+    { id:'c6', lv:3, founder:'kura', name:'電灯まつり', desc:'サビ電灯を 同時に5匹 にしよう。ひよっこは来ない。', prep:420, dig:120, parSec:540, veins:{iron:2, charge:2, mix:0}, rockRate:0.05, goal:{type:'alive', kind:'lamp', n:5},
+      waves:[] },
+    { id:'c7', lv:3, founder:'kura', name:'ハンマー節約令', desc:'ハンマー25だけで、ひよっこ1人から守ろう。', prep:100, dig:25, parSec:220, veins:{iron:2, charge:2, mix:0}, rockRate:0.05,
+      waves:[ {at:0, units:[ {id:'okajun', lv:10, hp:120, mp:80, atk:50, pdef:20, mdef:0, title:'工業科の小さな巨人', line:'節約？ 関係ねぇ、ぶち抜くだけだ！'} ]} ] },
+    { id:'c8', lv:3, founder:'kura', name:'ふたりの騎士', desc:'守りのかたい騎士2人を倒そう。', prep:150, dig:100, parSec:270, veins:{iron:2, charge:2, mix:0}, rockRate:0.05,
+      waves:[ {at:0, units:[ {id:'guardian', lv:26, hp:380, mp:170, atk:110, pdef:80, mdef:10, title:'鉄壁のワニ騎士', line:'我が盾は、二枚あるのだ。'},
+        {id:'hakurou', lv:26, hp:360, mp:170, atk:108, pdef:78, mdef:10, title:'白銀の騎士', line:'……風よ、盾となれ。'} ]} ] },
+    { id:'c9', lv:3, founder:'kura', name:'スライム名人', desc:'生まれるのはサビスライムだけ。ひよっこ3人から守ろう。', prep:150, dig:80, parSec:270, veins:{iron:2, charge:2, mix:0}, rockRate:0.05, only:['sabigoro'],
+      waves:[ {at:0, units:[ {id:'wolf', lv:14, hp:180, mp:50, atk:70, pdef:34, mdef:0, title:'修行中のひよっこ', line:'スライム相手なら楽勝だ！'},
+        {id:'dodo', lv:14, hp:132, mp:140, atk:60, pdef:29, mdef:20, title:'ふかふかの回復役', line:'回復はまかせて〜'},
+        {id:'tsukiyo', lv:16, hp:150, mp:160, atk:72, pdef:30, mdef:14, title:'月の魔女', line:'ぷよぷよしてて かわいいわね。'} ]} ] },
+  ],
   endless: {
     id:'endless', founder:'kura', name:'無限の試練',
     // [r2] 生態系が続く仕組みを入れたので、ウェーブは「大きめ・ゆっくり」に戻した（数字合わせの 35秒小ウェーブは廃止）
@@ -411,7 +437,7 @@ function createGame(opts) {
   const seed = (opts.seed == null ? 1 : opts.seed) >>> 0;
   const snap = opts.snapshot || null;
   const endless = opts.stage === 'endless';
-  const stageDef = endless ? P.endless : P.stages.find(s => s.id === Number(opts.stage || 1));
+  const stageDef = endless ? P.endless : (typeof opts.stage === 'string' && opts.stage[0] === 'c') ? P.challenges.find(s => s.id === opts.stage) : P.stages.find(s => s.id === Number(opts.stage || 1));
   if (!stageDef) throw new Error('unknown stage ' + opts.stage);
   const GI = gridInfo(P);
   const W = GI.w, H = GI.h, N = W * H;
@@ -1083,7 +1109,22 @@ function previewDig(g, x, y) {
   if (!inb(g, x, y) || g.cells[i] !== T.SOIL) return null;
   return kindFor(g, g.iron[i], g.charge[i]);
 }
-function kindFor(g, ir, ch) { return previewVals(g.P, ir, ch); }
+function kindFor(g, ir, ch) {
+  const k = previewVals(g.P, ir, ch);
+  const only = g.stageDef && g.stageDef.only;   // [v2.10] チャレンジ：生まれるサビの種類をしぼる（ない種類は、同じ系統の下の段に）
+  if (!k || !only || only.includes(k)) return k;
+  const L = g.P.lines[g.P.monsters[k].line];
+  for (let t = L.indexOf(k) - 1; t >= 0; t--) if (only.includes(L[t])) return L[t];
+  return null;
+}
+// [v2.10] チャレンジの目標の進み具合 { now, n, done }
+function goalProgress(g) {
+  const G = g.stageDef && g.stageDef.goal; if (!G) return null;
+  let now = 0;
+  if (G.type === 'born') { for (const how in g.stats.spawnedBy) if (how !== 'evolve') now += g.stats.spawnedBy[how][G.kind] || 0; }
+  else if (G.type === 'alive') { for (const m of g.monsters) if (m.hp > 0 && m.kind === G.kind && m.state === 'normal' && (!G.adult || m.form)) now++; }
+  return { now: Math.min(now, G.n), n: G.n, done: now >= G.n };
+}
 // [pr] 多いほうの養分の系統（同じなら鉄）の、量に応じた段の いきもの が生まれる。
 //      鉄と電力が両方多い土（混合鉱脈）も、多いほうの系統になる
 function previewVals(P, ir, ch) {
@@ -2461,7 +2502,7 @@ function nextEntry(g) {
 }
 
 function startInvasion(g) {
-  if (g.status !== 'prep') return { ok: false };
+  if (g.status !== 'prep' || (g.stageDef && g.stageDef.goal)) return { ok: false };
   g.status = 'invasion'; g.lastDig = null;
   g.invasionStart = g.tick;
   g.stats.popAtInv = countAll(g);
@@ -2571,7 +2612,11 @@ function step(g) {
   const P = g.P;
   // 1
   g.tick++;
-  if (g.status === 'prep' && g.tick >= prepOf(g)) startInvasion(g);
+  if (g.stageDef && g.stageDef.goal && g.status === 'prep') {   // [v2.10] 目標つきチャレンジ：達成で勝ち、時間切れで負け
+    const gp = goalProgress(g);
+    if (gp.done) { g.status = 'won'; ev(g, { type: 'won' }); }
+    else if (g.tick >= prepOf(g)) { g.status = 'lost'; g.stats.lossBy = 'time'; ev(g, { type: 'lost', id: 0, cid: null }); }
+  } else if (g.status === 'prep' && g.tick >= prepOf(g)) startInvasion(g);
   if (g.skillTicks > 0) skillTick(g);
   pheroTick(g);   // [v2.5] フェロモン
   // 2 入場
@@ -2669,7 +2714,7 @@ return {
   PARAMS, T, DX, DY, KINDS,
   mulberry32, createGame, step, run, intruderAtkBase, canDig, previewDig, previewVals, dig, canUndo, undoDig, moveMaster, startInvasion, useSkill, fatigueMul,
   distMap, bfsFind, passI, passM, nutrientTotal, hashGame, waveInfo, countAll, simulateExplore, inLine, capOf, pathWithin,
-  gridInfo, exportSnapshot, stageResult, nextStageSnapshot, campaignStart, canTeleportMaster, masterEntDist, prepEndsNext, prepOf, nextEntry, soilDepthMap, rle, unrle,
+  gridInfo, exportSnapshot, stageResult, nextStageSnapshot, campaignStart, canTeleportMaster, masterEntDist, prepEndsNext, prepOf, goalProgress, nextEntry, soilDepthMap, rle, unrle,
   newUpg, normUpg, upgMax, upgNeed, upgPour, monMul, bagBonus, rewardBonus, rockCostOf, applyUpgGame, upgradeSnapshot,
   intruderStats, monAtkBase, monDef, monMove, baseHp, nestOK, intruderDef,
 };

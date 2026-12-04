@@ -284,6 +284,7 @@ function refreshTitle() {
 function unlocked(id) {
   if (UNLOCK_ALL) return true;
   if (id === 'endless') return !!save.cleared[3];
+  if (typeof id === 'string' && id[0] === 'c') return true;   // [v2.10] チャレンジ1〜9はいつでも
   return id === 1 || !!save.cleared[id - 1];
 }
 // M9: ボスを先頭に（カードではボスを大きく表示）
@@ -309,7 +310,7 @@ function buildSelect() {
     const el = document.createElement('div');
     const lock = !unlocked(id);
     el.className = 'card' + (lock ? ' locked' : '') + (id === 'endless' ? ' endless' : '');
-    el.style.backgroundImage = `url(img/${CARD_BG[id]}.webp)`;
+    el.style.backgroundImage = `url(img/${CARD_BG[id] || 'tower-judge'}.webp)`;
     let st = '';
     if (id !== 'endless') for (let i = 1; i <= 3; i++) st += starHTML(i <= starsN);
     el.innerHTML = `<div class="inner"><div class="num">${title}</div><div class="name">${name}</div>` +
@@ -336,8 +337,8 @@ function buildSelect() {
   else if (selMode === 'ura') soon(storyCleared() ? '裏ストーリー' : '？？？', storyCleared() ? 'じゅんび中' : 'ストーリーをクリアすると…？');
   else if (selMode === 'training') soon('トレーニング', 'サビたちの育て方を練習するモード（じゅんび中）');
   else {
+    for (const cd of P.challenges) mk(cd.id, `チャレンジ ${cd.id.slice(1)}`, cd.name, save.stars[cd.id] || 0, stageUnits(cd), cd.desc);
     mk('endless', 'チャレンジ 10', '無限の試練', 0, P.endless.bossOrder.slice(0, 3), save.endlessBestWave ? `ベスト ウェーブ ${save.endlessBestWave}` : 'どこまで耐えられる？');
-    soon('チャレンジ 1〜9', 'ほかのチャレンジは じゅんび中');
   }
 }
 
@@ -420,7 +421,8 @@ function startStage(id, opts) {
   $('btnView').classList.remove('on'); $('btnMove').classList.remove('on');
   hudCache = {}; lastDigTick = 0; nudgeToastAt = -1; nudgeCount = 0; $('hudPower').classList.remove('nudge');
   const sd = g.stageDef;
-  $('hudName').innerHTML = id === 'endless' ? `<b>∞</b>無限の試練` : `<b>S${id}</b>${sd.name}`;
+  $('hudName').innerHTML = id === 'endless' ? `<b>∞</b>無限の試練` : String(id)[0] === 'c' ? `<b>C${id.slice(1)}</b>${sd.name}` : `<b>S${id}</b>${sd.name}`;
+  $('btnGo').style.visibility = sd.goal ? 'hidden' : '';   // [v2.10] 目標つきチャレンジは侵入なし
   $('mini').classList.toggle('small', innerHeight < 360);
   syncSkillBtn();
   if (opts.skipIntro) { running = true; introOpen = false; $('intro').classList.remove('show'); }
@@ -436,14 +438,14 @@ function startStage(id, opts) {
 function showIntro() {
   if (!g) return;
   const id = stageId, sd = g.stageDef, fid = founderOf(g), F = FOUNDER[fid], sk = P.founders[fid];
-  $('introName').textContent = id === 'endless' ? '無限の試練' : `ステージ${id}　${sd.name}`;
-  $('introPower').innerHTML = `ハンマー <b style="color:#ffe08a;font-size:20px">${g.digPower}</b>　準備 ${C.prepOf(g) / 10}秒`;
+  $('introName').textContent = id === 'endless' ? '無限の試練' : String(id)[0] === 'c' ? `チャレンジ${id.slice(1)}　${sd.name}` : `ステージ${id}　${sd.name}`;
+  $('introPower').innerHTML = `ハンマー <b style="color:#ffe08a;font-size:20px">${g.digPower}</b>　${sd.goal ? '制限時間' : '準備'} ${C.prepOf(g) / 10}秒`;
   const cp = g.campaign;
   $('introGoal').innerHTML = `<div class="tanto">${faceHTML(fid)}<div><small>試練の担当</small><b style="color:${F.color}">${F.name}</b>　スキル「${sk.skill}」<br><small>${sk.desc}（1回だけ）</small></div></div>` +
     // [v2] キャンペーンの2ステージ目から：引き継いだ塔のようす
     (campMode && cp && cp.stage > 1
     ? `<div class="carry"><b>前のステージの塔をそのまま引き継いだよ！</b><br>通路はそのまま・サビ<b>${g.monsters.length}匹</b>${cp.trimmed ? `（多すぎた${cp.trimmed}匹は部品にもどった）` : ''}・宝箱も同じ場所。` +
-      `${cp.veins ? `通路の近くに<b>新しい鉱脈が${cp.veins}か所</b>見つかった。` : ''}${cp.cheer ? `サビが少ないので応援のハンマー +${cp.cheer}。` : ''}</div>` : '') + GOALS[id];
+      `${cp.veins ? `通路の近くに<b>新しい鉱脈が${cp.veins}か所</b>見つかった。` : ''}${cp.cheer ? `サビが少ないので応援のハンマー +${cp.cheer}。` : ''}</div>` : '') + (GOALS[id] || g.stageDef.desc || '');
   $('intro').classList.add('show');   // M1: 自動では閉じない（タップでスタート）
 }
 // [v2.1] スキルボタン：担当の顔＋スキルの短い名前
@@ -633,8 +635,10 @@ function updateHud() {
   }
   let ph;
   if (g.status === 'prep') {
-    const n = g.endless ? (P.endless.countBase) : g.stageDef.waves[0].units.length;
-    ph = `<span class="tag prep">${art2('hourglass', 'hic')}準備</span>${holding && C.prepEndsNext(g) ? '0:00' : fmt((C.prepOf(g) - g.tick) / 10)} ／ 次のひよっこ ${n}人`;
+    const n = g.endless ? (P.endless.countBase) : (g.stageDef.waves[0] ? g.stageDef.waves[0].units.length : 0);
+    const gp = C.goalProgress(g);   // [v2.10] 目標つきチャレンジ：残り時間と進み具合
+    ph = gp ? `<span class="tag prep">${art2('hourglass', 'hic')}のこり</span>${fmt((C.prepOf(g) - g.tick) / 10)} ／ 目標 <b>${gp.now}/${gp.n}</b>`
+      : `<span class="tag prep">${art2('hourglass', 'hic')}準備</span>${holding && C.prepEndsNext(g) ? '0:00' : fmt((C.prepOf(g) - g.tick) / 10)} ／ 次のひよっこ ${n}人`;
   } else {
     const wi = C.waveInfo(g);
     if (g.endless) ph = `<span class="tag inv">WAVE ${wi.cur}</span>のこり ${art2('chick', 'hic')}${wi.left}人 ／ 次まで ${fmt((g.endlessNextAt - (g.tick - g.invasionStart)) / 10)}`;
@@ -1785,7 +1789,7 @@ function openPause() {
   if (!g) return; paused = true; syncSwitches();
   // M1: ポーズ画面にも目標を表示
   const sd = g.stageDef;
-  $('pGoal').innerHTML = `<b>${stageId === 'endless' ? '無限の試練' : `${campMode ? 'キャンペーン ' : ''}ステージ${stageId}　${sd.name}`}</b><br>${GOALS[stageId]}`;
+  $('pGoal').innerHTML = `<b>${stageId === 'endless' ? '無限の試練' : String(stageId)[0] === 'c' ? `チャレンジ　${sd.name}` : `${campMode ? 'ストーリー ' : ''}ステージ${stageId}　${sd.name}`}</b><br>${GOALS[stageId] || sd.desc || ''}`;
   $('pSelect').textContent = campMode ? 'タイトルへ' : 'ステージ選択へ';
   $('pRetry').textContent = campMode ? 'このステージをやり直す' : 'やり直す';
   $('pause').classList.add('show');
@@ -1796,6 +1800,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.10', date: '2026-12-04', items: [ '<b>チャレンジ1〜9</b>を追加（わんわん大行進／宝箱のゆめ／スライムだけの塔／ゴーレムをさがせ／ワームの行進／電灯まつり／ハンマー節約令／ふたりの騎士／スライム名人）', '目標つきのチャレンジは、上の帯に のこり時間と目標の進み具合が出る' ] },
   { ver: '2.9', date: '2026-12-04', items: [ 'メニューを整理：タイトルは「あそぶ」から <b>ストーリー／トレーニング／チャレンジ</b> を選ぶ', 'ストーリーは<b>通しで遊ぶ</b>（ステージ1→8）。「つづきから」「はじめから」はなくし、ストーリーを選ぶと続きから始まる', 'ストーリーをクリアすると<b>裏ストーリー</b>が出る（それまでは ？？？）' ] },
   { ver: '2.8.3', date: '2026-12-04', items: [ '回復役は<b>あきらめて帰らない</b>。仲間が倒れると、まわりにサビがいない所で立ち止まって<b>復活の呪文</b>をとなえ、仲間を復活させる（攻撃すると詠唱やりなおし）' ] },
   { ver: '2.8.2', date: '2026-12-04', items: [ 'ひよっこが<b>早く帰りすぎ</b>ないように：つかれて帰るまでの時間を 3分→10分に' ] },
