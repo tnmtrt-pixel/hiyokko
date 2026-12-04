@@ -25,7 +25,9 @@ html, body {
 button { font-family: inherit; color: inherit; touch-action: manipulation; }
 img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 
-#app { position: fixed; inset: 0; overflow: hidden; }
+#app { position: fixed; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; }
+/* [v2.11.3] iPhone のSafariで、下のツールバーが隠れたときに画面の下が空く（固定要素が小さいビューポートの高さのまま）→ 動的ビューポート高さに合わせる */
+@supports (height: 100dvh) { html, body { height: 100dvh; } #app { bottom: auto; height: 100dvh; } }
 .screen { position: absolute; inset: 0; display: none; flex-direction: column; }
 .screen.active { display: flex; }
 

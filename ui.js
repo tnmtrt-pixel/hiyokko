@@ -1409,7 +1409,7 @@ function showResult() {
   }
   const hasNext = !g.endless && r.won && stageId < P.stages.length && unlocked(stageId + 1);   // L2
   $('rNext').style.display = hasNext ? '' : 'none';
-  $('rNext').textContent = '次へ'; $('rRetry').textContent = 'もう一度'; $('rSelect').textContent = 'ステージ選択';
+  $('rNext').textContent = '次へ'; $('rRetry').textContent = 'もう一度'; $('rSelect').textContent = 'あそぶ画面へ';
   $('rRetry').style.display = ''; $('rRestart').style.display = 'none'; $('rUpg').style.display = 'none';
   if (campMode) {
     // [v2] キャンペーン：勝ったら「次のステージへ」（塔を引き継ぐ）、負けたら「このステージをやり直す」（ステージ開始の時点から）
@@ -1793,7 +1793,7 @@ function openPause() {
   // M1: ポーズ画面にも目標を表示
   const sd = g.stageDef;
   $('pGoal').innerHTML = `<b>${stageId === 'endless' ? '無限の試練' : String(stageId)[0] === 'c' ? `チャレンジ　${sd.name}` : `${campMode ? 'ストーリー ' : ''}ステージ${stageId}　${sd.name}`}</b><br>${GOALS[stageId] || sd.desc || ''}`;
-  $('pSelect').textContent = campMode ? 'タイトルへ' : 'ステージ選択へ';
+  $('pSelect').textContent = campMode ? 'タイトルへ' : 'あそぶ画面へ';
   $('pRetry').textContent = 'やり直す'; $('pRetry').style.display = campMode ? 'none' : '';   // [v2.11.2] ストーリーは途中からやり直せない
   $('pause').classList.add('show');
 }
@@ -1803,6 +1803,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.11.3', date: '2026-12-04', items: [ 'iPhoneで画面が上にずれて下があく問題を直した（Safariのツールバーが隠れたときも画面いっぱいに）', '「ステージ選択」ボタンを「あそぶ画面へ」に' ] },
   { ver: '2.11.2', date: '2026-12-04', items: [ 'ストーリーは<b>負けたら最初から</b>（ステージ1から）。「このステージをやり直す」はなくした' ] },
   { ver: '2.11.1', date: '2026-12-04', items: [ '匠に<b>歩く絵</b>（マイスターの塔2の絵）と顔の絵を入れた' ] },
   { ver: '2.11', date: '2026-12-04', items: [ '新しい絵：<b>サビのつぼみ（小・大）・サビの花・枯れかけの花</b>、胞子としびれ、ゴーレムの卵、フェロモン', '回復役の<b>復活の詠唱</b>に魔法陣と光の柱、復活・詠唱を止めたときのエフェクト', 'あそぶ画面のカードの背景を新しい絵に（ストーリー／？？？／トレーニング／チャレンジ）' ] },
