@@ -1446,7 +1446,7 @@ function campaignResult(r) {
     html += `<div class="note">塔（通路・サビ${next.monsters.length}匹・宝箱の場所）はそのまま次のステージへ。${cp.trimmed ? `サビが多すぎたので ${cp.trimmed}匹は部品にもどって壁の養分になった。` : ''}</div>`;
   } else {
     const total = (g.campaign && g.campaign.totalScore || 0) + res.score;
-    html += row('キャンペーン合計スコア', total, 'sum') + `</table><div class="note">${R.uiIconURL('chest_open') ? icHTML('chest_open', 'rcic') + icHTML('scroll', 'rcic') : ''}全ステージクリア！ 初代マイスターから図面を託された！ 無限の試練でも遊んでみよう。</div>`;
+    html += row('ストーリー合計スコア', total, 'sum') + `</table><div class="note">${R.uiIconURL('chest_open') ? icHTML('chest_open', 'rcic') + icHTML('scroll', 'rcic') : ''}全ステージクリア！ 初代マイスターから図面を託された！ 無限の試練でも遊んでみよう。</div>`;
   }
   box.innerHTML = html; box.classList.add('show');
   // セーブ：次のステージの開始時点（最後なら消す）
@@ -1629,10 +1629,10 @@ function buildHowto() {
       <p>この塔を建てた<b>初代マイスター</b>5人が、ステージごとに1人ずつ<b>「試練の担当」</b>になる。担当のスキルは<b>1ステージ1回</b>。侵入中に「スキル」ボタン（担当の顔）を押そう。</p>
       ${fl}
       <p><small>担当：${tanto}（S6は5人そろって「${P.founders.all.skill}」）。無限の試練では、ボスのウェーブでスキルがもどるたびに担当が交代する。</small></p>
-      <h3>⑥ キャンペーン（塔を引き継ぐ）</h3>
+      <h3>⑥ ストーリー（塔を引き継ぐ）</h3>
       <p>「はじめから」で始まる本編は、ステージ1〜6を<b>1つの塔</b>で続けて遊ぶ。壊した通路・壁の養分・サビ（たまご・サナギも）・宝箱の場所は、そのまま次のステージへ。ステージをクリアするとリザルトで <b>のこりハンマー＋試練ボーナス（倒したひよっこ・サビの数）＋タイムボーナス</b> がもらえて、ステージの基本の分と合わせて次のステージのハンマーになる。</p>
       <p>サビが${P.campaign.carry.maxTotal}匹より多いと、次のステージへ行くときに多すぎる分は部品にもどる（養分は壁へ）。少ないときは応援のハンマーがもらえる。ステージの合間には、通路のまわりの壁に養分がしみ出して、新しい鉱脈も見つかる。</p>
-      <p>負けたら、そのステージの<b>はじめ</b>からやり直せる。タイトルの「つづきから」で、止めたステージのはじめから遊べるよ。</p>
+      <p>負けたら、そのステージの<b>はじめ</b>からやり直せる。途中でやめても、「あそぶ」→「ストーリー」で、止めたステージのはじめから遊べるよ。</p>
       <p><b>ミニマップ</b>（左上）：塔全体の図。白い枠が今見ているところ。赤い点＝ひよっこ、青い点＝宝箱。タップでその場所へ移動できる。</p>
       <p><b>無限の試練</b>：キャンペーンとは別のモード。ウェーブごとに新しい鉱脈が見つかり、使わない行き止まりの通路は少しずつ壁にもどって養分がたまる。じっくり育てよう！</p>`;
     d.querySelector('.chestbox').appendChild(ch);
@@ -1715,7 +1715,7 @@ function bind() {
   $('btnPause').addEventListener('click', () => openPause());
   $('pResume').addEventListener('click', () => closePause());
   $('pRetry').addEventListener('click', () => askConfirm(campMode ? 'このステージを<b>はじめから</b>やり直す？<br><small>塔はステージが始まったときの状態にもどるよ</small>' : 'はじめから<b>やり直す</b>？<br><small>いまの塔は消えるよ</small>', 'やり直す', () => { closePause(); if (campMode) retryCampaignStage(); else startStage(stageId, ai ? { ai: ai.name, demo, speed, skipIntro: true } : {}); }));
-  $('pSelect').addEventListener('click', () => askConfirm(campMode ? '<b>タイトル</b>にもどる？<br><small>「つづきから」で このステージのはじめから遊べるよ</small>' : '<b>ステージ選択</b>にもどる？<br><small>いまの塔は消えるよ</small>', 'もどる', () => { closePause(); endTut(false); const cm = campMode; g = null; show(cm ? 'title' : 'select'); }));
+  $('pSelect').addEventListener('click', () => askConfirm(campMode ? '<b>タイトル</b>にもどる？<br><small>「あそぶ」→「ストーリー」で、このステージのはじめから遊べるよ</small>' : '<b>あそぶ画面</b>にもどる？<br><small>いまの塔は消えるよ</small>', campMode ? 'タイトルへ' : 'もどる', () => { closePause(); endTut(false); const cm = campMode; g = null; show(cm ? 'title' : 'select'); }));
   $('swConfirm').addEventListener('click', () => { save.settings.confirmEveryWave = !save.settings.confirmEveryWave; persist(); syncSwitches(); });
   $('mcGo').addEventListener('click', () => { SFX.tap(); masterConfirmGo(); });
   $('mcMove').addEventListener('click', () => { SFX.tap(); masterConfirmMove(); });
@@ -1752,7 +1752,7 @@ function bind() {
   $('upGrid').addEventListener('pointerleave', upHoldStop);
   $('upGrid').addEventListener('contextmenu', (e) => e.preventDefault());
   $('upGrid').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.ucard')) { e.preventDefault(); upPour(e.target.closest('.ucard')); } });
-  $('rRestart').addEventListener('click', () => askConfirmT('キャンペーンを<b>最初から</b>やり直す？<br><small>塔は消えて、ステージ1からになるよ</small>', '最初から', newCampaign));
+  $('rRestart').addEventListener('click', () => askConfirmT('ストーリーを<b>最初から</b>やり直す？<br><small>塔は消えて、ステージ1からになるよ</small>', '最初から', newCampaign));
 
   window.addEventListener('resize', () => { if (cur === 'game') { fitCanvas(); placeTut(); placeSheet(); } if (cur === 'result') drawGraph(); });
   // [ls] ページ自体のピンチ拡大・ダブルタップ拡大を止める（盤面のピンチはキャンバスで処理）
@@ -1800,6 +1800,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.10.1', date: '2026-12-04', items: [ '一時停止の「タイトルへ」の確認で、ボタンが両方「もどる」だったのを「やめる／タイトルへ」に。古い「つづきから」の説明を直した' ] },
   { ver: '2.10', date: '2026-12-04', items: [ '<b>チャレンジ1〜9</b>を追加（わんわん大行進／宝箱のゆめ／スライムだけの塔／ゴーレムをさがせ／ワームの行進／電灯まつり／ハンマー節約令／ふたりの騎士／スライム名人）', '目標つきのチャレンジは、上の帯に のこり時間と目標の進み具合が出る' ] },
   { ver: '2.9', date: '2026-12-04', items: [ 'メニューを整理：タイトルは「あそぶ」から <b>ストーリー／トレーニング／チャレンジ</b> を選ぶ', 'ストーリーは<b>通しで遊ぶ</b>（ステージ1→8）。「つづきから」「はじめから」はなくし、ストーリーを選ぶと続きから始まる', 'ストーリーをクリアすると<b>裏ストーリー</b>が出る（それまでは ？？？）' ] },
   { ver: '2.8.3', date: '2026-12-04', items: [ '回復役は<b>あきらめて帰らない</b>。仲間が倒れると、まわりにサビがいない所で立ち止まって<b>復活の呪文</b>をとなえ、仲間を復活させる（攻撃すると詠唱やりなおし）' ] },
@@ -1924,7 +1925,7 @@ function fmtLong(sec) { sec = sec | 0; const h = (sec / 3600) | 0, m = ((sec % 3
 function openRecords() {
   const r = book.rec;
   const row = (a, b) => `<div class="rr"><span>${a}</span><b>${b}</b></div>`;
-  let html = row('遊んだ回数', r.plays + '回') + row('キャンペーンのクリア', r.campClears + '回') + row('倒したひよっこ', r.kills + '人') +
+  let html = row('遊んだ回数', r.plays + '回') + row('ストーリーのクリア', r.campClears + '回') + row('倒したひよっこ', r.kills + '人') +
     row('生まれたサビ', r.births + '匹') + row('無限の試練の最高WAVE', (Math.max(r.endlessBest || 0, save.endlessBestWave || 0) || '—')) + row('合計プレイ時間', fmtLong(r.playSec));
   html += '<div class="rsh">ステージの最高ランクと最速クリア</div><div class="rstg">';
   for (const sd of P.stages) {

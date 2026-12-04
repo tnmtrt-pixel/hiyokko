@@ -12,7 +12,7 @@
 <link rel="icon" href="img/icon.png">
 <link rel="apple-touch-icon" href="img/icon.png">
 <!-- 版番号（?v=）は ui.js の VERSION と合わせる（iPhone Safari が古い js/css を使い続けないように）。版を上げたら下の ASSET_V を1か所だけ書きかえる -->
-<script>window.ASSET_V = '2.10';   /* [版番号はここ1か所] 公開のたびに上げる。ui.js の VERSION・おしらせ・js/css の ?v= はここから決まる */ document.write('<link rel="stylesheet" href="style.css?v=' + window.ASSET_V + '">');</script>
+<script>window.ASSET_V = '2.10.1';   /* [版番号はここ1か所] 公開のたびに上げる。ui.js の VERSION・おしらせ・js/css の ?v= はここから決まる */ document.write('<link rel="stylesheet" href="style.css?v=' + window.ASSET_V + '">');</script>
 <noscript><link rel="stylesheet" href="style.css"></noscript>
 </head>
 <body>
@@ -147,7 +147,7 @@
     <div class="overlay confirm" id="confirm"><div class="panel">
       <p id="cfMsg"></p>
       <div class="row2">
-        <button class="btn ghost" id="cfNo">もどる</button>
+        <button class="btn ghost" id="cfNo">やめる</button>
         <button class="btn gold" id="cfYes">はい</button>
       </div>
     </div></div>
@@ -170,7 +170,7 @@
         <button class="btn" id="rRetry">もう一度</button>
         <button class="btn gold" id="rNext">次へ</button>
         <button class="btn ghost" id="rSelect">ステージ選択</button>
-        <button class="btn ghost" id="rRestart">キャンペーンを最初から</button>
+        <button class="btn ghost" id="rRestart">ストーリーを最初から</button>
         <button class="btn ghost" id="rUpg">強化からやり直す</button>
       </div>
     </div>
