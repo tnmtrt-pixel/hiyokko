@@ -1415,7 +1415,10 @@ function showResult() {
     // [v2] キャンペーン：勝ったら「次のステージへ」（塔を引き継ぐ）、負けたら「このステージをやり直す」（ステージ開始の時点から）
     $('rSelect').textContent = 'タイトルへ';
     if (r.won) { $('rRetry').style.display = 'none'; $('rNext').style.display = campNext ? '' : 'none'; $('rNext').textContent = '次のステージへ'; }
-    else { $('rRetry').textContent = 'このステージをやり直す'; $('rRestart').style.display = ''; $('rUpg').style.display = canRedoUpgrade() ? '' : 'none'; }
+    else {   // [v2.11.2] 負けたらストーリーは最初から（セーブも消す）
+      $('rRetry').style.display = 'none'; $('rUpg').style.display = 'none'; $('rRestart').style.display = ''; $('rRestart').textContent = 'ストーリーを最初から';
+      if (!ai) { loadCamp(); camp = null; persistCamp(); }
+    }
   }
   show('result');
   $('result').querySelector('.scroll').scrollTop = 0;
@@ -1632,7 +1635,7 @@ function buildHowto() {
       <h3>⑥ ストーリー（塔を引き継ぐ）</h3>
       <p>「はじめから」で始まる本編は、ステージ1〜6を<b>1つの塔</b>で続けて遊ぶ。壊した通路・壁の養分・サビ（たまご・サナギも）・宝箱の場所は、そのまま次のステージへ。ステージをクリアするとリザルトで <b>のこりハンマー＋試練ボーナス（倒したひよっこ・サビの数）＋タイムボーナス</b> がもらえて、ステージの基本の分と合わせて次のステージのハンマーになる。</p>
       <p>サビが${P.campaign.carry.maxTotal}匹より多いと、次のステージへ行くときに多すぎる分は部品にもどる（養分は壁へ）。少ないときは応援のハンマーがもらえる。ステージの合間には、通路のまわりの壁に養分がしみ出して、新しい鉱脈も見つかる。</p>
-      <p>負けたら、そのステージの<b>はじめ</b>からやり直せる。途中でやめても、「あそぶ」→「ストーリー」で、止めたステージのはじめから遊べるよ。</p>
+      <p><b>負けたら、ストーリーはステージ1から</b>やり直し。途中でやめたときは、「あそぶ」→「ストーリー」で、止めたステージのはじめから遊べるよ。</p>
       <p><b>ミニマップ</b>（左上）：塔全体の図。白い枠が今見ているところ。赤い点＝ひよっこ、青い点＝宝箱。タップでその場所へ移動できる。</p>
       <p><b>無限の試練</b>：キャンペーンとは別のモード。ウェーブごとに新しい鉱脈が見つかり、使わない行き止まりの通路は少しずつ壁にもどって養分がたまる。じっくり育てよう！</p>`;
     d.querySelector('.chestbox').appendChild(ch);
@@ -1752,7 +1755,7 @@ function bind() {
   $('upGrid').addEventListener('pointerleave', upHoldStop);
   $('upGrid').addEventListener('contextmenu', (e) => e.preventDefault());
   $('upGrid').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.ucard')) { e.preventDefault(); upPour(e.target.closest('.ucard')); } });
-  $('rRestart').addEventListener('click', () => askConfirmT('ストーリーを<b>最初から</b>やり直す？<br><small>塔は消えて、ステージ1からになるよ</small>', '最初から', newCampaign));
+  $('rRestart').addEventListener('click', () => { SFX.tap(); newCampaign(); });
 
   window.addEventListener('resize', () => { if (cur === 'game') { fitCanvas(); placeTut(); placeSheet(); } if (cur === 'result') drawGraph(); });
   // [ls] ページ自体のピンチ拡大・ダブルタップ拡大を止める（盤面のピンチはキャンバスで処理）
@@ -1791,7 +1794,7 @@ function openPause() {
   const sd = g.stageDef;
   $('pGoal').innerHTML = `<b>${stageId === 'endless' ? '無限の試練' : String(stageId)[0] === 'c' ? `チャレンジ　${sd.name}` : `${campMode ? 'ストーリー ' : ''}ステージ${stageId}　${sd.name}`}</b><br>${GOALS[stageId] || sd.desc || ''}`;
   $('pSelect').textContent = campMode ? 'タイトルへ' : 'ステージ選択へ';
-  $('pRetry').textContent = campMode ? 'このステージをやり直す' : 'やり直す';
+  $('pRetry').textContent = 'やり直す'; $('pRetry').style.display = campMode ? 'none' : '';   // [v2.11.2] ストーリーは途中からやり直せない
   $('pause').classList.add('show');
 }
 function closePause() { paused = false; $('pause').classList.remove('show'); }
@@ -1800,6 +1803,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.11.2', date: '2026-12-04', items: [ 'ストーリーは<b>負けたら最初から</b>（ステージ1から）。「このステージをやり直す」はなくした' ] },
   { ver: '2.11.1', date: '2026-12-04', items: [ '匠に<b>歩く絵</b>（マイスターの塔2の絵）と顔の絵を入れた' ] },
   { ver: '2.11', date: '2026-12-04', items: [ '新しい絵：<b>サビのつぼみ（小・大）・サビの花・枯れかけの花</b>、胞子としびれ、ゴーレムの卵、フェロモン', '回復役の<b>復活の詠唱</b>に魔法陣と光の柱、復活・詠唱を止めたときのエフェクト', 'あそぶ画面のカードの背景を新しい絵に（ストーリー／？？？／トレーニング／チャレンジ）' ] },
   { ver: '2.10.2', date: '2026-12-04', items: [ 'ステージ8のボスの名前を「匠空」から<b>「匠」</b>に（同じ人物）' ] },
