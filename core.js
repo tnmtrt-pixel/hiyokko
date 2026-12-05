@@ -2490,7 +2490,7 @@ function masterEntDist(g) {
 }
 //   次の1tickで準備が終わって侵入が始まるか
 function prepOf(g) { return g.prepT || g.P.prepTicks; }   // [v2.8] ステージごとの準備時間（原作の「出現までの時間」）
-function prepEndsNext(g) { return g.status === 'prep' && g.tick + 1 >= prepOf(g); }
+function prepEndsNext(g) { return g.status === 'prep' && !(g.stageDef && g.stageDef.goal) && g.tick + 1 >= prepOf(g); }   // [v2.11.4] 目標つきチャレンジは侵入しない（宝箱の確認を出さない＝止まらない）
 //   次に入ってくる挑戦者（{ wave, inTicks }、いなければ null）。無限工房は次のウェーブ
 function nextEntry(g) {
   if (g.status === 'prep') return { wave: 1, inTicks: prepOf(g) - g.tick };
@@ -2615,7 +2615,7 @@ function step(g) {
   if (g.stageDef && g.stageDef.goal && g.status === 'prep') {   // [v2.10] 目標つきチャレンジ：達成で勝ち、時間切れで負け
     const gp = goalProgress(g);
     if (gp.done) { g.status = 'won'; ev(g, { type: 'won' }); }
-    else if (g.tick >= prepOf(g)) { g.status = 'lost'; g.stats.lossBy = 'time'; ev(g, { type: 'lost', id: 0, cid: null }); }
+    else if (g.tick >= prepOf(g)) { g.status = 'lost'; g.stats.timeUp = true; ev(g, { type: 'lost', id: 0, cid: null }); }
   } else if (g.status === 'prep' && g.tick >= prepOf(g)) startInvasion(g);
   if (g.skillTicks > 0) skillTick(g);
   pheroTick(g);   // [v2.5] フェロモン

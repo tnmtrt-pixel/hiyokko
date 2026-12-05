@@ -1369,20 +1369,20 @@ function showResult() {
   const el = $('result');
   el.classList.toggle('lose', !r.won && !g.endless);
   if (g.endless) $('rTitle').textContent = `ウェーブ ${r.wave} まで耐えた！`;
-  else $('rTitle').textContent = r.won ? 'クリア！' : 'まだ渡すには早い！';
+  else $('rTitle').textContent = r.won ? 'クリア！' : g.stats.timeUp ? '時間切れ！' : 'まだ渡すには早い！';
   let st = '';
   if (!g.endless) for (let i = 1; i <= 3; i++) st += starHTML(i <= r.stars, `animation-delay:${i * .25}s`);
   $('rStars').innerHTML = st;
   const tk = $('rTak');
   tk.style.display = '';
-  const hints = r.won ? [] : lossHints();
+  const hints = (r.won || g.stats.timeUp) ? [] : lossHints();
   // [v2.1] 試練の担当（初代マイスター）のひとこと。負けたときは「まだ渡すには早い！」＋ヒント
   const fid = founderOf(g), F = FOUNDER[fid];
   $('rFace').innerHTML = faceHTML(fid, 'res');
   if (r.won || g.endless) { $('rSay').innerHTML = `<b style="color:#8a5a00">${F.name}</b>「${r.won ? F.win : F.lose}」`; }
   else {
-    const cls = g.stats.lossBy ? P.chars[g.stats.lossBy].cls : null;
-    $('rSay').innerHTML = `<b style="color:#8a5a00">${F.name}</b>「${F.lose}」<br><small>${cls ? 'ヒント：' + CLASS_HINT[cls] : 'つぎは もっと通路をのばしてみよう！'}</small>`;
+    const cls = g.stats.lossBy && P.chars[g.stats.lossBy] ? P.chars[g.stats.lossBy].cls : null;
+    $('rSay').innerHTML = `<b style="color:#8a5a00">${F.name}</b>「${F.lose}」<br><small>${g.stats.timeUp ? '目標まで あと少し！ 養分の集め方を工夫してみよう。' : cls ? 'ヒント：' + CLASS_HINT[cls] : 'つぎは もっと通路をのばしてみよう！'}</small>`;
   }
   $('rHints').innerHTML = hints.length ? `<div class="h">つぎは ここを直してみよう</div><ul>${hints.map(h => `<li>${h}</li>`).join('')}</ul>` : '';
   $('rHints').style.display = hints.length ? '' : 'none';
@@ -1803,6 +1803,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.11.4', date: '2026-12-05', items: [ 'ひよっこが来ないチャレンジで、時間切れのときに宝箱の確認が出て画面が止まる不具合を直した（時間切れは負けになる）' ] },
   { ver: '2.11.3', date: '2026-12-04', items: [ 'iPhoneで画面が上にずれて下があく問題を直した（Safariのツールバーが隠れたときも画面いっぱいに）', '「ステージ選択」ボタンを「あそぶ画面へ」に' ] },
   { ver: '2.11.2', date: '2026-12-04', items: [ 'ストーリーは<b>負けたら最初から</b>（ステージ1から）。「このステージをやり直す」はなくした' ] },
   { ver: '2.11.1', date: '2026-12-04', items: [ '匠に<b>歩く絵</b>（マイスターの塔2の絵）と顔の絵を入れた' ] },
