@@ -147,8 +147,8 @@ const PARAMS = {
       layEgg:{ hpBelow:0.3, eggTicks:120, eggHp:500, eggHpNatural:4, hurtBonus:true, boostPer:0.007, boostMax:1.6 } },
     // [v2.14] ライゼル・ラスト（錆翼竜・ゴーレムの電力版）：電気の鉱脈（電力20以上）を壊すと生まれる（とてもまれ）。強化LV・個体数グラフはサビゴーレムといっしょ。
     //   横にしか動かない。雷翼ブレス＝向いている横一列の breath.range マス先まで、ひよっこを全員つらぬく雷（魔法・サビは燃やさない）。
-    //   雷翼展開＝まわり aura.r マスのサビの攻撃力 ×aura.atkMul。放っておくと弱り、弱ると卵を産んで倒れる（ゴーレムと同じ）
-    raizel:   { name:'ライゼル・ラスト', line:'charge', tier:3, upgAs:'golem', popAs:'golem',
+    //   雷翼展開＝まわり aura.r マスのサビの攻撃力 ×aura.atkMul。放っておくと弱り、弱ると卵を産んで倒れる（ゴーレムと同じ）。[v2.14.6] 強化LVは自分だけ
+    raizel:   { name:'ライゼル・ラスト', line:'charge', tier:3,
       hp:480, atk:56, pdef:4, atkCd:20, range:1, moveTicks:11, life:3000, cap:7, hpMax:540,
       hunger:{ start:100, ticks:20, starveTicks:15 }, aggro:0,
       horiz:true, eatsAll:true, eats:{}, eatHeal:14, decayEvery:6,
@@ -424,7 +424,7 @@ const PARAMS = {
 // ---------------------------------------------------------------- 定数
 const T = { SURFACE:0, ENTRANCE:1, BEDROCK:2, SOIL:3, ROCK:4, DUG:5 };
 const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];   // 上→右→下→左
-const KINDS = PARAMS.lines.iron.concat(PARAMS.lines.charge);   // [pr] 6種（鉄系3段 → 電気系3段の順）
+const KINDS = PARAMS.lines.iron.concat(PARAMS.lines.charge, ['raizel']);   // [v2.14.6] ライゼル・ラストも強化できる（7種）   // [pr] 6種（鉄系3段 → 電気系3段の順）
 
 function mulberry32(a) {
   a = a >>> 0;
@@ -841,7 +841,6 @@ function rockCostOf(P, u) { const H = P.upgrade.ham.rock; return Math.max(H.min 
 function refreshUpg(g) {
   g.um = {};
   for (const k of KINDS) g.um[k] = monMul(g.P, g.upg, k);
-  for (const k in g.P.monsters) if (g.P.monsters[k].upgAs) g.um[k] = g.um[g.P.monsters[k].upgAs];   // [v2.14] ライゼル・ラストはゴーレムの強化LV
 }
 // [v2.4] 形（form：0＝ふつう・幼虫、1＝ボルトワームの成虫）と卵の強さ（boost：サビゴーレム）を入れた基本値
 function hpCapOf(d, m) { return (m.form && d.adult && d.adult.hpMax) || d.hpMax || m.maxHp; }

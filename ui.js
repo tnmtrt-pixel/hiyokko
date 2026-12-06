@@ -118,7 +118,7 @@ const KIND_TX = {
   hibana: `電力版の${MN('sabigoro')}。壁の電力を吸う・吐くを交互にくり返し、吸うと体力回復。体力が${PM.hibana.element.splitHp}以上になると<b>分裂</b>。攻撃（魔法）でひよっこの<b>MPを減らし</b>、まわりの壁に電力をためる。時間がたつと<b>少しずつ弱る</b>。${MN('lamp')}のごはん。`,
   lamp: `<b>まっすぐ${PM.lamp.range}マス先</b>のひよっこを見つけて雷（魔法）。体は弱い。角では必ず曲がる。${MN('hibana')}・${MN('nejimushi')}を食べる。電力が${PM.lamp.split.at}たまると<b>分裂</b>。鉄分${PM.lamp.pheromone.cost}で床に<b>ちらつき光</b>を置き、上を通ったひよっこを数秒止める（サビが通ると光が強くなる）。何もしないと<b>少しずつ弱る</b>（食べると回復）。`,
   golem: `鉄分${P.dig.t4.iron}以上にたまった壁（とても濃い鉄の鉱脈）から生まれる切り札（はじめは無い）。<b>横にしか動かず、横にしか攻撃しない</b>（上下から来られると弱い→横長の一本道がおすすめ）。となりにかみつき（物理）、横一列の2マス以上先へ<b>火炎</b>（魔法。目の前のサビも燃やす）。なんでも食べる。放っておくと少しずつ弱り、弱ると<b>卵を産んで倒れる</b>（養分の半分は土へ）。`,
-  raizel: `電力${P.dig.t3.charge}以上にたまった壁（電気の鉱脈）から生まれる、${MN('golem')}の電力版（はじめは無い・とてもまれ）。<b>横にしか動かない</b>。横一列${PM.raizel.breath.range}マス先まで、ひよっこを全員つらぬく<b>雷翼ブレス</b>（魔法。サビは燃やさない）。<b>雷翼展開</b>：まわり${PM.raizel.aura.r}マスのサビの攻撃力が上がる。放っておくと少しずつ弱り、弱ると<b>卵を産んで倒れる</b>。強化LVは${MN('golem')}といっしょ。`,
+  raizel: `電力${P.dig.t3.charge}以上にたまった壁（電気の鉱脈）から生まれる、${MN('golem')}の電力版（はじめは無い・とてもまれ）。<b>横にしか動かない</b>。横一列${PM.raizel.breath.range}マス先まで、ひよっこを全員つらぬく<b>雷翼ブレス</b>（魔法。サビは燃やさない）。<b>雷翼展開</b>：まわり${PM.raizel.aura.r}マスのサビの攻撃力が上がる。放っておくと少しずつ弱り、弱ると<b>卵を産んで倒れる</b>。`,
 };
 const CLASS_HINT = {
   warrior: '剣士 → HP・攻撃が高く「回転斬り」で群れをなぎ払う。魔防が低いのでサビ電灯の雷が効く。数とサビ犬の巣で。',
@@ -1911,6 +1911,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.14.6', date: '2026-12-06', items: [ 'ライゼル・ラストを強化画面で強化できるようにした（ゴーレムとは別のLV）' ] },
   { ver: '2.14.5', date: '2026-12-06', items: [ 'ホーム画面に追加したときの名前を「マイスターの塔3」に、アイコンをひよこの絵に' ] },
   { ver: '2.14.3', date: '2026-12-06', items: [ '鉱脈の見た目を3つに：オレンジの結晶＝サビ犬、青い結晶＝サビゴーレム、雷の岩＝ライゼル・ラスト', 'ライゼル・ラストの卵の絵を追加' ] },
   { ver: '2.14.2', date: '2026-12-06', items: [ '食物連鎖の図：上位種のライゼル・ラストをいちばん下に' ] },
@@ -2187,7 +2188,7 @@ function boot() {
   else if (DBG === 'opening') talk(STORY.opening);
   requestAnimationFrame(frame);
   // テスト用フック
-  window.__horisugi = { get game() { return g; }, startStage, show, get speed() { return speed; }, set speed(v) { speed = v; },
+  window.__horisugi = { openUpgrade: (o) => openUpgrade(o), get game() { return g; }, startStage, show, get speed() { return speed; }, set speed(v) { speed = v; },
     get tut() { return tut ? { step: tut.step, target: rend.tutCell } : null; },
     // セル中心の画面座標（テスト用）
     // [ls] 拡大・スクロールしているので、そのマスが画面の外なら見える所までスクロールしてから座標を返す
