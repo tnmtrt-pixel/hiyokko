@@ -337,7 +337,7 @@ function buildSelect() {
   else if (selMode === 'training') soon('トレーニング', 'サビたちの育て方を練習するモード（じゅんび中）', 'mode_training');
   else {
     const sx = P.challenges.find(c => c.secret);
-    if (sx && save.secretX) { mk(sx.id, '隠しステージ', sx.name, save.stars[sx.id] || 0, stageUnits(sx), sx.desc); list.lastChild.classList.add('secret'); if (crackJustOpened) { list.lastChild.classList.add('appear'); crackJustOpened = false; } }
+    if (sx && save.secretX) { mk(sx.id, '隠しステージ', sx.name, save.stars[sx.id] || 0, stageUnits(sx), sx.desc); list.lastChild.classList.add('secret'); secretHold(list.lastChild); if (crackJustOpened) { list.lastChild.classList.add('appear'); crackJustOpened = false; } }
     for (const cd of P.challenges) if (!cd.secret) mk(cd.id, `チャレンジ ${cd.id.slice(1)}`, cd.name, save.stars[cd.id] || 0, stageUnits(cd), cd.desc);
     mk('endless', 'チャレンジ 10', '無限の試練', 0, P.endless.bossOrder.slice(0, 3), save.endlessBestWave ? `ベスト ウェーブ ${save.endlessBestWave}` : 'どこまで耐えられる？');
   }
@@ -370,6 +370,16 @@ function crackDraw() {
     x.strokeStyle = pass ? 'rgba(235,245,255,.9)' : 'rgba(0,0,0,.55)'; x.lineWidth = pass ? w : w + 2;
     x.beginPath(); x.moveTo(a, b); x.lineTo(c2, d); x.stroke();
   }
+}
+// [v2.13.1] 隠しステージのカードを長押し → ひびの中にもどす（もう一度10回タップで出せる）
+function secretHold(el) {
+  let tm = 0, held = false;
+  const stop = () => { clearTimeout(tm); el.classList.remove('holding'); };
+  el.addEventListener('pointerdown', () => { held = false; el.classList.add('holding'); tm = setTimeout(() => { held = true; el.classList.remove('holding'); SFX.tap();
+    askConfirmT('隠しステージを<b>ひびの中にもどす？</b><br><small>あそぶ画面の何もない所を10回タップすると、また出てくるよ</small>', 'もどす', () => { save.secretX = false; persist(); buildSelect(); toast('ひびの中に もどった……', 1600); }); }, 700); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => el.addEventListener(t, stop));
+  el.addEventListener('click', (e) => { if (held) { e.stopImmediatePropagation(); held = false; } }, true);
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 function crackReset() { crackN = 0; crackSegs = []; const cv = $('crackCv'); if (cv) { cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); cv.classList.remove('fall'); } }
 function crackTap(e) {
@@ -1878,6 +1888,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.13.1', date: '2026-12-06', items: [ 'ひみつのカードを長押しすると、もとにもどせるようにした' ] },
   { ver: '2.13', date: '2026-12-06', items: [ '<b>ひみつ</b>：あそぶ画面の何もない所を10回タップすると……？' ] },
   { ver: '2.12.1', date: '2026-12-06', items: [ '図鑑のひよっこのステータスを、ストーリーに出るときの数値に', '回復役の「詠唱して復活」を図鑑に追加', 'サビが時間で少しずつ弱ることを図鑑に追加', '図鑑のつぼみ・花の絵を新しい絵に' ] },
   { ver: '2.12', date: '2026-12-06', items: [ 'ストーリーのステージ2〜8で、準備時間を約2/3に短くした', 'ステージ2〜8に<b>あとから来る2組目</b>を追加（1組目が来てから40〜60秒後）' ] },

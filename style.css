@@ -797,3 +797,5 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 .card.secret .num { color: #ff9ae6; }
 .card.secret.appear { animation: secretin .9s cubic-bezier(.2,1.4,.4,1); }
 @keyframes secretin { 0% { transform: scale(.3) rotate(-8deg); opacity: 0; filter: brightness(3); } 60% { opacity: 1; } 100% { transform: none; filter: none; } }
+.card.secret { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.card.secret.holding { transition: transform .7s ease-in, filter .7s ease-in; transform: scale(.96); filter: brightness(.7) saturate(.6); }
