@@ -1,6 +1,6 @@
 {
   "name": "マイスターの塔3 ひよっこのくせになまいきだ",
-  "short_name": "ひよこ",
+  "short_name": "マイスターの塔3",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
