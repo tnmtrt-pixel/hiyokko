@@ -1645,7 +1645,7 @@ function buildHowto() {
   {
     const d = document.createElement('div'); d.className = 'slide';
     d.innerHTML = '<h3>② 食べて育つ（食物連鎖）</h3>';
-    const c = document.createElement('canvas'); c.className = 'chain'; c.width = 680; c.height = 640; d.appendChild(c);
+    const c = document.createElement('canvas'); c.className = 'chain'; c.width = 680; c.height = 860; d.appendChild(c);
     const x = c.getContext('2d');
     const node = (k, cx, cy) => { x.fillStyle = 'rgba(255,255,255,.08)'; x.beginPath(); x.arc(cx, cy, 50, 0, Math.PI * 2); x.fill(); R.drawMonster(x, k, cx, cy, 80, { kind: k, body: { iron: 5, charge: 5 }, dir: 1, id: 2, state: 'normal' }, 300); x.fillStyle = '#fff'; x.font = '800 24px sans-serif'; x.textAlign = 'center'; x.fillText(P.monsters[k].name, cx, cy + 78); };
     const arrow = (x1, y1, x2, y2, col) => { x.strokeStyle = col; x.fillStyle = col; x.lineWidth = 5; x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2); x.stroke(); const a = Math.atan2(y2 - y1, x2 - x1); x.beginPath(); x.moveTo(x2, y2); x.lineTo(x2 - 18 * Math.cos(a - .5), y2 - 18 * Math.sin(a - .5)); x.lineTo(x2 - 18 * Math.cos(a + .5), y2 - 18 * Math.sin(a + .5)); x.closePath(); x.fill(); };
@@ -1665,7 +1665,7 @@ function buildHowto() {
     arrow(170, 444, 170, 504, '#ffe08a'); label('食べられる', 154, 482, '#ffe08a', 'right');
     arrow(236, 380, 446, 380, '#ffe08a'); label('電灯も食べる', 341, 368, '#ffe08a', 'center');
     arrow(232, 556, 452, 556, '#ff9a7a'); arrow(510, 444, 510, 504, '#ff9a7a');
-    label('ゴーレムのごはん', 341, 544, '#ff9a7a', 'center'); label('食べられる', 526, 482, '#ff9a7a');
+    label('ライゼルのごはん', 341, 544, '#ff9a7a', 'center'); label('食べられる', 526, 482, '#ff9a7a');
     x.setLineDash([8, 6]); arrow(214, 512, 214, 420, '#7dff9a'); x.setLineDash([]);
     label('卵を食べる', 226, 470, '#7dff9a');
     label('幼虫→サナギ→成虫', 240, 330, '#c9d2de');
@@ -1676,9 +1676,16 @@ function buildHowto() {
     label('体力が多いと分裂', 444, 178, '#8fe6ff', 'right');
     label('電力で分裂', 446, 410, '#8fe6ff', 'right');
     label('2×3の巣で卵', 240, 604, '#ffb35a');
-    label('横にしか動かない', 444, 632, '#ff9a7a', 'right');
+    label('雷翼ブレス', 572, 610, '#ff9a7a');
+    // [v2.14.1] 切り札：サビゴーレム（とても濃い鉄の鉱脈から）。ライゼル・ラストと同じく、なんでも食べる
+    node('golem', 340, 770);
+    arrow(205, 625, 290, 720, '#ff9a7a'); arrow(475, 625, 390, 720, '#ff9a7a');
+    label('食べられる', 200, 690, '#ff9a7a', 'right'); label('食べられる', 480, 690, '#ff9a7a');
+    label('とても濃い鉄の', 280, 752, '#ffb35a', 'right'); label('鉱脈から生まれる', 280, 776, '#ffb35a', 'right');
+    label('横にしか動かない', 280, 806, '#ff9a7a', 'right');
+    label('なんでも食べる', 400, 776, '#ff9a7a');
     d.insertAdjacentHTML('beforeend', `<div class="goalbox"><b>ふえ方</b>：${MN('sabigoro')}は1歩ごとに少し弱り、弱ると<b>つぼみ</b>→養分${PM.sabigoro.moss.bud.flowerAt}で<b>花</b>→枯れると養分1につき1匹（最大${PM.sabigoro.moss.flower.spawnMax}匹）生む。${MN('nejimushi')}は一本道で<b>サナギ</b>になり、<b>成虫が幼虫を産む</b>。${MN('tokage')}は<b>2×3以上の空間</b>に巣を作って20秒かけて卵を産む。${MN('hibana')}は<b>体力が多いと分裂</b>。${MN('lamp')}は<b>電力がたまると分裂</b>。${MN('golem')}は弱ると<b>卵を産んで倒れる</b>（数は増えない）。</div>`);
-    d.insertAdjacentHTML('beforeend', `<div class="goalbox"><b>食べる・食べられる</b>：${MN('nejimushi')}は${MN('sabigoro')}とつぼみ・卵・フェロモンを食べる（<b>成虫は花も</b>）。${MN('tokage')}は${MN('nejimushi')}を食べる。${MN('lamp')}は${MN('hibana')}と${MN('nejimushi')}を食べる。${MN('golem')}は<b>なんでも食べる</b>（花と同じゴーレムはのぞく）。${MN('sabigoro')}の花は胞子で${MN('nejimushi')}をしびれさせる。</div>`);
+    d.insertAdjacentHTML('beforeend', `<div class="goalbox"><b>食べる・食べられる</b>：${MN('nejimushi')}は${MN('sabigoro')}とつぼみ・卵・フェロモンを食べる（<b>成虫は花も</b>）。${MN('tokage')}は${MN('nejimushi')}を食べる。${MN('lamp')}は${MN('hibana')}と${MN('nejimushi')}を食べる。${MN('golem')}と${MN('raizel')}は<b>なんでも食べる</b>（花と同じ種族はのぞく）。${MN('sabigoro')}の花は胞子で${MN('nejimushi')}をしびれさせる。</div>`);
     d.insertAdjacentHTML('beforeend', '<p>サビやひよっこが倒れると、体の養分を<b>まわり7×7マスの壁</b>に1マス1ずつ返す（近い所から）。<b>その壁を壊すと、また生まれる！</b>（循環）　鉄分は壁が足りないと配りきれずに消え、電力は通路に落ちた分が消える。広間の作りすぎに注意。</p>');
     pages.push(d);
   }
@@ -1903,6 +1910,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.14.1', date: '2026-12-06', items: [ '遊び方の食物連鎖の図にサビゴーレムをもどした' ] },
   { ver: '2.14', date: '2026-12-06', items: [ '新しいサビ「<b>ライゼル・ラスト</b>」（錆翼竜）：電気の鉱脈（電力20以上）から生まれる、ゴーレムの電力版。雷翼ブレス・まわりのサビを強くする', 'サビゴーレムは、とても濃い鉄の鉱脈（鉄分24以上）から生まれるようにした', 'サビゴーレムの火炎が出ていなかったのを直した' ] },
   { ver: '2.13.3', date: '2026-12-06', items: [ 'ひみつの演出の絵を新しくした' ] },
   { ver: '2.13.2', date: '2026-12-06', items: [ 'ひみつのカードが出る場所を「ストーリー」のタブに' ] },
