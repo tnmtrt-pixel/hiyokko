@@ -113,16 +113,16 @@ const MN = (k) => P.monsters[k].name;
 const PM = P.monsters;
 const KIND_TX = {
   sabigoro: `壁を壊すとすぐ生まれる。まわりの壁から鉄分を吸い、歩いた先の壁に吐き出して<b>鉄分を運ぶ</b>（吸う・吐くを交互に）。1歩ごとに少し弱り、弱ると<b>つぼみ</b>→養分${PM.sabigoro.moss.bud.flowerAt}で<b>花</b>（胞子でしびれさせる）→枯れると吸った養分1につき1匹（最大${PM.sabigoro.moss.flower.spawnMax}匹）生む。${MN('nejimushi')}のごはん。`,
-  nejimushi: `${MN('sabigoro')}（つぼみも。<b>成虫は花も</b>食べる）と${MN('tokage')}・${MN('golem')}の卵、${MN('lamp')}のフェロモンを食べる。鉄分が${PM.nejimushi.bug.pupaBody}以上たまり体力があると、<b>一本道</b>で<b>サナギ→成虫</b>（大きく強い・魔法に強い）。成虫は<b>幼虫を産む</b>（卵は食べない。おなかがすきすぎると幼虫を食べる）。ひよっこを倒すと体力全回復。物理。`,
-  tokage: `鉄分17以上にたまった壁から生まれる（はじめは無い。サビが運んで・倒れてためる）。${MN('nejimushi')}を食べる。<b>2×3マス以上の空間</b>に巣を作り（鉄分${PM.tokage.lizard.nestCost}）、鉄分${PM.tokage.lizard.layCost}と体力があれば巣で<b>${Math.round(PM.tokage.lizard.layTicks / 10)}秒かけて</b>卵を産む（宝箱のある所では産まない）。ひよっこを見つけると<b>足が速くなる</b>。物理・強い。`,
-  hibana: `電力版の${MN('sabigoro')}。壁の電力を吸う・吐くを交互にくり返し、吸うと体力回復。体力が${PM.hibana.element.splitHp}以上になると<b>分裂</b>。攻撃（魔法）でひよっこの<b>MPを減らし</b>、まわりの壁に電力をためる。${MN('lamp')}のごはん。`,
-  lamp: `<b>まっすぐ${PM.lamp.range}マス先</b>のひよっこを見つけて雷（魔法）。体は弱い。角では必ず曲がる。${MN('hibana')}・${MN('nejimushi')}を食べる。電力が${PM.lamp.split.at}たまると<b>分裂</b>。鉄分${PM.lamp.pheromone.cost}で床に<b>ちらつき光</b>を置き、上を通ったひよっこを数秒止める（サビが通ると光が強くなる）。`,
+  nejimushi: `${MN('sabigoro')}（つぼみも。<b>成虫は花も</b>食べる）と${MN('tokage')}・${MN('golem')}の卵、${MN('lamp')}のフェロモンを食べる。鉄分が${PM.nejimushi.bug.pupaBody}以上たまり体力があると、<b>一本道</b>で<b>サナギ→成虫</b>（大きく強い・魔法に強い）。成虫は<b>幼虫を産む</b>（卵は食べない。おなかがすきすぎると幼虫を食べる）。ひよっこを倒すと体力全回復。何もしないと<b>少しずつ弱る</b>（食べると回復）。物理。`,
+  tokage: `鉄分17以上にたまった壁から生まれる（はじめは無い。サビが運んで・倒れてためる）。${MN('nejimushi')}を食べる。<b>2×3マス以上の空間</b>に巣を作り（鉄分${PM.tokage.lizard.nestCost}）、鉄分${PM.tokage.lizard.layCost}と体力があれば巣で<b>${Math.round(PM.tokage.lizard.layTicks / 10)}秒かけて</b>卵を産む（宝箱のある所では産まない）。ひよっこを見つけると<b>足が速くなる</b>。何もしないと<b>少しずつ弱る</b>（食べると回復・産卵中は弱らない）。物理・強い。`,
+  hibana: `電力版の${MN('sabigoro')}。壁の電力を吸う・吐くを交互にくり返し、吸うと体力回復。体力が${PM.hibana.element.splitHp}以上になると<b>分裂</b>。攻撃（魔法）でひよっこの<b>MPを減らし</b>、まわりの壁に電力をためる。時間がたつと<b>少しずつ弱る</b>。${MN('lamp')}のごはん。`,
+  lamp: `<b>まっすぐ${PM.lamp.range}マス先</b>のひよっこを見つけて雷（魔法）。体は弱い。角では必ず曲がる。${MN('hibana')}・${MN('nejimushi')}を食べる。電力が${PM.lamp.split.at}たまると<b>分裂</b>。鉄分${PM.lamp.pheromone.cost}で床に<b>ちらつき光</b>を置き、上を通ったひよっこを数秒止める（サビが通ると光が強くなる）。何もしないと<b>少しずつ弱る</b>（食べると回復）。`,
   golem: `電力17以上にたまった壁から生まれる切り札（はじめは無い）。<b>横にしか動かず、横にしか攻撃しない</b>（上下から来られると弱い→横長の一本道がおすすめ）。となりにかみつき（物理）、横一列の2マス以上先へ<b>火炎</b>（魔法。目の前のサビも燃やす）。なんでも食べる。放っておくと少しずつ弱り、弱ると<b>卵を産んで倒れる</b>（養分の半分は土へ）。`,
 };
 const CLASS_HINT = {
   warrior: '剣士 → HP・攻撃が高く「回転斬り」で群れをなぎ払う。魔防が低いのでサビ電灯の雷が効く。数とサビ犬の巣で。',
   mage: '魔法使い → 魔法（MPを使う）で群れを一掃、「貫通の雷」も。MPが切れると弱い。火花小鬼でMPを減らそう。',
-  priest: '僧侶 → MPを使って仲間を回復する。火花小鬼でMPを減らせば回復できない。列の後ろもねらおう。',
+  priest: '僧侶 → MPを使って仲間を回復する。あきらめて帰らず、仲間が倒れると、まわりにサビがいない所で<b>詠唱して復活</b>させる（攻撃すると止まる）。火花小鬼でMPを減らそう。',
   scout: '斥候 → 足が速く「気配さがし」で宝箱の方向がわかる。体は弱いので数で囲もう。',
   tank: '重装 → 物防が最高で、小物の物理はほぼ効かない。魔防は最低。サビ電灯・火花小鬼の魔法で！',
   boss: 'ボス → 足止めしても少しずつ押し進んでくる。雷やドローンはMPを使うので、火花小鬼も効く。担当のスキルで一気に！',
@@ -1802,6 +1802,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.12.1', date: '2026-12-06', items: [ '図鑑のひよっこのステータスを、ストーリーに出るときの数値に', '回復役の「詠唱して復活」を図鑑に追加', 'サビが時間で少しずつ弱ることを図鑑に追加', '図鑑のつぼみ・花の絵を新しい絵に' ] },
   { ver: '2.12', date: '2026-12-06', items: [ 'ストーリーのステージ2〜8で、準備時間を約2/3に短くした', 'ステージ2〜8に<b>あとから来る2組目</b>を追加（1組目が来てから40〜60秒後）' ] },
   { ver: '2.11.5', date: '2026-12-06', items: [ 'タイトルのイラストを新しくした', '全ステージ★3でタイトルにソウルが出る古い演出をなくした' ] },
   { ver: '2.11.4', date: '2026-12-05', items: [ 'ひよっこが来ないチャレンジで、時間切れのときに宝箱の確認が出て画面が止まる不具合を直した（時間切れは負けになる）' ] },
@@ -1950,8 +1951,8 @@ function openRecords() {
 // 図鑑
 const MON_BOOK = ['sabigoro', 'nejimushi', 'tokage', 'hibana', 'lamp', 'golem', 'bud', 'flower', 'egg', 'pupa'];
 const MON_EXTRA = {
-  bud: { name: 'サビのつぼみ', icon: () => R.ui2URL('sprout_iron'), tx: `${MN('sabigoro')}は鉄分${PM.sabigoro.moss.budAt.bodyMin}以上で体力${PM.sabigoro.moss.budAt.hpMax}以下に弱ると<b>つぼみ</b>になる。動かず、まわり2マスの壁から鉄分を吸い、${PM.sabigoro.moss.bud.flowerAt}たまると花に。吸えないと枯れる。${MN('nejimushi')}に食べられる。` },
-  flower: { name: 'サビの花', icon: () => R.ui2URL('sprout_iron'), tx: `<b>胞子</b>で${MN('nejimushi')}（優先）とひよっこをしびれさせる。まわり3マスから鉄分を吸い、枯れると吸った養分1につき1匹（最大${PM.sabigoro.moss.flower.spawnMax}匹）の${MN('sabigoro')}を生む。${MN('nejimushi')}の成虫に食べられる。` },
+  bud: { name: 'サビのつぼみ', icon: () => 'img/eco/bud_s.webp', tx: `${MN('sabigoro')}は鉄分${PM.sabigoro.moss.budAt.bodyMin}以上で体力${PM.sabigoro.moss.budAt.hpMax}以下に弱ると<b>つぼみ</b>になる。動かず、まわり2マスの壁から鉄分を吸い、${PM.sabigoro.moss.bud.flowerAt}たまると花に。吸えないと枯れる。${MN('nejimushi')}に食べられる。` },
+  flower: { name: 'サビの花', icon: () => 'img/eco/flower.webp', tx: `<b>胞子</b>で${MN('nejimushi')}（優先）とひよっこをしびれさせる。まわり3マスから鉄分を吸い、枯れると吸った養分1につき1匹（最大${PM.sabigoro.moss.flower.spawnMax}匹）の${MN('sabigoro')}を生む。${MN('nejimushi')}の成虫に食べられる。` },
   egg: { name: 'サビの卵', icon: () => R.uiIconURL('egg_iron'), tx: `おなかいっぱいのサビが産む。しばらくすると生まれる。${MN('tokage')}は巣の中、${MN('golem')}は弱ると大きな卵を産む。${MN('nejimushi')}は${MN('tokage')}の卵を食べる。` },
   pupa: { name: 'サナギ', icon: () => R.uiIconURL('pupa'), tx: `${MN('nejimushi')}の幼虫が${PM.nejimushi.evolve.eatenTotal}匹食べるとサナギになり、やがて成虫（大きく強い）になる。` },
 };
@@ -1990,13 +1991,17 @@ function bookDetail(t, id) {
   if (!known) html = `<div class="bdh"><span class="bpic unk" style="background-image:url(${t === 'foe' ? foePic(id) : ''})"></span><div><b class="bnm">？？？</b><br><small>${t === 'foe' ? 'まだ出会っていない。塔に来たら登録されるよ。' : 'まだ生まれていない。' + (HOW_TX[id] ? `ヒント：<b>${HOW_TX[id]}</b>を壊すと…？` : '')}</small></div></div>`;
   else if (t === 'foe') {
     const ch = P.chars[id], cl = P.classes[ch.cls], S = C.intruderStats(P, id, 1), b = S.base, f = book.foes[id] || { met: 0, ko: 0 };
+    let stNote = '<p><small>ステータスはLV1のとき。</small></p>';   // [v2.12.1] ストーリーに出るキャラは、はじめて出るステージの数値を見せる
+    for (const sd of P.stages) { const o = sd.waves.flatMap(w => w.units).find(u => u.id === id); if (!o) continue;
+      ['hp', 'mp', 'atk', 'pdef', 'mdef'].forEach(k => { if (o[k] != null) S[k] = o[k]; }); if (o.lv) S.lv = o.lv;
+      stNote = `<p><small>ステータスはストーリー ステージ${sd.id}（Lv${o.lv || sd.lv}）のとき。</small></p>`; break; }
     const ci = R.uiIconURL('cls_' + ch.cls), wk = R.walkImg(id, 'down') ? `img/walk/${id}_down.webp` : null;
     const tr = Object.keys(ch.traits || {}).map(k => TRAIT_TX[k] || k).join('、');
     html = `<div class="bdh"><span class="bpic" style="background-image:url(${foePic(id)});border-color:${ch.cls === 'boss' ? '#e02020' : cl.color}"></span>${wk ? `<span class="bwalk" style="background-image:url(${wk})"></span>` : ''}` +
       `<div><b class="bnm">${ch.name}</b><br>${ci ? `<span class="uic clsic" style="background-image:url(${ci})"></span>` : ''}<b style="color:${ch.cls === 'boss' ? '#ff6a6a' : cl.color}">【${cl.label}】</b>${S.isBoss ? ` <span class="lvb">Lv${S.lv}</span>` : ''}</div></div>` +
       `<div class="bst"><span>HP<b>${S.hp}</b></span><span>MP<b>${S.mp}</b></span><span>攻撃<b>${f1(S.atk)}</b></span><span>物防<b>${S.pdef}</b></span><span>魔防<b>${S.mdef}</b></span><span>はやさ<b>${S.spd}</b></span></div>` +
-      (b.skill ? `<p>スキル：<b>${b.skill.name}</b>（MP${b.skill.mp}）${SKILL_TX[b.skill.id] || ''}</p>` : '') + (b.magic ? '<p>攻撃は<b>魔法</b>（MPを使う）</p>' : '') +
-      (tr ? `<p>特性：${tr}</p>` : '') + `<p class="bcnt">出会った回数 <b>${f.met}</b>　倒した回数 <b>${f.ko}</b></p>` + (!S.isBoss ? '<p><small>ステータスはLV1のとき。ステージが進むとLVが上がる。</small></p>' : '');
+      (b.skill ? `<p>スキル：<b>${b.skill.name}</b>（MP${b.skill.mp}）${SKILL_TX[b.skill.id] || ''}</p>` : '') + (b.magic ? '<p>攻撃は<b>魔法</b>（MPを使う）</p>' : '') + (b.revive ? `<p>あきらめて帰らない。仲間が倒れると、まわり${b.revive.safe}マスにサビがいない所で<b>詠唱して復活</b>させる（MP${b.revive.mp}・攻撃すると止まる）</p>` : '') +
+      (tr ? `<p>特性：${tr}</p>` : '') + `<p class="bcnt">出会った回数 <b>${f.met}</b>　倒した回数 <b>${f.ko}</b></p>` + stNote;
   } else if (MON_EXTRA[id]) {
     const pc = monPic(id);
     html = `<div class="bdh"><span class="bpic mon" ${pc.url ? `style="background-image:url(${pc.url})"` : ''}></span><div><b class="bnm">${MON_EXTRA[id].name}</b></div></div><p>${MON_EXTRA[id].tx}</p>`;
