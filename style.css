@@ -788,3 +788,12 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 .card.story .sdot.on { background: #c99a20; color: #2a1a00; }
 .card.story .sdot.now { outline: 2px solid #ffe08a; color: #fff; }
 #stageList .restart { grid-column: 1 / -1; justify-self: center; margin: 2px 0 10px; font-size: 12px; }
+
+/* [v2.13] 隠しステージ：ひび割れ演出 */
+#crackCv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30; }
+#select.crk { animation: shake .18s linear; }
+.crackflash { position: absolute; inset: 0; background: #fff; z-index: 31; pointer-events: none; animation: flashgo .7s ease-out forwards; }
+.card.secret { border-color: #ff5ad0; box-shadow: 0 0 0 2px rgba(255,90,208,.5), 0 0 18px rgba(255,90,208,.55); }
+.card.secret .num { color: #ff9ae6; }
+.card.secret.appear { animation: secretin .9s cubic-bezier(.2,1.4,.4,1); }
+@keyframes secretin { 0% { transform: scale(.3) rotate(-8deg); opacity: 0; filter: brightness(3); } 60% { opacity: 1; } 100% { transform: none; filter: none; } }

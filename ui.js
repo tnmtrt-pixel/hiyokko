@@ -272,7 +272,7 @@ function show(id) {
   for (const s of document.querySelectorAll('.screen')) s.classList.toggle('active', s.id === id);
   cur = id;
   if (id === 'title') { refreshTitle(); if (typeof persistBook === 'function') persistBook(); }
-  if (id === 'select') buildSelect();
+  if (id === 'select') { crackReset(); buildSelect(); }
 }
 function allStar3() { return P.stages.every(s => (save.stars[s.id] || 0) >= 3); }
 function refreshTitle() {
@@ -288,7 +288,7 @@ function unlocked(id) {
 }
 // M9: ボスを先頭に（カードではボスを大きく表示）
 function stageUnits(sd) { const u = []; for (const w of sd.waves) for (const x0 of w.units) { const x = x0.id || x0; if (!u.includes(x)) u.push(x); } return u.filter(c => P.chars[c].cls === 'boss').concat(u.filter(c => P.chars[c].cls !== 'boss')); }
-const CARD_BG = { 1: 'tower-meister', 2: 'tower-sougi', 3: 'tower-ex', 4: 'tower-judge', 5: 'tower-halloween', 6: 'tower-sougi', 7: 'tower-ex', 8: 'tower-inf', endless: 'mode_challenge' };
+const CARD_BG = { 1: 'tower-meister', 2: 'tower-sougi', 3: 'tower-ex', 4: 'tower-judge', 5: 'tower-halloween', 6: 'tower-sougi', 7: 'tower-ex', 8: 'tower-inf', endless: 'mode_challenge', cx: 'mode_ura' };
 
 // [v2.8] モード：表ストーリー／裏ストーリー／トレーニング／チャレンジ（無限の試練はチャレンジの1つ）
 let selMode = 'omote';
@@ -336,9 +336,84 @@ function buildSelect() {
   else if (selMode === 'ura') soon(storyCleared() ? '裏ストーリー' : '？？？', storyCleared() ? 'じゅんび中' : 'ストーリーをクリアすると…？', 'mode_ura');
   else if (selMode === 'training') soon('トレーニング', 'サビたちの育て方を練習するモード（じゅんび中）', 'mode_training');
   else {
-    for (const cd of P.challenges) mk(cd.id, `チャレンジ ${cd.id.slice(1)}`, cd.name, save.stars[cd.id] || 0, stageUnits(cd), cd.desc);
+    const sx = P.challenges.find(c => c.secret);
+    if (sx && save.secretX) { mk(sx.id, '隠しステージ', sx.name, save.stars[sx.id] || 0, stageUnits(sx), sx.desc); list.lastChild.classList.add('secret'); if (crackJustOpened) { list.lastChild.classList.add('appear'); crackJustOpened = false; } }
+    for (const cd of P.challenges) if (!cd.secret) mk(cd.id, `チャレンジ ${cd.id.slice(1)}`, cd.name, save.stars[cd.id] || 0, stageUnits(cd), cd.desc);
     mk('endless', 'チャレンジ 10', '無限の試練', 0, P.endless.bossOrder.slice(0, 3), save.endlessBestWave ? `ベスト ウェーブ ${save.endlessBestWave}` : 'どこまで耐えられる？');
   }
+}
+
+// ---------------------------------------------------------------- [v2.13] 隠しステージ：あそぶ画面の何もない所を10回タップ → ひび割れ → 割れて登場
+let crackN = 0, crackT = 0, crackSegs = [], crackJustOpened = false, crackAnim = 0;
+function crackCanvas() {
+  let cv = $('crackCv');
+  if (!cv) { cv = document.createElement('canvas'); cv.id = 'crackCv'; $('select').appendChild(cv); }
+  const r = $('select').getBoundingClientRect(), dpr = Math.min(3, window.devicePixelRatio || 1);
+  if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+  return { cv, x: cv.getContext('2d'), dpr, w: r.width, h: r.height, left: r.left, top: r.top };
+}
+// ひび1本：ギザギザに伸び、ときどき枝分かれ
+function crackGrow(x, y, ang, len, w, out) {
+  let px = x, py = y;
+  while (len > 0) {
+    const st = 8 + Math.random() * 14; ang += (Math.random() - .5) * .9;
+    const nx = px + Math.cos(ang) * st, ny = py + Math.sin(ang) * st;
+    out.push([px, py, nx, ny, w]); px = nx; py = ny; len -= st; w *= .93;
+    if (Math.random() < .14 && w > .6) crackGrow(px, py, ang + (Math.random() < .5 ? -1 : 1) * (.5 + Math.random() * .6), len * .5, w * .7, out);
+  }
+}
+function crackDraw() {
+  const c = crackCanvas(), x = c.x; x.setTransform(c.dpr, 0, 0, c.dpr, 0, 0); x.clearRect(0, 0, c.w, c.h);
+  if (crackN >= 6) { x.fillStyle = `rgba(0,0,0,${Math.min(.35, (crackN - 5) * .07)})`; x.fillRect(0, 0, c.w, c.h); }
+  x.lineCap = 'round';
+  for (const pass of [0, 1]) for (const [a, b, c2, d, w] of crackSegs) {
+    x.strokeStyle = pass ? 'rgba(235,245,255,.9)' : 'rgba(0,0,0,.55)'; x.lineWidth = pass ? w : w + 2;
+    x.beginPath(); x.moveTo(a, b); x.lineTo(c2, d); x.stroke();
+  }
+}
+function crackReset() { crackN = 0; crackSegs = []; const cv = $('crackCv'); if (cv) { cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); cv.classList.remove('fall'); } }
+function crackTap(e) {
+  if (save.secretX || crackAnim) return;
+  if (e.target.closest('button, .card, .mtab, .topbar')) return;
+  const now = performance.now();
+  if (now - crackT > 2500) crackReset();
+  crackT = now; crackN++;
+  const c = crackCanvas(), px = e.clientX - c.left, py = e.clientY - c.top;
+  if (crackN >= 3) {   // 3回目から見えはじめ、だんだん大きく
+    const n = 2 + Math.floor(crackN / 2), L = 30 + crackN * 22, w = .8 + crackN * .18;
+    for (let k = 0; k < n; k++) crackGrow(px, py, Math.random() * Math.PI * 2, L * (.6 + Math.random() * .6), w, crackSegs);
+    if (crackN >= 6) for (let k = 0; k < crackN - 4; k++) crackGrow(px, py, Math.random() * Math.PI * 2, Math.hypot(c.w, c.h) * (.35 + Math.random() * .35), w * 1.2, crackSegs);   // 後半は画面のはしまで走る
+    crackDraw();
+    const sel = $('select'); sel.classList.remove('crk'); void sel.offsetWidth; sel.classList.add('crk');
+    noise(0.05 + crackN * 0.008, 0.06 + crackN * 0.01); beep(1800 - crackN * 90, 0.04, 'square', 0.03, 900);
+  }
+  if (crackN >= 10) crackShatter(px, py);
+}
+function crackShatter(cx, cy) {
+  crackAnim = 1;
+  const c = crackCanvas(), x = c.x, shards = [];
+  for (let i = 0; i < 26; i++) {   // 画面のかけら（ガラスの三角）
+    const sx = Math.random() * c.w, sy = Math.random() * c.h, r = 20 + Math.random() * 46, a0 = Math.random() * 6.3;
+    const pts = [0, 1, 2].map(k => [Math.cos(a0 + k * 2.1 + Math.random() * .6) * r, Math.sin(a0 + k * 2.1 + Math.random() * .6) * r]);
+    const dx = sx - cx, dy = sy - cy, dl = Math.hypot(dx, dy) || 1;
+    shards.push({ x: sx, y: sy, vx: dx / dl * (2 + Math.random() * 4), vy: dy / dl * (2 + Math.random() * 3) - 3, rot: 0, vr: (Math.random() - .5) * .25, pts });
+  }
+  noise(0.5, 0.3); beep(220, 0.4, 'sawtooth', 0.08, 60); setTimeout(() => beep(1400, 0.25, 'triangle', 0.06, 2200), 250);
+  const fl = document.createElement('div'); fl.className = 'crackflash'; $('select').appendChild(fl); setTimeout(() => fl.remove(), 700);
+  const t0 = performance.now();
+  const step = (t) => {
+    const k = (t - t0) / 1000; x.setTransform(c.dpr, 0, 0, c.dpr, 0, 0); x.clearRect(0, 0, c.w, c.h);
+    for (const s of shards) {
+      s.x += s.vx; s.y += s.vy; s.vy += .45; s.rot += s.vr;
+      x.save(); x.translate(s.x, s.y); x.rotate(s.rot); x.globalAlpha = Math.max(0, 1 - k * .9);
+      x.beginPath(); x.moveTo(...s.pts[0]); x.lineTo(...s.pts[1]); x.lineTo(...s.pts[2]); x.closePath();
+      x.fillStyle = 'rgba(200,225,255,.28)'; x.fill(); x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 1.2; x.stroke(); x.restore();
+    }
+    if (k < 1.2) requestAnimationFrame(step);
+    else { x.clearRect(0, 0, c.w, c.h); crackSegs = []; crackN = 0; crackAnim = 0;
+      save.secretX = true; persist(); crackJustOpened = true; selMode = 'challenge'; buildSelect(); $('stageList').scrollTop = 0; toast('隠しステージが あらわれた！', 2200); }
+  };
+  requestAnimationFrame(step);
 }
 
 // ---------------------------------------------------------------- ゲーム
@@ -420,7 +495,7 @@ function startStage(id, opts) {
   $('btnView').classList.remove('on'); $('btnMove').classList.remove('on');
   hudCache = {}; lastDigTick = 0; nudgeToastAt = -1; nudgeCount = 0; $('hudPower').classList.remove('nudge');
   const sd = g.stageDef;
-  $('hudName').innerHTML = id === 'endless' ? `<b>∞</b>無限の試練` : String(id)[0] === 'c' ? `<b>C${id.slice(1)}</b>${sd.name}` : `<b>S${id}</b>${sd.name}`;
+  $('hudName').innerHTML = id === 'endless' ? `<b>∞</b>無限の試練` : id === 'cx' ? `<b>？</b>${sd.name}` : String(id)[0] === 'c' ? `<b>C${id.slice(1)}</b>${sd.name}` : `<b>S${id}</b>${sd.name}`;
   $('btnGo').style.visibility = sd.goal ? 'hidden' : '';   // [v2.10] 目標つきチャレンジは侵入なし
   $('mini').classList.toggle('small', innerHeight < 360);
   syncSkillBtn();
@@ -437,7 +512,7 @@ function startStage(id, opts) {
 function showIntro() {
   if (!g) return;
   const id = stageId, sd = g.stageDef, fid = founderOf(g), F = FOUNDER[fid], sk = P.founders[fid];
-  $('introName').textContent = id === 'endless' ? '無限の試練' : String(id)[0] === 'c' ? `チャレンジ${id.slice(1)}　${sd.name}` : `ステージ${id}　${sd.name}`;
+  $('introName').textContent = id === 'endless' ? '無限の試練' : id === 'cx' ? `隠しステージ　${sd.name}` : String(id)[0] === 'c' ? `チャレンジ${id.slice(1)}　${sd.name}` : `ステージ${id}　${sd.name}`;
   $('introPower').innerHTML = `ハンマー <b style="color:#ffe08a;font-size:20px">${g.digPower}</b>　${sd.goal ? '制限時間' : '準備'} ${C.prepOf(g) / 10}秒`;
   const cp = g.campaign;
   $('introGoal').innerHTML = `<div class="tanto">${faceHTML(fid)}<div><small>試練の担当</small><b style="color:${F.color}">${F.name}</b>　スキル「${sk.skill}」<br><small>${sk.desc}（1回だけ）</small></div></div>` +
@@ -1671,6 +1746,7 @@ function closeHowto() { if (howFrom === 'game') { show('game'); } else if (howFr
 // ---------------------------------------------------------------- イベント登録
 function bind() {
   $('btnPlay').addEventListener('click', () => { audio(); SFX.tap(); show('select'); });
+  $('select').addEventListener('pointerdown', crackTap);   // [v2.13] 隠しステージ
   $('btnHow').addEventListener('click', () => { SFX.tap(); openHowto('title'); });
   // [v2.1] ものがたり：オープニングの会話をもう一度
   $('btnStory').addEventListener('click', () => { SFX.tap(); talk(STORY.opening, null, { force: true }); });
@@ -1791,7 +1867,7 @@ function openPause() {
   if (!g) return; paused = true; syncSwitches();
   // M1: ポーズ画面にも目標を表示
   const sd = g.stageDef;
-  $('pGoal').innerHTML = `<b>${stageId === 'endless' ? '無限の試練' : String(stageId)[0] === 'c' ? `チャレンジ　${sd.name}` : `${campMode ? 'ストーリー ' : ''}ステージ${stageId}　${sd.name}`}</b><br>${GOALS[stageId] || sd.desc || ''}`;
+  $('pGoal').innerHTML = `<b>${stageId === 'endless' ? '無限の試練' : stageId === 'cx' ? `隠しステージ　${sd.name}` : String(stageId)[0] === 'c' ? `チャレンジ　${sd.name}` : `${campMode ? 'ストーリー ' : ''}ステージ${stageId}　${sd.name}`}</b><br>${GOALS[stageId] || sd.desc || ''}`;
   $('pSelect').textContent = campMode ? 'タイトルへ' : 'あそぶ画面へ';
   $('pRetry').textContent = 'やり直す'; $('pRetry').style.display = campMode ? 'none' : '';   // [v2.11.2] ストーリーは途中からやり直せない
   $('pause').classList.add('show');
@@ -1802,6 +1878,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.13', date: '2026-12-06', items: [ '<b>ひみつ</b>：あそぶ画面の何もない所を10回タップすると……？' ] },
   { ver: '2.12.1', date: '2026-12-06', items: [ '図鑑のひよっこのステータスを、ストーリーに出るときの数値に', '回復役の「詠唱して復活」を図鑑に追加', 'サビが時間で少しずつ弱ることを図鑑に追加', '図鑑のつぼみ・花の絵を新しい絵に' ] },
   { ver: '2.12', date: '2026-12-06', items: [ 'ストーリーのステージ2〜8で、準備時間を約2/3に短くした', 'ステージ2〜8に<b>あとから来る2組目</b>を追加（1組目が来てから40〜60秒後）' ] },
   { ver: '2.11.5', date: '2026-12-06', items: [ 'タイトルのイラストを新しくした', '全ステージ★3でタイトルにソウルが出る古い演出をなくした' ] },

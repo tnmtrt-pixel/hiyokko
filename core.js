@@ -379,6 +379,11 @@ const PARAMS = {
       waves:[ {at:0, units:[ {id:'wolf', lv:14, hp:180, mp:50, atk:70, pdef:34, mdef:0, title:'修行中のひよっこ', line:'スライム相手なら楽勝だ！'},
         {id:'dodo', lv:14, hp:132, mp:140, atk:60, pdef:29, mdef:20, title:'ふかふかの回復役', line:'回復はまかせて〜'},
         {id:'tsukiyo', lv:16, hp:150, mp:160, atk:72, pdef:30, mdef:14, title:'月の魔女', line:'ぷよぷよしてて かわいいわね。'} ]} ] },
+    // [v2.13] 隠しステージ：あそぶ画面の何もない所を10回タップすると、画面がひび割れて出てくる（secret）
+    { id:'cx', secret:true, lv:7, founder:'all', name:'ひびわれの向こう', desc:'ひびの向こうから、知らない獅子王がやってきた。宝箱を守りきろう。', prep:70, dig:110, parSec:270, veins:{iron:2, charge:2, mix:0}, rockRate:0.05,
+      waves:[ {at:0, units:[ {id:'lionex', lv:40, hp:900, mp:200, atk:180, pdef:60, mdef:40, title:'ひびの向こうの獅子王', line:'……この塔に、ひびを入れたのは おまえか。'} ]},
+      {at:45, units:[ {id:'guardian', lv:30, hp:380, mp:170, atk:120, pdef:80, mdef:10, title:'獅子王の盾', line:'王の道は、我が守る！'},
+        {id:'tsukiyo', lv:30, hp:300, mp:250, atk:130, pdef:60, mdef:40, title:'迷いこんだ魔女', line:'なにこれ、ひびの中に 塔がある！？'} ]} ] },
   ],
   endless: {
     id:'endless', founder:'kura', name:'無限の試練',
