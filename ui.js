@@ -272,7 +272,7 @@ function show(id) {
   for (const s of document.querySelectorAll('.screen')) s.classList.toggle('active', s.id === id);
   cur = id;
   if (id === 'title') { refreshTitle(); if (typeof persistBook === 'function') persistBook(); }
-  if (id === 'select') { crackReset(); buildSelect(); }
+  if (id === 'select') { crackReset(); crackLoad(); buildSelect(); }
 }
 function allStar3() { return P.stages.every(s => (save.stars[s.id] || 0) >= 3); }
 function refreshTitle() {
@@ -344,7 +344,14 @@ function buildSelect() {
 }
 
 // ---------------------------------------------------------------- [v2.13] 隠しステージ：あそぶ画面の何もない所を10回タップ → ひび割れ → 割れて登場
-let crackN = 0, crackT = 0, crackSegs = [], crackJustOpened = false, crackAnim = 0;
+let crackN = 0, crackT = 0, crackStamps = [], crackJustOpened = false, crackAnim = 0;
+// [v2.13.3] ひび・破片・ひびの向こうは画像（img/crack/）。読みこめていなければ線で描く
+const CRK = { img: {}, ok: false };
+function crackLoad() {
+  if (CRK.ok) return; CRK.ok = true;
+  ['crack1', 'crack2', 'crack3', 'beyond'].concat([...Array(12).keys()].map(i => 'shard' + i)).forEach(n => { const im = new Image(); im.src = 'img/crack/' + n + '.webp?v=' + VERSION; CRK.img[n] = im; });
+}
+const crkReady = (n) => { const im = CRK.img[n]; return im && im.complete && im.naturalWidth > 0 ? im : null; };
 function crackCanvas() {
   let cv = $('crackCv');
   if (!cv) { cv = document.createElement('canvas'); cv.id = 'crackCv'; $('select').appendChild(cv); }
@@ -352,23 +359,25 @@ function crackCanvas() {
   if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
   return { cv, x: cv.getContext('2d'), dpr, w: r.width, h: r.height, left: r.left, top: r.top };
 }
-// ひび1本：ギザギザに伸び、ときどき枝分かれ
-function crackGrow(x, y, ang, len, w, out) {
+// 線のひび（画像がないときの代わり）
+function crackLines(x, y, ang, len, w, out) {
   let px = x, py = y;
   while (len > 0) {
     const st = 8 + Math.random() * 14; ang += (Math.random() - .5) * .9;
     const nx = px + Math.cos(ang) * st, ny = py + Math.sin(ang) * st;
     out.push([px, py, nx, ny, w]); px = nx; py = ny; len -= st; w *= .93;
-    if (Math.random() < .14 && w > .6) crackGrow(px, py, ang + (Math.random() < .5 ? -1 : 1) * (.5 + Math.random() * .6), len * .5, w * .7, out);
+    if (Math.random() < .14 && w > .6) crackLines(px, py, ang + (Math.random() < .5 ? -1 : 1) * (.5 + Math.random() * .6), len * .5, w * .7, out);
   }
 }
 function crackDraw() {
   const c = crackCanvas(), x = c.x; x.setTransform(c.dpr, 0, 0, c.dpr, 0, 0); x.clearRect(0, 0, c.w, c.h);
   if (crackN >= 6) { x.fillStyle = `rgba(0,0,0,${Math.min(.35, (crackN - 5) * .07)})`; x.fillRect(0, 0, c.w, c.h); }
-  x.lineCap = 'round';
-  for (const pass of [0, 1]) for (const [a, b, c2, d, w] of crackSegs) {
-    x.strokeStyle = pass ? 'rgba(235,245,255,.9)' : 'rgba(0,0,0,.55)'; x.lineWidth = pass ? w : w + 2;
-    x.beginPath(); x.moveTo(a, b); x.lineTo(c2, d); x.stroke();
+  for (const st of crackStamps) {
+    const im = crkReady(st.n);
+    if (im) { x.save(); x.translate(st.x, st.y); x.rotate(st.rot); x.globalAlpha = st.a || 1; x.drawImage(im, -st.size / 2, -st.size / 2, st.size, st.size); x.restore(); continue; }
+    if (!st.segs) { st.segs = []; for (let k = 0; k < st.lines; k++) crackLines(st.x, st.y, Math.random() * 6.3, st.size * .45, 1 + st.lines * .15, st.segs); }
+    x.lineCap = 'round';
+    for (const pass of [0, 1]) for (const [a, b, c2, d, w] of st.segs) { x.strokeStyle = pass ? 'rgba(235,245,255,.9)' : 'rgba(0,0,0,.55)'; x.lineWidth = pass ? w : w + 2; x.beginPath(); x.moveTo(a, b); x.lineTo(c2, d); x.stroke(); }
   }
 }
 // [v2.13.1] 隠しステージのカードを長押し → ひびの中にもどす（もう一度10回タップで出せる）
@@ -381,18 +390,19 @@ function secretHold(el) {
   el.addEventListener('click', (e) => { if (held) { e.stopImmediatePropagation(); held = false; } }, true);
   el.addEventListener('contextmenu', (e) => e.preventDefault());
 }
-function crackReset() { crackN = 0; crackSegs = []; const cv = $('crackCv'); if (cv) { cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); cv.classList.remove('fall'); } }
+function crackReset() { crackN = 0; crackStamps = []; const cv = $('crackCv'); if (cv) cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }
 function crackTap(e) {
   if (save.secretX || crackAnim) return;
   if (e.target.closest('button, .card, .mtab, .topbar')) return;
+  crackLoad();
   const now = performance.now();
   if (now - crackT > 2500) crackReset();
   crackT = now; crackN++;
-  const c = crackCanvas(), px = e.clientX - c.left, py = e.clientY - c.top;
-  if (crackN >= 3) {   // 3回目から見えはじめ、だんだん大きく
-    const n = 2 + Math.floor(crackN / 2), L = 30 + crackN * 22, w = .8 + crackN * .18;
-    for (let k = 0; k < n; k++) crackGrow(px, py, Math.random() * Math.PI * 2, L * (.6 + Math.random() * .6), w, crackSegs);
-    if (crackN >= 6) for (let k = 0; k < crackN - 4; k++) crackGrow(px, py, Math.random() * Math.PI * 2, Math.hypot(c.w, c.h) * (.35 + Math.random() * .35), w * 1.2, crackSegs);   // 後半は画面のはしまで走る
+  const c = crackCanvas(), px = e.clientX - c.left, py = e.clientY - c.top, D = Math.hypot(c.w, c.h);
+  if (crackN >= 3) {   // 3〜5回目：小さいひび／6〜8回目：大きいひび／9回目：画面いっぱいのクモの巣
+    const n = crackN >= 9 ? 'crack3' : crackN >= 6 ? 'crack2' : 'crack1';
+    const size = crackN >= 9 ? D * 1.25 : crackN >= 6 ? 240 + (crackN - 6) * 60 : 150 + (crackN - 3) * 25;
+    crackStamps.push({ n, x: px, y: py, rot: Math.random() * Math.PI * 2, size, lines: 2 + crackN });
     crackDraw();
     const sel = $('select'); sel.classList.remove('crk'); void sel.offsetWidth; sel.classList.add('crk');
     noise(0.05 + crackN * 0.008, 0.06 + crackN * 0.01); beep(1800 - crackN * 90, 0.04, 'square', 0.03, 900);
@@ -402,25 +412,29 @@ function crackTap(e) {
 function crackShatter(cx, cy) {
   crackAnim = 1;
   const c = crackCanvas(), x = c.x, shards = [];
-  for (let i = 0; i < 26; i++) {   // 画面のかけら（ガラスの三角）
-    const sx = Math.random() * c.w, sy = Math.random() * c.h, r = 20 + Math.random() * 46, a0 = Math.random() * 6.3;
-    const pts = [0, 1, 2].map(k => [Math.cos(a0 + k * 2.1 + Math.random() * .6) * r, Math.sin(a0 + k * 2.1 + Math.random() * .6) * r]);
-    const dx = sx - cx, dy = sy - cy, dl = Math.hypot(dx, dy) || 1;
-    shards.push({ x: sx, y: sy, vx: dx / dl * (2 + Math.random() * 4), vy: dy / dl * (2 + Math.random() * 3) - 3, rot: 0, vr: (Math.random() - .5) * .25, pts });
+  for (let i = 0; i < 22; i++) {   // ガラスのかけらが、割れた所から飛び散る
+    const sx = Math.random() * c.w, sy = Math.random() * c.h, dx = sx - cx, dy = sy - cy, dl = Math.hypot(dx, dy) || 1;
+    shards.push({ n: 'shard' + (i % 12), x: sx, y: sy, sz: 40 + Math.random() * 70, vx: dx / dl * (2 + Math.random() * 4), vy: dy / dl * (2 + Math.random() * 3) - 3, rot: Math.random() * 6.3, vr: (Math.random() - .5) * .25 });
   }
   noise(0.5, 0.3); beep(220, 0.4, 'sawtooth', 0.08, 60); setTimeout(() => beep(1400, 0.25, 'triangle', 0.06, 2200), 250);
   const fl = document.createElement('div'); fl.className = 'crackflash'; $('select').appendChild(fl); setTimeout(() => fl.remove(), 700);
-  const t0 = performance.now();
+  const t0 = performance.now(), by = crkReady('beyond');
   const step = (t) => {
     const k = (t - t0) / 1000; x.setTransform(c.dpr, 0, 0, c.dpr, 0, 0); x.clearRect(0, 0, c.w, c.h);
+    if (by) {   // ひびの向こう：一瞬見えて消える
+      const a = k < .15 ? k / .15 : k < 1.1 ? 1 : Math.max(0, 1 - (k - 1.1) / .5), sc = Math.max(c.w / by.naturalWidth, c.h / by.naturalHeight) * (1.08 - k * .05);
+      x.globalAlpha = a; x.drawImage(by, (c.w - by.naturalWidth * sc) / 2, (c.h - by.naturalHeight * sc) / 2, by.naturalWidth * sc, by.naturalHeight * sc); x.globalAlpha = 1;
+    }
     for (const s of shards) {
       s.x += s.vx; s.y += s.vy; s.vy += .45; s.rot += s.vr;
-      x.save(); x.translate(s.x, s.y); x.rotate(s.rot); x.globalAlpha = Math.max(0, 1 - k * .9);
-      x.beginPath(); x.moveTo(...s.pts[0]); x.lineTo(...s.pts[1]); x.lineTo(...s.pts[2]); x.closePath();
-      x.fillStyle = 'rgba(200,225,255,.28)'; x.fill(); x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 1.2; x.stroke(); x.restore();
+      x.save(); x.translate(s.x, s.y); x.rotate(s.rot); x.globalAlpha = Math.max(0, 1 - k * .8);
+      const im = crkReady(s.n);
+      if (im) { const h = s.sz * im.naturalHeight / im.naturalWidth; x.drawImage(im, -s.sz / 2, -h / 2, s.sz, h); }
+      else { x.beginPath(); x.moveTo(-s.sz / 3, -s.sz / 4); x.lineTo(s.sz / 3, -s.sz / 5); x.lineTo(0, s.sz / 3); x.closePath(); x.fillStyle = 'rgba(200,225,255,.28)'; x.fill(); x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 1.2; x.stroke(); }
+      x.restore();
     }
-    if (k < 1.2) requestAnimationFrame(step);
-    else { x.clearRect(0, 0, c.w, c.h); crackSegs = []; crackN = 0; crackAnim = 0;
+    if (k < (by ? 1.6 : 1.2)) requestAnimationFrame(step);
+    else { x.clearRect(0, 0, c.w, c.h); crackStamps = []; crackN = 0; crackAnim = 0;
       save.secretX = true; persist(); crackJustOpened = true; selMode = 'omote'; buildSelect(); $('stageList').scrollTop = 0; toast('隠しステージが あらわれた！', 2200); }
   };
   requestAnimationFrame(step);
@@ -1888,6 +1902,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.13.3', date: '2026-12-06', items: [ 'ひみつの演出の絵を新しくした' ] },
   { ver: '2.13.2', date: '2026-12-06', items: [ 'ひみつのカードが出る場所を「ストーリー」のタブに' ] },
   { ver: '2.13.1', date: '2026-12-06', items: [ 'ひみつのカードを長押しすると、もとにもどせるようにした' ] },
   { ver: '2.13', date: '2026-12-06', items: [ '<b>ひみつ</b>：あそぶ画面の何もない所を10回タップすると……？' ] },
