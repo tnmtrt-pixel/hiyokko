@@ -332,12 +332,12 @@ function buildSelect() {
     if (camp) { const rb = document.createElement('button'); rb.className = 'btn ghost restart'; rb.textContent = 'ストーリーを最初からやりなおす';
       rb.addEventListener('click', () => { SFX.tap(); askConfirmT(`ストーリーを<b>最初から</b>遊ぶ？<br><small>いまのセーブ（ステージ${camp.snap.stage}）は消えるよ</small>`, '最初から', newCampaign); });
       list.appendChild(rb); }
+    const sx = P.challenges.find(c => c.secret);   // [v2.13.2] 隠しステージはストーリーのタブに出る
+    if (sx && save.secretX) { mk(sx.id, '隠しステージ', sx.name, save.stars[sx.id] || 0, stageUnits(sx), sx.desc); list.lastChild.classList.add('secret'); secretHold(list.lastChild); if (crackJustOpened) { list.lastChild.classList.add('appear'); crackJustOpened = false; } }
   }
   else if (selMode === 'ura') soon(storyCleared() ? '裏ストーリー' : '？？？', storyCleared() ? 'じゅんび中' : 'ストーリーをクリアすると…？', 'mode_ura');
   else if (selMode === 'training') soon('トレーニング', 'サビたちの育て方を練習するモード（じゅんび中）', 'mode_training');
   else {
-    const sx = P.challenges.find(c => c.secret);
-    if (sx && save.secretX) { mk(sx.id, '隠しステージ', sx.name, save.stars[sx.id] || 0, stageUnits(sx), sx.desc); list.lastChild.classList.add('secret'); secretHold(list.lastChild); if (crackJustOpened) { list.lastChild.classList.add('appear'); crackJustOpened = false; } }
     for (const cd of P.challenges) if (!cd.secret) mk(cd.id, `チャレンジ ${cd.id.slice(1)}`, cd.name, save.stars[cd.id] || 0, stageUnits(cd), cd.desc);
     mk('endless', 'チャレンジ 10', '無限の試練', 0, P.endless.bossOrder.slice(0, 3), save.endlessBestWave ? `ベスト ウェーブ ${save.endlessBestWave}` : 'どこまで耐えられる？');
   }
@@ -421,7 +421,7 @@ function crackShatter(cx, cy) {
     }
     if (k < 1.2) requestAnimationFrame(step);
     else { x.clearRect(0, 0, c.w, c.h); crackSegs = []; crackN = 0; crackAnim = 0;
-      save.secretX = true; persist(); crackJustOpened = true; selMode = 'challenge'; buildSelect(); $('stageList').scrollTop = 0; toast('隠しステージが あらわれた！', 2200); }
+      save.secretX = true; persist(); crackJustOpened = true; selMode = 'omote'; buildSelect(); $('stageList').scrollTop = 0; toast('隠しステージが あらわれた！', 2200); }
   };
   requestAnimationFrame(step);
 }
@@ -1888,6 +1888,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.13.2', date: '2026-12-06', items: [ 'ひみつのカードが出る場所を「ストーリー」のタブに' ] },
   { ver: '2.13.1', date: '2026-12-06', items: [ 'ひみつのカードを長押しすると、もとにもどせるようにした' ] },
   { ver: '2.13', date: '2026-12-06', items: [ '<b>ひみつ</b>：あそぶ画面の何もない所を10回タップすると……？' ] },
   { ver: '2.12.1', date: '2026-12-06', items: [ '図鑑のひよっこのステータスを、ストーリーに出るときの数値に', '回復役の「詠唱して復活」を図鑑に追加', 'サビが時間で少しずつ弱ることを図鑑に追加', '図鑑のつぼみ・花の絵を新しい絵に' ] },
