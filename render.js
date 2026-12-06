@@ -7,7 +7,7 @@ const TAU = Math.PI * 2;
 const SKY = 1;   // 地上行の上に足す夜空の行数（H3: マスを大きくするため 2→1）
 const EDGE_K = 0.16;   // 両端の岩盤列・最下段の岩盤行は、この割合（×マス）だけ見せる
 
-const KIND_COLOR = { sabigoro:'#d0782e', nejimushi:'#c9d2de', tokage:'#8fa0b4', hibana:'#ffe14a', lamp:'#5ad0ff', golem:'#ff8a30' };
+const KIND_COLOR = { sabigoro:'#d0782e', nejimushi:'#c9d2de', tokage:'#8fa0b4', hibana:'#ffe14a', lamp:'#5ad0ff', golem:'#ff8a30', raizel:'#ffd23a' };
 // [foe] サビの画像（マイスターの塔2の敵）。読めなかった種は図形で描く
 const FOE = {
   sabigoro:  { img: 'foe/slime',    size: 0.80, face: 1,  bob: 0.07 },   // サビスライム（T1：小さめ）
@@ -16,6 +16,7 @@ const FOE = {
   hibana:    { img: 'foe/sparkimp', size: 0.80, face: 1,  bob: 0.09 },   // 火花小鬼（T1）
   lamp:      { img: 'foe/lamp',     size: 0.98, face: 1,  bob: 0.03, hang: true },   // サビ電灯（T2）：天井からぶら下がって浮かぶ
   golem:     { img: 'foe/golem',    size: 1.40, face: 1,  bob: 0.04 },   // サビゴーレム（T3）
+  raizel:    { img: 'foe/raizel',   size: 1.55, face: 1,  bob: 0.05 },   // [v2.14] ライゼル・ラスト（ゴーレムの電力版）
 };
 const FOE_IDS = Object.keys(FOE).map(k => FOE[k].img);
 const FOE_CACHE = {};        // 'kind:px' -> 縮小ずみ canvas（毎フレーム160pxから縮めない）
@@ -227,7 +228,7 @@ function drawMonster(x, kind, cx, cy, s, m, t, mv) {
   m = m || { body: { iron: 4, charge: 4 }, dir: 1, id: 1, state: 'normal' };
   const id = m.id || 1;
   x.save(); x.translate(cx, cy);
-  if (m.state === 'egg') { if (kind === 'tokage') drawNest(x, s); if (kind === 'golem' && drawEco(x, 'golem_egg', 0, Math.sin(t * .004 + id) * s * .03, s * 1.05)) { x.restore(); return; } drawEgg(x, kind, s, t, id); x.restore(); return; }
+  if (m.state === 'egg') { if (kind === 'tokage') drawNest(x, s); if ((kind === 'golem' || kind === 'raizel') && drawEco(x, 'golem_egg', 0, Math.sin(t * .004 + id) * s * .03, s * 1.05)) { x.restore(); return; } drawEgg(x, kind, s, t, id); x.restore(); return; }
   if (m.state === 'pupa') { drawPupa(x, kind, s, t, m); x.restore(); return; }
   if (m.state === 'sprout') { drawSprout(x, kind, s, t, id); x.restore(); return; }
   // [v2.5] サビのつぼみ（芽の絵を少し大きく）／サビの花（さらに大きく、金色の光がゆれる）
@@ -452,7 +453,7 @@ function drawNest(x, s) {
 function drawEgg(x, kind, s, t, id) {
   const line = C.PARAMS.monsters[kind].line;
   x.rotate(Math.sin(t * 0.008 + id) * 0.15);
-  if (kind === 'golem' && ui2('egg_big')) { const w = s * .9; x.drawImage(ui2Sprite('egg_big', w * (window.devicePixelRatio || 1)), -w / 2, -w / 2, w, w); return; }   // [v2.5] サビゴーレムの卵
+  if ((kind === 'golem' || kind === 'raizel') && ui2('egg_big')) { const w = s * .9; x.drawImage(ui2Sprite('egg_big', w * (window.devicePixelRatio || 1)), -w / 2, -w / 2, w, w); return; }   // [v2.5] サビゴーレムの卵
   const sp = uiSprite(line === 'iron' ? 'egg_iron' : 'egg_charge', s * .72 * (window.devicePixelRatio || 1));   // [v2.3] 卵の画像
   if (sp) { const w = s * .72; x.drawImage(sp, -w / 2, -w / 2, w, w); return; }
   const r = s * 0.2;
@@ -693,7 +694,7 @@ function nameTag(x, cx, cy, s, text, bg, fg, round) {
 }
 // 鉱脈の宝石マーク
 const GEM_COL = { nejimushi: ['#ffcf7a', '#e07a1c', '#7a3a00'], lamp: ['#c8f4ff', '#2aa6dc', '#0a4a6a'] };
-GEM_COL.tokage = GEM_COL.nejimushi; GEM_COL.golem = GEM_COL.lamp;   // [v2.4] 鉱脈は3段目
+GEM_COL.tokage = GEM_COL.nejimushi; GEM_COL.golem = GEM_COL.nejimushi; GEM_COL.raizel = GEM_COL.lamp;   // [v2.4] 鉱脈は3段目
 function drawGem(x, cx, cy, r, kind) {
   const [hi, mid, dk] = GEM_COL[kind] || GEM_COL.nejimushi;
   x.save(); x.translate(cx, cy);
@@ -1598,7 +1599,7 @@ Renderer.prototype.ev = function (e, now) {
             sp('impact', .9, .68, { y: cy - s * .05, max: 260 });
           } else if (e.kind === 'tokage') sp('slash', 1.25, .94, { rot: R() < .5 ? 0 : Math.PI * .5, max: 260 });
           else if (e.kind === 'hibana') sp('drain', 1.1, .82, { max: 320 });
-          else sp('impact', e.kind === 'golem' ? 1.5 : 1.0, e.kind === 'golem' ? 1.12 : .75, { max: 280 });
+          else sp('impact', (e.kind === 'golem' || e.kind === 'raizel') ? 1.5 : 1.0, (e.kind === 'golem' || e.kind === 'raizel') ? 1.12 : .75, { max: 280 });
           break;
         }
         if (e.thorns || e.chain) { sp('impact', .7, .52, { max: 220 }); break; }
@@ -1695,6 +1696,12 @@ Renderer.prototype.ev = function (e, now) {
       if (fxImg('stun')) F.sprites.push({ name: 'stun', x: cx, y: cy, w: s * 1.2, h: s * .9, rot: 0, life: 0, max: 420 });
       for (let i = 0; i < 6; i++) F.parts.push({ x: cx, y: cy, vx: (R() - .5) * 2, vy: (R() - .5) * 2, life: 0, max: 450, size: 3, color: '#ffd65a', grav: 0 });
       break; }
+    case 'breath': {   // [v2.14] ライゼル・ラストの雷翼ブレス（横一列をつらぬく）
+      const [ax, ay] = P(e.x, e.y), [bx, by] = P(e.tx, e.ty), L = Math.hypot(bx - ax, by - ay) || s;
+      if (fxImg('bolt')) F.sprites.push({ name: 'bolt', x: (ax + bx) / 2, y: (ay + by) / 2, w: L + s * .8, h: s * 1.5, rot: Math.atan2(by - ay, bx - ax), life: 0, max: 450 });
+      F.beams.push({ x1: ax, y1: ay, x2: bx, y2: by, life: 0, max: 380, color: '#ffe14a' });
+      for (let i = 0; i < 10; i++) { const t = R(); F.parts.push({ x: ax + (bx - ax) * t, y: ay + (by - ay) * t, vx: (R() - .5) * 2, vy: (R() - .5) * 2, life: 0, max: 420, size: 4, color: R() < .5 ? '#fff6a0' : '#ffd23a', grav: 0 }); }
+      F.texts.push({ x: ax, y: ay - s * 1.0, text: '雷翼ブレス！', color: '#ffe14a', life: 0, max: 900, size: s * .4 }); break; }
     case 'fire': {   // [v2.5] サビゴーレムの火炎（横一列）
       const [ax, ay] = P(e.fx, e.fy), [bx, by] = P(e.x, e.y), n = Math.max(2, Math.round(Math.abs(bx - ax) / (s * .5)));
       for (let i = 1; i <= n; i++) { const t = i / n; F.parts.push({ x: ax + (bx - ax) * t, y: ay + (by - ay) * t, vx: (R() - .5), vy: -R(), life: 0, max: 380, size: 5, color: R() < .5 ? '#ff8a3a' : '#ffd24a', grav: 0 }); }

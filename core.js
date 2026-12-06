@@ -43,7 +43,8 @@ const PARAMS = {
     cost: { soil: 1, rock: 3 },
     t1: 1,           // [v3.0] 原作：1〜9 で1段目（サビスライム／火花小鬼）
     t2: 10,          // 10〜16 で2段目（ボルトワーム／サビ電灯）
-    t3: { iron: 17, charge: 17 },   // [v2.4] これ以上で3段目＝鉱脈（鉄の鉱脈→サビ犬、電気の鉱脈→サビゴーレム。電気はまれ）
+    t3: { iron: 17, charge: 20 },   // [v2.4] これ以上で3段目＝鉱脈。[v2.14] 鉄の鉱脈→サビ犬（t4以上はサビゴーレム）、電気の鉱脈（20以上）→ライゼル・ラスト
+    t4: { iron: 24 },               // [v2.14] 鉄がとても多い鉱脈（24以上）→サビゴーレム
     // [pr] 鉄と電力が両方多い土（混合鉱脈）は、多いほうの系統が生まれる（同じなら鉄の系統）。専用の いきもの は廃止
   },
   monsterCommon: {
@@ -92,7 +93,7 @@ const PARAMS = {
     nejimushi:{ name:'ボルトワーム', line:'iron', tier:2,
       hp:23,  atk:20, atkCd:10, range:1, moveTicks:5,  life:1600, cap:27, hpMax:64, timeDecay:true, eatHeal:6,   // [v2.7.11] 食べると少し回復（胞子・時間で弱ったままサナギになれないのを防ぐ）   // [v2.7] 上限64  [v2.7.2] 食べての回復はなし
       hunger:{ start:60, ticks:12, starveTicks:10 }, aggro:3,   // [v2.7.2] おなかがすく速さ 6→12（食べすぎ対策）
-      eats:{ sabigoro:60 }, eatsEgg:{ tokage:60, golem:60 }, eatsPhero:true,   // [v2.7] 幼虫はゴーレムの卵も食べる。フェロモンも食べる
+      eats:{ sabigoro:60 }, eatsEgg:{ tokage:60, golem:60, raizel:60 }, eatsPhero:true,   // [v2.7] 幼虫はゴーレムの卵も食べる。フェロモンも食べる
       adult:{ hp:37, hpMax:76, atk:26, pdef:3, mres:0.5, moveTicks:6, size:1.25 },   // [v2.5] 成虫は魔法に強い（魔法のダメージ×mres）
       evolve:{ to:'nejimushi', eatenTotal:0, ageAtLeast:0, pupaTicks:100, pupaHp:44 },
       // [v2.5] 原作のムシ類：養分（鉄分）が pupaBody 以上・体力が一定以上で、上下左右のうち2マスが壁の場所（一本道）でサナギに。
@@ -144,6 +145,16 @@ const PARAMS = {
       horiz:true, eatsAll:true, eats:{}, eatHeal:14, decayEvery:6,   // [v2.7.8] 13→6：寿命で倒れるのをやめ、自然に弱って卵を産む（原作）
       fire:{ range:4, atkMul:0.67, cd:30, burnMonsters:true },
       layEgg:{ hpBelow:0.3, eggTicks:120, eggHp:500, eggHpNatural:4, hurtBonus:true, boostPer:0.007, boostMax:1.6 } },
+    // [v2.14] ライゼル・ラスト（錆翼竜・ゴーレムの電力版）：電気の鉱脈（電力20以上）を壊すと生まれる（とてもまれ）。強化LV・個体数グラフはサビゴーレムといっしょ。
+    //   横にしか動かない。雷翼ブレス＝向いている横一列の breath.range マス先まで、ひよっこを全員つらぬく雷（魔法・サビは燃やさない）。
+    //   雷翼展開＝まわり aura.r マスのサビの攻撃力 ×aura.atkMul。放っておくと弱り、弱ると卵を産んで倒れる（ゴーレムと同じ）
+    raizel:   { name:'ライゼル・ラスト', line:'charge', tier:3, upgAs:'golem', popAs:'golem',
+      hp:480, atk:56, pdef:4, atkCd:20, range:1, moveTicks:11, life:3000, cap:7, hpMax:540,
+      hunger:{ start:100, ticks:20, starveTicks:15 }, aggro:0,
+      horiz:true, eatsAll:true, eats:{}, eatHeal:14, decayEvery:6,
+      breath:{ range:5, atkMul:0.8, cd:36 },
+      aura:{ r:3, atkMul:1.2 },
+      layEgg:{ hpBelow:0.3, eggTicks:120, eggHp:450, eggHpNatural:4, hurtBonus:true, boostPer:0.007, boostMax:1.6 } },
   },
   intruderCommon: {
     stamina: 6000, vision: 5,   // [v2.8.2] 1800（3分）→6000（10分）：ひよっこの帰宅が早すぎた
@@ -830,6 +841,7 @@ function rockCostOf(P, u) { const H = P.upgrade.ham.rock; return Math.max(H.min 
 function refreshUpg(g) {
   g.um = {};
   for (const k of KINDS) g.um[k] = monMul(g.P, g.upg, k);
+  for (const k in g.P.monsters) if (g.P.monsters[k].upgAs) g.um[k] = g.um[g.P.monsters[k].upgAs];   // [v2.14] ライゼル・ラストはゴーレムの強化LV
 }
 // [v2.4] 形（form：0＝ふつう・幼虫、1＝ボルトワームの成虫）と卵の強さ（boost：サビゴーレム）を入れた基本値
 function hpCapOf(d, m) { return (m.form && d.adult && d.adult.hpMax) || d.hpMax || m.maxHp; }
@@ -1130,7 +1142,7 @@ function kindFor(g, ir, ch) {
   const only = g.stageDef && g.stageDef.only;   // [v2.10] チャレンジ：生まれるサビの種類をしぼる（ない種類は、同じ系統の下の段に）
   if (!k || !only || only.includes(k)) return k;
   const L = g.P.lines[g.P.monsters[k].line];
-  for (let t = L.indexOf(k) - 1; t >= 0; t--) if (only.includes(L[t])) return L[t];
+  for (let t = (L.indexOf(k) < 0 ? L.length : L.indexOf(k)) - 1; t >= 0; t--) if (only.includes(L[t])) return L[t];
   return null;
 }
 // [v2.10] チャレンジの目標の進み具合 { now, n, done }
@@ -1146,7 +1158,7 @@ function goalProgress(g) {
 function previewVals(P, ir, ch) {
   const D = P.dig, line = ir >= ch ? 'iron' : 'charge', v = Math.max(ir, ch);
   const L = P.lines[line];
-  if (D.t3 && v >= D.t3[line]) return L[2];   // [v2.4] 鉱脈 → 3段目（サビ犬／サビゴーレム）
+  if (D.t3 && v >= D.t3[line]) return line === 'iron' ? (D.t4 && v >= D.t4.iron ? 'golem' : L[2]) : 'raizel';   // [v2.14] 鉄の鉱脈→サビ犬（とても多いとサビゴーレム）、電気の鉱脈→ライゼル・ラスト
   if (v >= D.t2) return L[1];
   if (v >= D.t1) return L[0];
   return null;
@@ -1279,10 +1291,16 @@ function monsterTargets(g, m, d) {
   return out;
 }
 
+function auraMul(g, m) {
+  let mul = 1;
+  for (const o of g.monsters) { const A = o.hp > 0 && o.state === 'normal' && g.P.monsters[o.kind].aura; if (A && o !== m && Math.abs(o.x - m.x) <= A.r && Math.abs(o.y - m.y) <= A.r) mul = Math.max(mul, A.atkMul); }
+  return mul;
+}
 function monsterAtkValue(g, m, d) {
   const r = g.P.monsterCommon.dmgRand;
   let a = monAtkBase(g.P, m) * g.um[m.kind].atk * (r[0] + g.rng() * (r[1] - r[0]));
   if (g.skillTicks > 0) { const sk = g.P.founders[g.skillKind]; if (sk && sk.monAtkMul) a *= sk.monAtkMul; }
+  if (g.auraN && !(d && d.aura)) a *= auraMul(g, m);   // [v2.14] ライゼル・ラストの雷翼展開
   return Math.round(a);
 }
 
@@ -1606,7 +1624,7 @@ function monsterUpdate(g, m) {
     m.decayT = 0; m.hp -= 1; m.lastDmgBy = 'natural'; layEggCheck(g, m); if (m.hp <= 0 || m.state !== 'normal') return; }
   if (d.fire) {
     if (m.fireT > 0) m.fireT--;
-    if (m.fireT <= 0) {
+    if (!(m.fireT > 0)) {   // [v2.14] fireT の初期化もれで火炎が一度も出ていなかったのを修正
       for (const sx of [1, -1]) {
         let hitIt = null; const line = [];
         for (let k = 1; k <= d.fire.range; k++) { const x = m.x + sx * k; if (!passI(g, x, m.y)) break; line.push(x); for (const it of g.intruders) if (alive(it) && it.x === x && it.y === m.y && k >= 2) { hitIt = it; break; } if (hitIt) break; }
@@ -1615,6 +1633,21 @@ function monsterUpdate(g, m) {
         hitIntruder(g, hitIt, monsterAtkValue(g, m, d) * d.fire.atkMul, m, { magic: true });
         if (d.fire.burnMonsters) for (const o of g.monsters) if (o !== m && o.hp > 0 && o.y === m.y && line.includes(o.x)) hitMonster(g, o, Math.round(monsterAtkValue(g, m, d) * .5), null, { magic: true });   // 目の前のサビも燃える
         ev(g, { type: 'fire', id: m.id, x: hitIt.x, y: hitIt.y, fx: m.x, fy: m.y });
+        break;
+      }
+    }
+  }
+  if (d.breath) {   // [v2.14] 雷翼ブレス：横一列 range マス先まで、ひよっこを全員つらぬく
+    if (m.fireT > 0) m.fireT--;
+    if (!(m.fireT > 0)) {
+      for (const sx of [m.dir === 3 ? -1 : 1, m.dir === 3 ? 1 : -1]) {
+        const hits = []; let end = m.x;
+        for (let k = 1; k <= d.breath.range; k++) { const x = m.x + sx * k; if (!passI(g, x, m.y)) break; end = x; for (const it of g.intruders) if (alive(it) && it.x === x && it.y === m.y) hits.push(it); }
+        if (!hits.length) continue;
+        m.fireT = d.breath.cd; m.dir = sx > 0 ? 1 : 3;
+        const a = monsterAtkValue(g, m, d) * d.breath.atkMul;
+        ev(g, { type: 'breath', id: m.id, x: m.x, y: m.y, tx: end, ty: m.y });
+        for (const it of hits) hitIntruder(g, it, a, m, { magic: true });
         break;
       }
     }
@@ -2617,7 +2650,7 @@ function processDeaths(g) {
 function recordPop(g) {
   const o = { t: g.tick };
   for (const k of KINDS) o[k] = 0;
-  for (const m of g.monsters) o[m.evolveTo || m.kind]++;
+  for (const m of g.monsters) { const kk = m.evolveTo || m.kind, pa = g.P.monsters[kk] && g.P.monsters[kk].popAs; o[pa || kk]++; }
   o.total = g.monsters.length;
   g.stats.popHistory.push(o);
 }
@@ -2628,6 +2661,7 @@ function step(g) {
   const P = g.P;
   // 1
   g.tick++;
+  g.auraN = 0; for (const m of g.monsters) if (m.hp > 0 && m.state === 'normal' && P.monsters[m.kind].aura) g.auraN++;   // [v2.14]
   if (g.stageDef && g.stageDef.goal && g.status === 'prep') {   // [v2.10] 目標つきチャレンジ：達成で勝ち、時間切れで負け
     const gp = goalProgress(g);
     if (gp.done) { g.status = 'won'; ev(g, { type: 'won' }); }

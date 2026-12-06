@@ -117,7 +117,8 @@ const KIND_TX = {
   tokage: `鉄分17以上にたまった壁から生まれる（はじめは無い。サビが運んで・倒れてためる）。${MN('nejimushi')}を食べる。<b>2×3マス以上の空間</b>に巣を作り（鉄分${PM.tokage.lizard.nestCost}）、鉄分${PM.tokage.lizard.layCost}と体力があれば巣で<b>${Math.round(PM.tokage.lizard.layTicks / 10)}秒かけて</b>卵を産む（宝箱のある所では産まない）。ひよっこを見つけると<b>足が速くなる</b>。何もしないと<b>少しずつ弱る</b>（食べると回復・産卵中は弱らない）。物理・強い。`,
   hibana: `電力版の${MN('sabigoro')}。壁の電力を吸う・吐くを交互にくり返し、吸うと体力回復。体力が${PM.hibana.element.splitHp}以上になると<b>分裂</b>。攻撃（魔法）でひよっこの<b>MPを減らし</b>、まわりの壁に電力をためる。時間がたつと<b>少しずつ弱る</b>。${MN('lamp')}のごはん。`,
   lamp: `<b>まっすぐ${PM.lamp.range}マス先</b>のひよっこを見つけて雷（魔法）。体は弱い。角では必ず曲がる。${MN('hibana')}・${MN('nejimushi')}を食べる。電力が${PM.lamp.split.at}たまると<b>分裂</b>。鉄分${PM.lamp.pheromone.cost}で床に<b>ちらつき光</b>を置き、上を通ったひよっこを数秒止める（サビが通ると光が強くなる）。何もしないと<b>少しずつ弱る</b>（食べると回復）。`,
-  golem: `電力17以上にたまった壁から生まれる切り札（はじめは無い）。<b>横にしか動かず、横にしか攻撃しない</b>（上下から来られると弱い→横長の一本道がおすすめ）。となりにかみつき（物理）、横一列の2マス以上先へ<b>火炎</b>（魔法。目の前のサビも燃やす）。なんでも食べる。放っておくと少しずつ弱り、弱ると<b>卵を産んで倒れる</b>（養分の半分は土へ）。`,
+  golem: `鉄分${P.dig.t4.iron}以上にたまった壁（とても濃い鉄の鉱脈）から生まれる切り札（はじめは無い）。<b>横にしか動かず、横にしか攻撃しない</b>（上下から来られると弱い→横長の一本道がおすすめ）。となりにかみつき（物理）、横一列の2マス以上先へ<b>火炎</b>（魔法。目の前のサビも燃やす）。なんでも食べる。放っておくと少しずつ弱り、弱ると<b>卵を産んで倒れる</b>（養分の半分は土へ）。`,
+  raizel: `電力${P.dig.t3.charge}以上にたまった壁（電気の鉱脈）から生まれる、${MN('golem')}の電力版（はじめは無い・とてもまれ）。<b>横にしか動かない</b>。横一列${PM.raizel.breath.range}マス先まで、ひよっこを全員つらぬく<b>雷翼ブレス</b>（魔法。サビは燃やさない）。<b>雷翼展開</b>：まわり${PM.raizel.aura.r}マスのサビの攻撃力が上がる。放っておくと少しずつ弱り、弱ると<b>卵を産んで倒れる</b>。強化LVは${MN('golem')}といっしょ。`,
 };
 const CLASS_HINT = {
   warrior: '剣士 → HP・攻撃が高く「回転斬り」で群れをなぎ払う。魔防が低いのでサビ電灯の雷が効く。数とサビ犬の巣で。',
@@ -1573,7 +1574,7 @@ function lossHints() {
   if (g.invasionStart >= 0 && g.invasionStart < C.prepOf(g) - 200) out.push(`準備時間が <b>${Math.round((C.prepOf(g) - g.invasionStart) / 10)}秒</b> 残っていたよ。あわてず準備しよう。`);
   return out.slice(0, 3);
 }
-const GRAPH_COL = { sabigoro: '#f0a050', nejimushi: '#ffd08a', tokage: '#c06010', hibana: '#bff4ff', lamp: '#5ad0ff', golem: '#2a7ad0' };
+const GRAPH_COL = { sabigoro: '#f0a050', nejimushi: '#ffd08a', tokage: '#c06010', hibana: '#bff4ff', lamp: '#5ad0ff', golem: '#2a7ad0', raizel: '#ffd23a' };
 function drawGraph() {
   const cv = $('graph'), dpr = Math.min(3, window.devicePixelRatio || 1);
   const w = cv.clientWidth || 340, h = cv.clientHeight || 150;
@@ -1634,8 +1635,8 @@ function buildHowto() {
       if (ok) gem.remove();
       else { tc.remove(); R.drawGem(gem.getContext('2d'), 32, 32, 22, 'nejimushi'); }
     }
-    const rows = [['sabigoro', `鉄分 ${D.t1}〜${D.t2 - 1}`], ['nejimushi', `鉄分 ${D.t2}〜${D.t3.iron - 1}`], ['tokage', `鉄の鉱脈（鉄分 ${D.t3.iron} 以上）`],
-      ['hibana', `電力 ${D.t1}〜${D.t2 - 1}`], ['lamp', `電力 ${D.t2}〜${D.t3.charge - 1}`], ['golem', `電気の鉱脈（電力 ${D.t3.charge} 以上）`]];
+    const rows = [['sabigoro', `鉄分 ${D.t1}〜${D.t2 - 1}`], ['nejimushi', `鉄分 ${D.t2}〜${D.t3.iron - 1}`], ['tokage', `鉄の鉱脈（鉄分 ${D.t3.iron}〜${D.t4.iron - 1}）`],
+      ['hibana', `電力 ${D.t1}〜${D.t2 - 1}`], ['lamp', `電力 ${D.t2}〜${D.t3.charge - 1}`], ['golem', `とても濃い鉄の鉱脈（鉄分 ${D.t4.iron} 以上）`], ['raizel', `電気の鉱脈（電力 ${D.t3.charge} 以上）`]];
     for (const [k, t] of rows) { const r = document.createElement('div'); r.className = 'mrow'; r.appendChild(monCanvas(k)); r.insertAdjacentHTML('beforeend', `<div><b>${P.monsters[k].name}</b>　${t}<br>${KIND_TX[k]}</div>`); d.appendChild(r); }
     d.insertAdjacentHTML('beforeend', '<p>鉄分も電力も多い壁（混合鉱脈）は、<b>多いほう</b>のサビが生まれる（同じなら鉄）。</p><p>長押しすると、何が生まれそうか見られるよ。「養分」ボタンで数字も見える。浅いところは鉄、深いところは電気が多い。</p>');
     pages.push(d);
@@ -1655,7 +1656,7 @@ function buildHowto() {
     x.fillStyle = '#fff'; x.font = '700 19px sans-serif'; x.fillText('壁の鉄分', 170, 68); x.fillText('壁の電力', 510, 68);
     node('sabigoro', 170, 150); node('hibana', 510, 150);
     node('nejimushi', 170, 355); node('lamp', 510, 355);
-    node('tokage', 170, 560); node('golem', 510, 560);
+    node('tokage', 170, 560); node('raizel', 510, 560);
     arrow(170, 76, 170, 96, '#e08a2c'); arrow(510, 76, 510, 96, '#2aa6dc');
     label('吸って運ぶ', 154, 92, '#ffb35a', 'right'); label('吸って運ぶ', 526, 92, '#8fe6ff');
     // [v2.4] 食べる矢印（食べられる → 食べる）
@@ -1902,6 +1903,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.14', date: '2026-12-06', items: [ '新しいサビ「<b>ライゼル・ラスト</b>」（錆翼竜）：電気の鉱脈（電力20以上）から生まれる、ゴーレムの電力版。雷翼ブレス・まわりのサビを強くする', 'サビゴーレムは、とても濃い鉄の鉱脈（鉄分24以上）から生まれるようにした', 'サビゴーレムの火炎が出ていなかったのを直した' ] },
   { ver: '2.13.3', date: '2026-12-06', items: [ 'ひみつの演出の絵を新しくした' ] },
   { ver: '2.13.2', date: '2026-12-06', items: [ 'ひみつのカードが出る場所を「ストーリー」のタブに' ] },
   { ver: '2.13.1', date: '2026-12-06', items: [ 'ひみつのカードを長押しすると、もとにもどせるようにした' ] },
@@ -2053,16 +2055,16 @@ function openRecords() {
   $('recs').classList.add('show');
 }
 // 図鑑
-const MON_BOOK = ['sabigoro', 'nejimushi', 'tokage', 'hibana', 'lamp', 'golem', 'bud', 'flower', 'egg', 'pupa'];
+const MON_BOOK = ['sabigoro', 'nejimushi', 'tokage', 'hibana', 'lamp', 'golem', 'raizel', 'bud', 'flower', 'egg', 'pupa'];
 const MON_EXTRA = {
   bud: { name: 'サビのつぼみ', icon: () => 'img/eco/bud_s.webp', tx: `${MN('sabigoro')}は鉄分${PM.sabigoro.moss.budAt.bodyMin}以上で体力${PM.sabigoro.moss.budAt.hpMax}以下に弱ると<b>つぼみ</b>になる。動かず、まわり2マスの壁から鉄分を吸い、${PM.sabigoro.moss.bud.flowerAt}たまると花に。吸えないと枯れる。${MN('nejimushi')}に食べられる。` },
   flower: { name: 'サビの花', icon: () => 'img/eco/flower.webp', tx: `<b>胞子</b>で${MN('nejimushi')}（優先）とひよっこをしびれさせる。まわり3マスから鉄分を吸い、枯れると吸った養分1につき1匹（最大${PM.sabigoro.moss.flower.spawnMax}匹）の${MN('sabigoro')}を生む。${MN('nejimushi')}の成虫に食べられる。` },
   egg: { name: 'サビの卵', icon: () => R.uiIconURL('egg_iron'), tx: `おなかいっぱいのサビが産む。しばらくすると生まれる。${MN('tokage')}は巣の中、${MN('golem')}は弱ると大きな卵を産む。${MN('nejimushi')}は${MN('tokage')}の卵を食べる。` },
   pupa: { name: 'サナギ', icon: () => R.uiIconURL('pupa'), tx: `${MN('nejimushi')}の幼虫が${PM.nejimushi.evolve.eatenTotal}匹食べるとサナギになり、やがて成虫（大きく強い）になる。` },
 };
-const HOW_TX = (() => { const D = P.dig; return { sabigoro: `鉄分 ${D.t1}〜${D.t2 - 1} の壁`, nejimushi: `鉄分 ${D.t2}〜${D.t3.iron - 1} の壁`, tokage: `鉄分 ${D.t3.iron} 以上にたまった壁`, hibana: `電力 ${D.t1}〜${D.t2 - 1} の壁`, lamp: `電力 ${D.t2}〜${D.t3.charge - 1} の壁`, golem: `電力 ${D.t3.charge} 以上にたまった壁` }; })();   // [v3.0] 原作の大きさ
-const GROW_TX = { sabigoro: 'つぼみ→花→枯れると増える', nejimushi: '一本道でサナギ→成虫が幼虫を産む', tokage: '2×3以上の空間に巣を作って卵', hibana: '体力が多くなると分裂', lamp: '電力がたまると分裂', golem: '弱ると卵を産んで倒れる（数は増えない）' };
-const ATK_TX = { sabigoro: '物理', nejimushi: '物理', tokage: '物理・見つけると速くなる', hibana: '魔法・MPを減らす', lamp: `魔法・まっすぐ${PM.lamp.range}マスの雷・ちらつき光`, golem: '物理・まわりをまとめて殴る' };
+const HOW_TX = (() => { const D = P.dig; return { sabigoro: `鉄分 ${D.t1}〜${D.t2 - 1} の壁`, nejimushi: `鉄分 ${D.t2}〜${D.t3.iron - 1} の壁`, tokage: `鉄分 ${D.t3.iron}〜${D.t4.iron - 1} にたまった壁`, hibana: `電力 ${D.t1}〜${D.t2 - 1} の壁`, lamp: `電力 ${D.t2}〜${D.t3.charge - 1} の壁`, golem: `鉄分 ${D.t4.iron} 以上にたまった壁`, raizel: `電力 ${D.t3.charge} 以上にたまった壁` }; })();   // [v3.0] 原作の大きさ
+const GROW_TX = { sabigoro: 'つぼみ→花→枯れると増える', nejimushi: '一本道でサナギ→成虫が幼虫を産む', tokage: '2×3以上の空間に巣を作って卵', hibana: '体力が多くなると分裂', lamp: '電力がたまると分裂', golem: '弱ると卵を産んで倒れる（数は増えない）', raizel: '弱ると卵を産んで倒れる（数は増えない）' };
+const ATK_TX = { sabigoro: '物理', nejimushi: '物理', tokage: '物理・見つけると速くなる', hibana: '魔法・MPを減らす', lamp: `魔法・まっすぐ${PM.lamp.range}マスの雷・ちらつき光`, golem: '物理・となりにかみつき＋横一列に火炎', raizel: `魔法・横一列${PM.raizel.breath.range}マスをつらぬく雷翼ブレス・まわりのサビを強くする` };
 let bookTab = 'foe';
 function foeIds() { return Object.keys(P.chars).sort((a, b) => (P.chars[a].cls === 'boss') - (P.chars[b].cls === 'boss')); }
 function foeKnown(cid) { return !!(book.foes[cid] && book.foes[cid].met > 0); }

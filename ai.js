@@ -224,7 +224,7 @@ function strategic(g, rng) {
   function kindValue(k, n) {
     const cap = C.capOf(P, k) || 1;
     if (n[k] >= cap) return -100;
-    let v = { tokage: 12, golem: 12, nejimushi: 10, lamp: 9, sabigoro: 5, hibana: 3 }[k] || 0;
+    let v = { tokage: 12, golem: 12, raizel: 12, nejimushi: 10, lamp: 9, sabigoro: 5, hibana: 3 }[k] || 0;
     v += mixBonus(g, k);
     if (k === 'sabigoro' && n.sabigoro < 4 && (n.nejimushi + n.tokage) > 0) v += 4;     // 捕食者のえさを補充
     if (k === 'hibana' && n.hibana < 3 && n.lamp > 0) v += 3;
@@ -309,7 +309,7 @@ function strategic(g, rng) {
         for (let r = 0; r < 4; r++) if (C.passI(g, nx + DX[r], ny + DY[r])) alreadyAdj = true;
         if (alreadyAdj) continue;
         const k = C.previewDig(g, nx, ny);
-        if (k) v += { tokage: 4, golem: 4, nejimushi: 3, lamp: 3, sabigoro: 1.5, hibana: 1 }[k] || 0;
+        if (k) v += { tokage: 4, golem: 4, raizel: 4, nejimushi: 3, lamp: 3, sabigoro: 1.5, hibana: 1 }[k] || 0;
         else v += (g.iron[ni] + g.charge[ni]) * 0.1;
       }
       // 押し出しで周りの土を育てる分も少し
@@ -441,7 +441,7 @@ function strategic(g, rng) {
     if (carrier) {
       // 運搬経路の先回り：ボルトワーム/サビ電灯
       const route = pathSet(g, carrier.x, carrier.y, e.y * W + e.x);
-      const p = ecoPick(g, route, { onlyNear: true, nearBonus: 0, kindBonus: { nejimushi: 4, lamp: 4, tokage: 4, golem: 4 } });
+      const p = ecoPick(g, route, { onlyNear: true, nearBonus: 0, kindBonus: { nejimushi: 4, lamp: 4, tokage: 4, golem: 4, raizel: 4 } });
       if (p) C.dig(g, p[0], p[1]);
       if (g.skillLeft > 0) {
         let near = 0;
@@ -462,7 +462,7 @@ function strategic(g, rng) {
       for (const ci of route) if (dm[ci] <= bd - 2) ahead.add(ci);
       let dug = false;
       if (g.digPower > 0) {
-        const p = ecoPick(g, ahead, { onlyNear: true, nearBonus: 0, kindBonus: { nejimushi: 3, lamp: 3, tokage: 3, golem: 3 } });
+        const p = ecoPick(g, ahead, { onlyNear: true, nearBonus: 0, kindBonus: { nejimushi: 3, lamp: 3, tokage: 3, golem: 3, raizel: 3 } });
         if (p) dug = C.dig(g, p[0], p[1]).ok;
         else if (g.digPower > 2 && !NO_POCKET) { const q = pocketPick(g, ahead); if (q) dug = C.dig(g, q[0], q[1]).ok; }
       }
