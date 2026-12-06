@@ -48,12 +48,12 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 .btn.ghost { background: rgba(10,16,40,.7); border-color: rgba(255,255,255,.35); font-size: 15px; min-height: 44px; padding: 8px 14px; }
 .btn:disabled { opacity: .4; filter: grayscale(.8); }
 
-/* ---------- タイトル（[pt] title3.webp：ロゴは画像に描かれている） ---------- */
+/* ---------- タイトル（[pt] title4.webp：ロゴは画像に描かれている） ---------- */
 /* 縦画面：画像を横幅いっぱい〜少し大きめ（ロゴが切れない 112vw まで）で上寄せ。下の空き（パイプ・図面）にボタンを重ねる */
 #title { --tw: max(100vw, min(66.667vh, 112vw)); background: #120a1c; overflow: hidden; }
 @supports (height: 1dvh) { #title { --tw: max(100vw, min(66.667dvh, 112vw)); } }
-#title .tblur { position: absolute; inset: -40px; background: url(img/title3.webp) center 80%/cover no-repeat; filter: blur(18px) brightness(.38) saturate(1.15); }
-#title .tbg { position: absolute; top: 0; left: calc((100vw - var(--tw)) * .42); width: var(--tw); height: calc(var(--tw) * 1.5); background: url(img/title3.webp) center top/100% 100% no-repeat; }
+#title .tblur { position: absolute; inset: -40px; background: url(img/title4.webp) center 80%/cover no-repeat; filter: blur(18px) brightness(.38) saturate(1.15); }
+#title .tbg { position: absolute; top: 0; left: calc((100vw - var(--tw)) * .42); width: var(--tw); height: calc(var(--tw) * 1.5); background: url(img/title4.webp) center top/100% 100% no-repeat; }
 #title .tshade { position: absolute; left: 0; right: 0; bottom: 0; height: max(calc(var(--sab) + 236px), calc(100% - var(--tw) * 1.14));
   background: linear-gradient(180deg, rgba(14,8,22,0) 0%, rgba(14,8,22,.5) 28%, rgba(10,6,16,.82) 62%, rgba(8,5,14,.92) 100%); pointer-events: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: -1px; padding: 0; border: 0; }
@@ -73,8 +73,6 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 #title.hascamp .menu #btnCont { display: block; }
 #title.hascamp .menu #btnNew { font-size: 18px; min-height: 48px; }
 #title .demo { align-self: center; font-size: 14px; color: #f4e6c0; background: rgba(20,10,24,.7); border: 1px solid rgba(240,192,64,.5); border-radius: 99px; padding: 8px 16px; min-height: 44px; }
-#title .wave-takumi { position: absolute; right: 8px; bottom: calc(var(--sab) + 250px); width: 84px; z-index: 1; display: none; transform-origin: 50% 90%; animation: wave 1.2s ease-in-out infinite; filter: drop-shadow(0 0 10px #8cf); }
-#title.all3 .wave-takumi { display: block; }
 @keyframes wave { 0%,100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
 .ver { position: absolute; left: calc(var(--sal) + 8px); bottom: calc(var(--sab) + 4px); font-size: 10px; opacity: .45; z-index: 2; }
 /* 縦でも背が低い画面（375x667 など）：ボタンを少し小さく */
@@ -85,16 +83,14 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; }
   #title.hascamp .menu #btnNew { min-height: 44px; font-size: 17px; }
   #title .menu .row .btn { font-size: 15px; }
   #title .demo { min-height: 44px; padding: 6px 14px; font-size: 13px; }
-  #title .wave-takumi { bottom: calc(var(--sab) + 220px); width: 70px; }
 }
 /* 横画面：画像を左に縦いっぱい（contain）、右にボタン列 */
 @media (orientation: landscape) {
   #title { --tw: min(66.667vh, 56vw); }
   @supports (height: 1dvh) { #title { --tw: min(66.667dvh, 56vw); } }
-  #title .tbg { left: var(--sal); top: 0; height: 100%; width: var(--tw); background: url(img/title3.webp) center center/contain no-repeat; }
+  #title .tbg { left: var(--sal); top: 0; height: 100%; width: var(--tw); background: url(img/title4.webp) center center/contain no-repeat; }
   #title .tshade { left: calc(var(--sal) + var(--tw) - 40px); right: 0; top: 0; width: auto; height: auto; background: linear-gradient(90deg, rgba(10,6,16,0), rgba(10,6,16,.55) 60px, rgba(10,6,16,.55)); }
   #title .menu { left: calc(var(--sal) + var(--tw) + (100% - var(--sal) - var(--sar) - var(--tw)) / 2); top: 50%; bottom: auto; transform: translate(-50%, -50%); width: min(380px, calc(100% - var(--sal) - var(--sar) - var(--tw) - 32px)); }
-  #title .wave-takumi { right: calc(var(--sar) + 12px); bottom: calc(var(--sab) + 12px); width: 80px; }
 }
 @media (orientation: landscape) and (max-height: 430px) {
   #title .menu { gap: 5px; }

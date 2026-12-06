@@ -276,7 +276,6 @@ function show(id) {
 }
 function allStar3() { return P.stages.every(s => (save.stars[s.id] || 0) >= 3); }
 function refreshTitle() {
-  $('title').classList.toggle('all3', allStar3());
   loadCamp();
   $('title').classList.toggle('hascamp', !!camp);
   $('contInfo').textContent = camp ? `ストーリー：ステージ${camp.snap.stage}から` : '';
@@ -1803,6 +1802,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.11.5', date: '2026-12-06', items: [ 'タイトルのイラストを新しくした', '全ステージ★3でタイトルにソウルが出る古い演出をなくした' ] },
   { ver: '2.11.4', date: '2026-12-05', items: [ 'ひよっこが来ないチャレンジで、時間切れのときに宝箱の確認が出て画面が止まる不具合を直した（時間切れは負けになる）' ] },
   { ver: '2.11.3', date: '2026-12-04', items: [ 'iPhoneで画面が上にずれて下があく問題を直した（Safariのツールバーが隠れたときも画面いっぱいに）', '「ステージ選択」ボタンを「あそぶ画面へ」に' ] },
   { ver: '2.11.2', date: '2026-12-04', items: [ 'ストーリーは<b>負けたら最初から</b>（ステージ1から）。「このステージをやり直す」はなくした' ] },
@@ -2040,7 +2040,7 @@ function bindBook() {
 function boot() {
   bind(); bindBook();
   buildHowto();
-  const ids = ['bg', 'title3'].concat(F_IDS.map(k => FOUNDER[k].img));
+  const ids = ['bg', 'title4'].concat(F_IDS.map(k => FOUNDER[k].img));
   if (R.chestImgOn()) ids.push('chest');   // [v2.1] 宝箱の画像（スイッチが入っているときだけ）
   for (const k in P.chars) ids.push(k);
   // [foe] サビの画像を先に読み、読めたら遊び方（図鑑の絵）を描き直す。読めなかった種は図形のまま
