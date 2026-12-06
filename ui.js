@@ -1621,12 +1621,12 @@ function buildHowto() {
     // L10: 1ページ目に目的と勝ち負けを置く
     d.innerHTML = `<div class="goalbox"><b>目的</b>：塔に来るひよっこから <b>宝箱</b> を守る！<br><b>勝ち</b>：全員倒す（やる気切れで帰らせてもOK）<br><b>負け</b>：宝箱を入口まで運ばれる</div>` +
       `<h3>① 壊すと生まれる</h3><p>通路のとなりの壁をタップすると壊せる（ハンマーを使う。壁${D.cost.soil}・岩${D.cost.rock}）。壁には <b style="color:#ffb35a">鉄分（オレンジの鉄のかけら）</b> と <b style="color:#8fe6ff">電力（水色の電気の結晶）</b> が入っていて、多いほうのサビが生まれる。</p>` +
-      `<div class="gemrow"><canvas class="gem" width="64" height="64"></canvas><canvas class="tiles" width="560" height="140"></canvas><div><b>大きな結晶＝鉱脈</b>：養分たっぷりの壁。強いサビが生まれる。<br><b>点滅する枠</b>：いま壊せて、何か生まれるマス。</div></div>` +
+      `<div class="gemrow"><canvas class="gem" width="64" height="64"></canvas><canvas class="tiles" width="672" height="140"></canvas><div><b>鉱脈</b>：養分たっぷりの壁。強いサビが生まれる（オレンジの結晶＝サビ犬、青い結晶＝サビゴーレム、雷の岩＝ライゼル・ラスト）。<br><b>点滅する枠</b>：いま壊せて、何か生まれるマス。</div></div>` +
       `<p>まちがえて壊したら、準備中なら <b>「↶ もどす」</b>で直前の1回を取り消せる（壊してから${Math.round(P.undo.ticks / 10)}秒以内。生まれたサビも消えて、ハンマーも もどる）。<br><small>1回目で選んで2回目で壊す「慎重モード」は、ポーズ画面でONにできるよ。</small></p>`;
     // [tile] 壁の見本（タイル画像が読めていなければ図形の宝石マークと見本なし）
     {
       const tc = d.querySelector('canvas.tiles'), tx = tc.getContext('2d'), gem = d.querySelector('canvas.gem');
-      const smp = [['soil0', 'ふつうの壁'], ['iron2', '鉄分'], ['charge2', '電力'], ['mix3', '鉄と電力'], ['vein_iron', '鉱脈']];
+      const smp = [['soil0', 'ふつうの壁'], ['iron2', '鉄分'], ['charge2', '電力'], ['vein_iron', '鉄の鉱脈'], ['vein_charge', '濃い鉄'], ['vein_raizel', '電気の鉱脈']];
       let ok = true;
       smp.forEach(([n, t], k) => {
         if (!ok || !R.drawTileSample(tx, n, 8 + k * 112, 2, 96)) { ok = false; return; }
@@ -1911,6 +1911,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.14.3', date: '2026-12-06', items: [ '鉱脈の見た目を3つに：オレンジの結晶＝サビ犬、青い結晶＝サビゴーレム、雷の岩＝ライゼル・ラスト', 'ライゼル・ラストの卵の絵を追加' ] },
   { ver: '2.14.2', date: '2026-12-06', items: [ '食物連鎖の図：上位種のライゼル・ラストをいちばん下に' ] },
   { ver: '2.14.1', date: '2026-12-06', items: [ '遊び方の食物連鎖の図にサビゴーレムをもどした' ] },
   { ver: '2.14', date: '2026-12-06', items: [ '新しいサビ「<b>ライゼル・ラスト</b>」（錆翼竜）：電気の鉱脈（電力20以上）から生まれる、ゴーレムの電力版。雷翼ブレス・まわりのサビを強くする', 'サビゴーレムは、とても濃い鉄の鉱脈（鉄分24以上）から生まれるようにした', 'サビゴーレムの火炎が出ていなかったのを直した' ] },

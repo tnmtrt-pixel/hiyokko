@@ -69,7 +69,7 @@ const FX_ADD = { slash: true, spin: true, bolt: true, drain: true, heal: true, s
 function loadFx(done) { loadImages(FX_NAMES.map(n => 'fx/' + n), done); }
 function fxImg(name) { return IMG['fx/' + name] || IMG['fx2/' + name] || IMG['eco/' + name] || null; }
 // [v2.11] サビのつぼみ・花・胞子・ゴーレムの卵・フェロモン・復活の詠唱の絵
-const ECO_NAMES = ['bud_s', 'bud_l', 'flower', 'flower_wilt', 'spore', 'stunspark', 'golem_egg', 'phero', 'chant_circle', 'chant_pillar', 'revive_burst', 'chant_break'];
+const ECO_NAMES = ['bud_s', 'bud_l', 'flower', 'flower_wilt', 'spore', 'stunspark', 'golem_egg', 'phero', 'chant_circle', 'chant_pillar', 'revive_burst', 'chant_break', 'raizel_egg'];
 function ecoImg(n) { return IMG['eco/' + n] || null; }
 function drawEco(x, n, cx, cy, w, alpha) { const im = ecoImg(n); if (!im) return false; const h = w * im.height / im.width; if (alpha != null) x.globalAlpha *= alpha; x.drawImage(im, cx - w / 2, cy - h / 2, w, h); if (alpha != null) x.globalAlpha /= alpha; return true; }
 // 1コマ描く。k＝0..1（4コマのどこか）、w,h＝表示の大きさ、rot＝回転
@@ -228,7 +228,7 @@ function drawMonster(x, kind, cx, cy, s, m, t, mv) {
   m = m || { body: { iron: 4, charge: 4 }, dir: 1, id: 1, state: 'normal' };
   const id = m.id || 1;
   x.save(); x.translate(cx, cy);
-  if (m.state === 'egg') { if (kind === 'tokage') drawNest(x, s); if ((kind === 'golem' || kind === 'raizel') && drawEco(x, 'golem_egg', 0, Math.sin(t * .004 + id) * s * .03, s * 1.05)) { x.restore(); return; } drawEgg(x, kind, s, t, id); x.restore(); return; }
+  if (m.state === 'egg') { if (kind === 'tokage') drawNest(x, s); if ((kind === 'golem' || kind === 'raizel') && drawEco(x, kind === 'raizel' ? 'raizel_egg' : 'golem_egg', 0, Math.sin(t * .004 + id) * s * .03, s * 1.05)) { x.restore(); return; } drawEgg(x, kind, s, t, id); x.restore(); return; }
   if (m.state === 'pupa') { drawPupa(x, kind, s, t, m); x.restore(); return; }
   if (m.state === 'sprout') { drawSprout(x, kind, s, t, id); x.restore(); return; }
   // [v2.5] サビのつぼみ（芽の絵を少し大きく）／サビの花（さらに大きく、金色の光がゆれる）
@@ -694,7 +694,7 @@ function nameTag(x, cx, cy, s, text, bg, fg, round) {
 }
 // 鉱脈の宝石マーク
 const GEM_COL = { nejimushi: ['#ffcf7a', '#e07a1c', '#7a3a00'], lamp: ['#c8f4ff', '#2aa6dc', '#0a4a6a'] };
-GEM_COL.tokage = GEM_COL.nejimushi; GEM_COL.golem = GEM_COL.nejimushi; GEM_COL.raizel = GEM_COL.lamp;   // [v2.4] 鉱脈は3段目
+GEM_COL.tokage = GEM_COL.nejimushi; GEM_COL.golem = GEM_COL.lamp; GEM_COL.raizel = ['#fff6a0', '#ffc81e', '#7a4a00'];   // [v2.4] 鉱脈は3段目
 function drawGem(x, cx, cy, r, kind) {
   const [hi, mid, dk] = GEM_COL[kind] || GEM_COL.nejimushi;
   x.save(); x.translate(cx, cy);
@@ -733,7 +733,7 @@ function hpNum(x, cx, by, s, hp, max) {
 // ---------------------------------------------------------------- [tile] 地形タイル画像
 // 画像生成で作った 192×192 のタイル。全部読めたときだけタイルで描き、1枚でも欠けたら今までの図形で描く（フォールバック）
 const TILE_NAMES = ['soil0', 'iron1', 'iron2', 'iron3', 'charge1', 'charge2', 'charge3', 'mix3', 'rock', 'bedrock',
-  'dug1', 'dug2', 'crack', 'floor', 'vein_iron', 'vein_charge', 'entrance'];
+  'dug1', 'dug2', 'crack', 'floor', 'vein_iron', 'vein_charge', 'vein_raizel', 'entrance'];
 const TILE_IDS = TILE_NAMES.map(n => 'tile/' + n).concat(['tile/sky']);
 const SKY_TOWER_X = 771;          // sky.webp の塔（扉）の中心 x（元画像 1498px 中）
 const TILE = { ok: false, sky: false };
@@ -815,7 +815,7 @@ function flatten(x, w, h) {
 function soilTile(P, iv, cv) {
   const D = P.dig, v = Math.max(iv, cv), line = iv >= cv ? 'iron' : 'charge';
   if (v < D.t1) return 'soil0';
-  if (v >= (D.t3 ? D.t3[line] : D.t2)) return line === 'iron' ? 'vein_iron' : 'vein_charge';   // [v2.4] 大きな結晶＝鉱脈（3段目が生まれる）
+  if (v >= (D.t3 ? D.t3[line] : D.t2)) return line === 'iron' ? (D.t4 && v >= D.t4.iron ? 'vein_charge' : 'vein_iron') : 'vein_raizel';   // [v2.14.3] 鉄の鉱脈＝オレンジの結晶（サビ犬）、濃い鉄の鉱脈＝青い結晶（サビゴーレム）、電気の鉱脈＝雷の岩（ライゼル・ラスト）
   if (Math.min(iv, cv) >= D.t2) return 'mix3';
   if (v >= D.t2) return line + 3;
   return line + (v >= D.t1 + (D.t2 - D.t1) / 2 ? 2 : 1);
