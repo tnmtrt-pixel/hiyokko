@@ -367,6 +367,36 @@ const PARAMS = {
   ],
   // [v2.10] チャレンジ（題名・内容はオリジナル。ステージと同じ形＋ only＝生まれるサビの種類、goal＝勝ちの条件）
   //   goal: born＝合計で生み出す数（間引いても減らない）／alive＝同時にいる数。goal があるステージはひよっこが来ず、準備時間（prep）内に達成で勝ち、時間切れで負け
+  // [v2.15] トレーニング（8つ）：サビの育て方を1つずつ練習する。ストーリーの前にクリアする。
+  //   goal：born（n匹出す）／alive（同時にn匹）／dig（壁をn個掘る）／bloom（花をn回さかせる）／all（list をぜんぶ）。goal なし＝ひよっこを全員たおす
+  //   preset：はじめから置く壁（宝箱を置く縦穴の底 masterStart からの dx,dy。iron/charge＝養分）。ここで出会ったひよっこは図鑑に載らない
+  trainings: [
+    { id:'t1', lv:1, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'はじめてのひと掘り', prep:180, dig:40, parSec:240, tip:'壁をタップして掘ってみよう。養分のある壁を掘るとサビスライムが生まれるよ。',
+      goal:{ type:'all', list:[ { type:'dig', n:5 }, { type:'born', kind:'sabigoro', n:1 } ] }, desc:'壁を5つ掘って、サビスライムを1匹 出そう。',
+      preset:[ {dx:-2,dy:0,iron:5}, {dx:2,dy:0,iron:5}, {dx:-1,dy:1,iron:4}, {dx:1,dy:1,iron:4} ] },
+    { id:'t2', lv:1, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'サビの花をさかせよう', prep:240, dig:60, parSec:300, tip:'スライムは壁の鉄分を吸って、つぼみになる。つぼみが育つと花がさくよ。',
+      goal:{ type:'bloom', n:1 }, desc:'サビの花を1つ さかせよう。',
+      preset:[ {dx:-2,dy:0,iron:6}, {dx:2,dy:0,iron:6}, {dx:-2,dy:1,iron:6}, {dx:2,dy:1,iron:6}, {dx:0,dy:2,iron:6} ] },
+    { id:'t3', lv:1, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'ワームのごはん', prep:300, dig:80, parSec:360, tip:'ボルトワームはつぼみと花を食べて大きくなる。スライムをたくさん育てておこう。',
+      goal:{ type:'alive', kind:'nejimushi', n:3, adult:true }, desc:'大人のボルトワームを 同時に3匹 そだてよう。',
+      preset:[ {dx:-3,dy:1,iron:12}, {dx:3,dy:1,iron:12}, {dx:-2,dy:0,iron:6}, {dx:2,dy:0,iron:6}, {dx:-1,dy:2,iron:6}, {dx:1,dy:2,iron:6} ] },
+    { id:'t4', lv:2, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'鉄の鉱脈をさがせ', prep:240, dig:70, parSec:300, tip:'鉄分が17以上の壁は、オレンジの結晶＝鉄の鉱脈。掘るとサビ犬が生まれるよ。',
+      goal:{ type:'born', kind:'tokage', n:2 }, desc:'鉄の鉱脈を掘って、サビ犬を2匹 出そう。',
+      preset:[ {dx:-3,dy:2,iron:19}, {dx:3,dy:3,iron:18}, {dx:-2,dy:0,iron:6}, {dx:2,dy:0,iron:6} ] },
+    { id:'t5', lv:2, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'火花と電灯', prep:300, dig:80, parSec:360, tip:'電力のある壁から火花小鬼。電力が10以上の壁からはサビ電灯が生まれるよ。',
+      goal:{ type:'born', kind:'lamp', n:3 }, desc:'サビ電灯を3匹 出そう。',
+      preset:[ {dx:-2,dy:0,charge:5}, {dx:2,dy:0,charge:5}, {dx:-3,dy:2,charge:12}, {dx:3,dy:2,charge:11}, {dx:0,dy:3,charge:11} ] },
+    { id:'t6', lv:2, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'青い結晶のゴーレム', prep:240, dig:70, parSec:300, tip:'鉄分が24以上のとても濃い壁は、青い結晶。掘るとサビゴーレムが生まれるよ。',
+      goal:{ type:'born', kind:'golem', n:1 }, desc:'濃い鉄の鉱脈を掘って、サビゴーレムを1匹 出そう。',
+      preset:[ {dx:0,dy:4,iron:26}, {dx:-2,dy:0,iron:6}, {dx:2,dy:0,iron:6} ] },
+    { id:'t7', lv:2, founder:'kura', veins:{iron:2, charge:2, mix:0}, rockRate:0.03, name:'詠唱をとめろ', prep:120, dig:80, parSec:240,
+      tip:'回復役は、たおれた仲間を詠唱で復活させる。詠唱中に攻撃すると止められるよ。', desc:'回復役と戦士の2人組を たおそう。',
+      waves:[ {at:0, units:[ {id:'wolf', lv:3, hp:60, mp:20, atk:20, pdef:6, mdef:0, title:'れんしゅう相手の戦士', line:'今日は負けないぞ！'},
+        {id:'seraph', lv:3, hp:50, mp:60, atk:12, pdef:5, mdef:10, title:'れんしゅう相手の回復役', line:'たおれても、わたしが起こしてあげる！'} ]} ] },
+    { id:'t8', lv:3, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'雷の岩、目ざめる', prep:240, dig:70, parSec:300, tip:'電力が20以上の壁は、雷の岩＝電気の鉱脈。掘るとライゼル・ラストが目ざめるよ。',
+      goal:{ type:'born', kind:'raizel', n:1 }, desc:'電気の鉱脈を掘って、ライゼル・ラストを1匹 出そう。',
+      preset:[ {dx:0,dy:4,charge:24}, {dx:-2,dy:0,charge:5}, {dx:2,dy:0,charge:5} ] },
+  ],
   challenges: [
     { id:'c1', lv:3, founder:'kura', name:'わんわん大行進', desc:'サビ犬を合計15匹 生み出そう（間引いても数は減らない）。ひよっこは来ない。', prep:420, dig:120, parSec:540, veins:{iron:2, charge:2, mix:0}, rockRate:0.05, goal:{type:'born', kind:'tokage', n:15},
       waves:[] },
@@ -464,7 +494,7 @@ function createGame(opts) {
   const seed = (opts.seed == null ? 1 : opts.seed) >>> 0;
   const snap = opts.snapshot || null;
   const endless = opts.stage === 'endless';
-  const stageDef = endless ? P.endless : (typeof opts.stage === 'string' && opts.stage[0] === 'c') ? P.challenges.find(s => s.id === opts.stage) : P.stages.find(s => s.id === Number(opts.stage || 1));
+  const stageDef = endless ? P.endless : (typeof opts.stage === 'string' && opts.stage[0] === 'c') ? P.challenges.find(s => s.id === opts.stage) : (typeof opts.stage === 'string' && opts.stage[0] === 't') ? P.trainings.find(s => s.id === opts.stage) : P.stages.find(s => s.id === Number(opts.stage || 1));
   if (!stageDef) throw new Error('unknown stage ' + opts.stage);
   const GI = gridInfo(P);
   const W = GI.w, H = GI.h, N = W * H;
@@ -578,6 +608,10 @@ function genMap(g) {
   for (const [x, y] of GI.preDug) { const i = y * W + x; g.iron[i] = 0; g.charge[i] = 0; }
   // ステージの鉱脈：通路（はじめは入口の縦穴）の近くに
   if (S.startVeins !== false) stageVeins(g, sd.veins, rng, false);
+  if (sd.preset) for (const q of sd.preset) {   // [v2.15] トレーニング：はじめから置く壁
+    const x = GI.masterStart.x + q.dx, y = GI.masterStart.y + q.dy; if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) continue;
+    const i = y * W + x; if (g.cells[i] === T.DUG) continue; g.cells[i] = T.SOIL; g.iron[i] = q.iron || 0; g.charge[i] = q.charge || 0;
+  }
 }
 function putVein(g, arr, v, c, rng) {
   if (c < 0) return 0;
@@ -1145,12 +1179,19 @@ function kindFor(g, ir, ch) {
   return null;
 }
 // [v2.10] チャレンジの目標の進み具合 { now, n, done }
-function goalProgress(g) {
-  const G = g.stageDef && g.stageDef.goal; if (!G) return null;
+function goalOne(g, G) {
   let now = 0;
-  if (G.type === 'born') { for (const how in g.stats.spawnedBy) if (how !== 'evolve') now += g.stats.spawnedBy[how][G.kind] || 0; }
+  if (G.type === 'dig') now = g.stats.digs;
+  else if (G.type === 'bloom') now = g.stats.blooms || 0;
+  else if (G.type === 'born') { for (const how in g.stats.spawnedBy) if (how !== 'evolve') now += g.stats.spawnedBy[how][G.kind] || 0; }
   else if (G.type === 'alive') { for (const m of g.monsters) if (m.hp > 0 && m.kind === G.kind && m.state === 'normal' && (!G.adult || m.form)) now++; }
   return { now: Math.min(now, G.n), n: G.n, done: now >= G.n };
+}
+function goalProgress(g) {
+  const G = g.stageDef && g.stageDef.goal; if (!G) return null;
+  if (G.type !== 'all') return goalOne(g, G);
+  const ps = G.list.map(x => goalOne(g, x));   // [v2.15] ぜんぶ
+  return { now: ps.reduce((a, p) => a + p.now, 0), n: ps.reduce((a, p) => a + p.n, 0), done: ps.every(p => p.done), parts: ps };
 }
 // [pr] 多いほうの養分の系統（同じなら鉄）の、量に応じた段の いきもの が生まれる。
 //      鉄と電力が両方多い土（混合鉱脈）も、多いほうの系統になる
@@ -1798,7 +1839,7 @@ function mossUpdate(g, m, d) {
       else if (++m.starveT * M.bud.every >= M.bud.starveEvery) { m.starveT = 0; m.hp--; if (m.hp <= 0) { m.hp = 0; m.cause = 'wither'; } }
       if (m.body.iron >= M.bud.flowerAt) {
         m.state = 'flower'; m.hp = M.flower.hp; m.maxHp = M.flower.hpMax || M.flower.hp; m.atkT = 0;
-        ev(g, { type: 'bloom', id: m.id, kind: m.kind, x: m.x, y: m.y });
+        ev(g, { type: 'bloom', id: m.id, kind: m.kind, x: m.x, y: m.y }); g.stats.blooms = (g.stats.blooms || 0) + 1;
       }
     }
     return true;

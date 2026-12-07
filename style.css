@@ -799,3 +799,7 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 @keyframes secretin { 0% { transform: scale(.3) rotate(-8deg); opacity: 0; filter: brightness(3); } 60% { opacity: 1; } 100% { transform: none; filter: none; } }
 .card.secret { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .card.secret.holding { transition: transform .7s ease-in, filter .7s ease-in; transform: scale(.96); filter: brightness(.7) saturate(.6); }
+/* [v2.15] トレーニング */
+#stageList .tnote { grid-column: 1/-1; display: flex; gap: 10px; align-items: center; background: rgba(255,250,235,.95); color: #3a2a10; border-radius: 12px; padding: 8px 10px; font-size: 13px; line-height: 1.45; }
+#stageList .tnote .face, #stageList .tnote img { flex: 0 0 auto; }
+#intro .ttip { margin-top: 8px; padding: 6px 8px; background: rgba(255,255,255,.08); border-radius: 8px; font-size: 13px; line-height: 1.5; }

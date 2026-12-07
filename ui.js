@@ -285,6 +285,7 @@ function unlocked(id) {
   if (UNLOCK_ALL) return true;
   if (id === 'endless') return !!save.cleared[3];
   if (typeof id === 'string' && id[0] === 'c') return true;   // [v2.10] チャレンジ1〜9はいつでも
+  if (typeof id === 'string' && id[0] === 't') return id === 't1' || !!save.cleared['t' + (Number(id.slice(1)) - 1)];   // [v2.15] トレーニングは順番に
   return id === 1 || !!save.cleared[id - 1];
 }
 // M9: ボスを先頭に（カードではボスを大きく表示）
@@ -294,13 +295,18 @@ const CARD_BG = { 1: 'tower-meister', 2: 'tower-sougi', 3: 'tower-ex', 4: 'tower
 // [v2.8] モード：表ストーリー／裏ストーリー／トレーニング／チャレンジ（無限の試練はチャレンジの1つ）
 let selMode = 'omote';
 const MODES = [['omote', 'ストーリー'], ['ura', '裏ストーリー'], ['training', 'トレーニング'], ['challenge', 'チャレンジ']];
+// [v2.15] ストーリーの前にトレーニングを8つクリアする（すでにストーリーを遊んでいる人はそのまま）
+function trainingDone() { return UNLOCK_ALL || P.trainings.every(t => save.cleared[t.id]); }
+function storyGate() { return !trainingDone() && !camp && !save.cleared[1] && !save.story8Cleared; }
+let selModeTouched = false;
 function storyCleared() { return UNLOCK_ALL || !!save.story8Cleared; }   // [v2.9] 8ステージ版のストーリーをクリアしたか
 function buildSelect() {
   const list = $('stageList'); list.innerHTML = '';
+  loadCamp(); if (storyGate() && !selModeTouched) selMode = 'training';
   const tabs = document.createElement('div'); tabs.className = 'modetabs';
   for (const [k, label] of MODES) {
     const b = document.createElement('button'); b.className = 'mtab' + (k === selMode ? ' on' : ''); b.textContent = (k === 'ura' && !storyCleared()) ? '？？？' : label;
-    b.addEventListener('click', () => { SFX.tap(); selMode = k; buildSelect(); });
+    b.addEventListener('click', () => { SFX.tap(); selMode = k; selModeTouched = true; buildSelect(); });
     tabs.appendChild(b);
   }
   list.appendChild(tabs);
@@ -317,11 +323,18 @@ function buildSelect() {
       (id !== 'endless' ? `<div class="stars">${st}</div>` : '') + (extra ? `<div class="best">${extra}</div>` : '') + `</div>` +
       `<div class="faces">${faces.slice(0, 5).map(f => `<div class="face${P.chars[f].cls === 'boss' ? ' boss' : ''}" style="background-image:url(img/${f}.webp);border-color:${P.chars[f].cls === 'boss' ? '#e02020' : P.classes[P.chars[f].cls].color}"></div>`).join('')}</div>` +
       (!lock && id !== 'endless' && save.cleared[id] && R.ui2URL('check') ? `<span class="clr">${art2('check')}</span>` : '') +
-      (lock ? `<div class="lock">${art2('lock', 'lic')}${id === 'endless' ? 'ステージ3をクリアで解放' : 'まえのステージをクリアで解放'}</div>` : '');
+      (lock ? `<div class="lock">${art2('lock', 'lic')}${id === 'endless' ? 'ステージ3をクリアで解放' : String(id)[0] === 't' ? 'まえのトレーニングをクリアで解放' : 'まえのステージをクリアで解放'}</div>` : '');
     if (!lock) el.addEventListener('click', () => { SFX.tap(); startStage(id); });
     list.appendChild(el);
   };
-  if (selMode === 'omote') {   // [v2.9] ストーリーは通しで遊ぶ（ステージ1→8、塔を引き継ぐ）。セーブがあれば続きから
+  if (selMode === 'omote' && storyGate()) {   // [v2.15] トレーニングをぜんぶクリアするまでストーリーはおあずけ
+    const n = P.trainings.filter(t => save.cleared[t.id]).length;
+    const el = document.createElement('div'); el.className = 'card story locked'; el.style.backgroundImage = 'url(img/mode_story.webp)';
+    el.innerHTML = `<div class="inner"><div class="num">ストーリー</div><div class="name">STAGE 1　${P.stages[0].name}</div></div><div class="lock">${art2('lock', 'lic')}トレーニングを ぜんぶクリアすると 遊べる（${n}／${P.trainings.length}）</div>`;
+    el.addEventListener('click', () => { SFX.tap(); selMode = 'training'; selModeTouched = true; buildSelect(); });
+    list.appendChild(el);
+  }
+  else if (selMode === 'omote') {   // [v2.9] ストーリーは通しで遊ぶ（ステージ1→8、塔を引き継ぐ）。セーブがあれば続きから
     loadCamp();
     const at = camp ? camp.snap.stage : 1, sd = P.stages.find(s => s.id === at) || P.stages[0];
     const el = document.createElement('div'); el.className = 'card story'; el.style.backgroundImage = 'url(img/mode_story.webp)';
@@ -337,7 +350,10 @@ function buildSelect() {
     if (sx && save.secretX) { mk(sx.id, '隠しステージ', sx.name, save.stars[sx.id] || 0, stageUnits(sx), sx.desc); list.lastChild.classList.add('secret'); secretHold(list.lastChild); if (crackJustOpened) { list.lastChild.classList.add('appear'); crackJustOpened = false; } }
   }
   else if (selMode === 'ura') soon(storyCleared() ? '裏ストーリー' : '？？？', storyCleared() ? 'じゅんび中' : 'ストーリーをクリアすると…？', 'mode_ura');
-  else if (selMode === 'training') soon('トレーニング', 'サビたちの育て方を練習するモード（じゅんび中）', 'mode_training');
+  else if (selMode === 'training') {   // [v2.15] トレーニング8つ（順番に解放）
+    if (storyGate()) { const h = document.createElement('div'); h.className = 'tnote'; h.innerHTML = `${faceHTML('kura')}<div><b>クーラ</b>「まずはここで、サビの育て方を おぼえよう。<b>ぜんぶクリア</b>すると ストーリーが はじまるよ！」</div>`; list.appendChild(h); }
+    for (const td of P.trainings) { mk(td.id, `トレーニング ${td.id.slice(1)}`, td.name, save.stars[td.id] || 0, stageUnits(td), td.desc); list.lastChild.style.backgroundImage = 'url(img/mode_training.webp)'; }
+  }
   else {
     for (const cd of P.challenges) if (!cd.secret) mk(cd.id, `チャレンジ ${cd.id.slice(1)}`, cd.name, save.stars[cd.id] || 0, stageUnits(cd), cd.desc);
     mk('endless', 'チャレンジ 10', '無限の試練', 0, P.endless.bossOrder.slice(0, 3), save.endlessBestWave ? `ベスト ウェーブ ${save.endlessBestWave}` : 'どこまで耐えられる？');
@@ -520,7 +536,7 @@ function startStage(id, opts) {
   $('btnView').classList.remove('on'); $('btnMove').classList.remove('on');
   hudCache = {}; lastDigTick = 0; nudgeToastAt = -1; nudgeCount = 0; $('hudPower').classList.remove('nudge');
   const sd = g.stageDef;
-  $('hudName').innerHTML = id === 'endless' ? `<b>∞</b>無限の試練` : id === 'cx' ? `<b>？</b>${sd.name}` : String(id)[0] === 'c' ? `<b>C${id.slice(1)}</b>${sd.name}` : `<b>S${id}</b>${sd.name}`;
+  $('hudName').innerHTML = id === 'endless' ? `<b>∞</b>無限の試練` : id === 'cx' ? `<b>？</b>${sd.name}` : String(id)[0] === 'c' ? `<b>C${id.slice(1)}</b>${sd.name}` : String(id)[0] === 't' ? `<b>T${id.slice(1)}</b>${sd.name}` : `<b>S${id}</b>${sd.name}`;
   $('btnGo').style.visibility = sd.goal ? 'hidden' : '';   // [v2.10] 目標つきチャレンジは侵入なし
   $('mini').classList.toggle('small', innerHeight < 360);
   syncSkillBtn();
@@ -537,14 +553,14 @@ function startStage(id, opts) {
 function showIntro() {
   if (!g) return;
   const id = stageId, sd = g.stageDef, fid = founderOf(g), F = FOUNDER[fid], sk = P.founders[fid];
-  $('introName').textContent = id === 'endless' ? '無限の試練' : id === 'cx' ? `隠しステージ　${sd.name}` : String(id)[0] === 'c' ? `チャレンジ${id.slice(1)}　${sd.name}` : `ステージ${id}　${sd.name}`;
+  $('introName').textContent = id === 'endless' ? '無限の試練' : id === 'cx' ? `隠しステージ　${sd.name}` : String(id)[0] === 'c' ? `チャレンジ${id.slice(1)}　${sd.name}` : String(id)[0] === 't' ? `トレーニング${id.slice(1)}　${sd.name}` : `ステージ${id}　${sd.name}`;
   $('introPower').innerHTML = `ハンマー <b style="color:#ffe08a;font-size:20px">${g.digPower}</b>　${sd.goal ? '制限時間' : '準備'} ${C.prepOf(g) / 10}秒`;
   const cp = g.campaign;
   $('introGoal').innerHTML = `<div class="tanto">${faceHTML(fid)}<div><small>試練の担当</small><b style="color:${F.color}">${F.name}</b>　スキル「${sk.skill}」<br><small>${sk.desc}（1回だけ）</small></div></div>` +
     // [v2] キャンペーンの2ステージ目から：引き継いだ塔のようす
     (campMode && cp && cp.stage > 1
     ? `<div class="carry"><b>前のステージの塔をそのまま引き継いだよ！</b><br>通路はそのまま・サビ<b>${g.monsters.length}匹</b>${cp.trimmed ? `（多すぎた${cp.trimmed}匹は部品にもどった）` : ''}・宝箱も同じ場所。` +
-      `${cp.veins ? `通路の近くに<b>新しい鉱脈が${cp.veins}か所</b>見つかった。` : ''}${cp.cheer ? `サビが少ないので応援のハンマー +${cp.cheer}。` : ''}</div>` : '') + (GOALS[id] || g.stageDef.desc || '');
+      `${cp.veins ? `通路の近くに<b>新しい鉱脈が${cp.veins}か所</b>見つかった。` : ''}${cp.cheer ? `サビが少ないので応援のハンマー +${cp.cheer}。` : ''}</div>` : '') + (GOALS[id] || g.stageDef.desc || '') + (sd.tip ? `<div class="ttip"><b style="color:${F.color}">${F.name}</b>「${sd.tip}」</div>` : '');
   $('intro').classList.add('show');   // M1: 自動では閉じない（タップでスタート）
 }
 // [v2.1] スキルボタン：担当の顔＋スキルの短い名前
@@ -736,7 +752,7 @@ function updateHud() {
   if (g.status === 'prep') {
     const n = g.endless ? (P.endless.countBase) : (g.stageDef.waves[0] ? g.stageDef.waves[0].units.length : 0);
     const gp = C.goalProgress(g);   // [v2.10] 目標つきチャレンジ：残り時間と進み具合
-    ph = gp ? `<span class="tag prep">${art2('hourglass', 'hic')}のこり</span>${fmt((C.prepOf(g) - g.tick) / 10)} ／ 目標 <b>${gp.now}/${gp.n}</b>`
+    ph = gp ? `<span class="tag prep">${art2('hourglass', 'hic')}のこり</span>${fmt((C.prepOf(g) - g.tick) / 10)} ／ ${gp.parts ? gp.parts.map((q, i) => `${['掘る', 'スライム'][i] || '目標'} <b>${q.now}/${q.n}</b>`).join(' ') : `目標 <b>${gp.now}/${gp.n}</b>`}`
       : `<span class="tag prep">${art2('hourglass', 'hic')}準備</span>${holding && C.prepEndsNext(g) ? '0:00' : fmt((C.prepOf(g) - g.tick) / 10)} ／ 次のひよっこ ${n}人`;
   } else {
     const wi = C.waveInfo(g);
@@ -1506,8 +1522,10 @@ function showResult() {
     }
     persist();
   }
-  const hasNext = !g.endless && r.won && stageId < P.stages.length && unlocked(stageId + 1);   // L2
+  const tNext = String(stageId)[0] === 't' && r.won ? P.trainings[P.trainings.findIndex(t => t.id === stageId) + 1] : null;   // [v2.15] 次のトレーニング
+  const hasNext = (!g.endless && r.won && stageId < P.stages.length && unlocked(stageId + 1)) || !!tNext;   // L2
   $('rNext').style.display = hasNext ? '' : 'none';
+  if (!ai && r.won && String(stageId)[0] === 't' && !tNext && !save.story8Cleared && !camp) setTimeout(() => toast('トレーニング ぜんぶクリア！ ストーリーが 遊べるようになった！', 3200), 900);
   $('rNext').textContent = '次へ'; $('rRetry').textContent = 'もう一度'; $('rSelect').textContent = 'あそぶ画面へ';
   $('rRetry').style.display = ''; $('rRestart').style.display = 'none'; $('rUpg').style.display = 'none';
   if (campMode) {
@@ -1849,6 +1867,7 @@ function bind() {
   $('rRetry').addEventListener('click', () => { if (campMode) retryCampaignStage(); else startStage(stageId, ai ? { ai: ai.name, demo, speed, skipIntro: true } : {}); });
   $('rNext').addEventListener('click', () => {
     if (campMode) { if (campNext) HOOKS.beforeNextStage(campNext, (sn) => startStage(sn.stage, { snapshot: sn, campaign: true, story: true })); return; }
+    if (String(stageId)[0] === 't') { const i = P.trainings.findIndex(t => t.id === stageId), nx = P.trainings[i + 1]; if (nx) startStage(nx.id); return; }
     if (unlocked(stageId + 1)) startStage(stageId + 1);
   });
   $('rSelect').addEventListener('click', () => { const cm = campMode; g = null; show(ai && demo || cm ? 'title' : 'select'); });
@@ -1900,7 +1919,7 @@ function openPause() {
   if (!g) return; paused = true; syncSwitches();
   // M1: ポーズ画面にも目標を表示
   const sd = g.stageDef;
-  $('pGoal').innerHTML = `<b>${stageId === 'endless' ? '無限の試練' : stageId === 'cx' ? `隠しステージ　${sd.name}` : String(stageId)[0] === 'c' ? `チャレンジ　${sd.name}` : `${campMode ? 'ストーリー ' : ''}ステージ${stageId}　${sd.name}`}</b><br>${GOALS[stageId] || sd.desc || ''}`;
+  $('pGoal').innerHTML = `<b>${stageId === 'endless' ? '無限の試練' : stageId === 'cx' ? `隠しステージ　${sd.name}` : String(stageId)[0] === 'c' ? `チャレンジ　${sd.name}` : String(stageId)[0] === 't' ? `トレーニング　${sd.name}` : `${campMode ? 'ストーリー ' : ''}ステージ${stageId}　${sd.name}`}</b><br>${GOALS[stageId] || sd.desc || ''}`;
   $('pSelect').textContent = campMode ? 'タイトルへ' : 'あそぶ画面へ';
   $('pRetry').textContent = 'やり直す'; $('pRetry').style.display = campMode ? 'none' : '';   // [v2.11.2] ストーリーは途中からやり直せない
   $('pause').classList.add('show');
@@ -1911,6 +1930,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.15', date: '2026-12-08', items: [ '<b>トレーニング</b>8つを追加（順番に解放）', 'ストーリーは、トレーニングをぜんぶクリアすると遊べるように（すでに遊んでいる人はそのまま）' ] },
   { ver: '2.14.6', date: '2026-12-06', items: [ 'ライゼル・ラストを強化画面で強化できるようにした（ゴーレムとは別のLV）' ] },
   { ver: '2.14.5', date: '2026-12-06', items: [ 'ホーム画面に追加したときの名前を「マイスターの塔3」に、アイコンをひよこの絵に' ] },
   { ver: '2.14.3', date: '2026-12-06', items: [ '鉱脈の見た目を3つに：オレンジの結晶＝サビ犬、青い結晶＝サビゴーレム、雷の岩＝ライゼル・ラスト', 'ライゼル・ラストの卵の絵を追加' ] },
@@ -1989,7 +2009,7 @@ try {
 } catch (e) { /* 読めなければ初期値 */ }
 function persistBook() { try { localStorage.setItem(BOOK_KEY, JSON.stringify(book)); } catch (e) { /* 保存できない環境 */ } }
 // 本当のプレイだけ数える（AI・デモは数えない）
-function counting() { return !ai && !demo; }
+function counting() { return !ai && !demo && String(stageId)[0] !== 't'; }   // [v2.15] トレーニングは図鑑・きろくに数えない
 let bookSeen = new Set(), playAcc = 0, playSaveAt = 0;
 function bookMeet(cid) {
   const f = book.foes[cid] || (book.foes[cid] = { met: 0, ko: 0 });
