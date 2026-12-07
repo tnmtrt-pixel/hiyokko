@@ -553,9 +553,15 @@ function startStage(id, opts) {
 function showIntro() {
   if (!g) return;
   const id = stageId, sd = g.stageDef, fid = founderOf(g), F = FOUNDER[fid], sk = P.founders[fid];
-  $('introName').textContent = id === 'endless' ? '無限の試練' : id === 'cx' ? `隠しステージ　${sd.name}` : String(id)[0] === 'c' ? `チャレンジ${id.slice(1)}　${sd.name}` : String(id)[0] === 't' ? `トレーニング${id.slice(1)}　${sd.name}` : `ステージ${id}　${sd.name}`;
+  $('introName').textContent = id === 'endless' ? '無限の試練' : id === 'cx' ? `隠しステージ　${sd.name}` : String(id)[0] === 'c' ? `チャレンジ${id.slice(1)}　${sd.name}` : String(id)[0] === 't' ? `${id.slice(1)}. ${sd.name}` : `ステージ${id}　${sd.name}`;
   $('introPower').innerHTML = `ハンマー <b style="color:#ffe08a;font-size:20px">${g.digPower}</b>　${sd.goal ? '制限時間' : '準備'} ${C.prepOf(g) / 10}秒`;
   const cp = g.campaign;
+  if (String(id)[0] === 't') {   // [v2.15.1] トレーニング：やることとコツだけ（担当・スキルは出さない）
+    $('introPower').innerHTML = `ハンマー <b style="color:#ffe08a;font-size:20px">${g.digPower}</b>　${sd.goal ? `制限時間 ${C.prepOf(g) / 10}秒` : ''}`;
+    $('introGoal').innerHTML = `<div class="tgoal"><small>やること</small><b>${sd.desc}</b></div>` +
+      `<div class="ttip">${faceHTML('kura')}<div><small>クーラのコツ</small>${sd.tip}</div></div>`;
+    $('intro').classList.add('show'); return;
+  }
   $('introGoal').innerHTML = `<div class="tanto">${faceHTML(fid)}<div><small>試練の担当</small><b style="color:${F.color}">${F.name}</b>　スキル「${sk.skill}」<br><small>${sk.desc}（1回だけ）</small></div></div>` +
     // [v2] キャンペーンの2ステージ目から：引き継いだ塔のようす
     (campMode && cp && cp.stage > 1
@@ -785,7 +791,7 @@ function updateHud() {
   syncSkillBtn();
   // [r2] 準備中は「スキル」の場所に「↶ もどす」（直前1回の壊しを取り消す）
   const prep = g.status === 'prep';
-  if (hudCache.prepBtn !== prep) { hudCache.prepBtn = prep; $('btnUndo').style.display = prep ? '' : 'none'; $('btnSkill').style.display = prep ? 'none' : ''; }
+  if (hudCache.prepBtn !== prep) { hudCache.prepBtn = prep; $('btnUndo').style.display = prep ? '' : 'none'; $('btnSkill').style.display = (prep || String(stageId)[0] === 't') ? 'none' : ''; }   // [v2.15.1] トレーニングはスキルなし
   if (prep) { const u = C.canUndo(g).ok && !ai; if (hudCache.un !== u) { hudCache.un = u; $('btnUndo').disabled = !u; } }
   updateNudge();
   const go = g.status === 'prep';
@@ -1930,6 +1936,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.15.1', date: '2026-12-08', items: [ 'トレーニングの説明をシンプルに（やること・コツだけ。スキルは使わない）' ] },
   { ver: '2.15', date: '2026-12-08', items: [ '<b>トレーニング</b>8つを追加（順番に解放）', 'ストーリーは、トレーニングをぜんぶクリアすると遊べるように（すでに遊んでいる人はそのまま）' ] },
   { ver: '2.14.6', date: '2026-12-06', items: [ 'ライゼル・ラストを強化画面で強化できるようにした（ゴーレムとは別のLV）' ] },
   { ver: '2.14.5', date: '2026-12-06', items: [ 'ホーム画面に追加したときの名前を「マイスターの塔3」に、アイコンをひよこの絵に' ] },

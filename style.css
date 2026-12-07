@@ -803,3 +803,7 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 #stageList .tnote { grid-column: 1/-1; display: flex; gap: 10px; align-items: center; background: rgba(255,250,235,.95); color: #3a2a10; border-radius: 12px; padding: 8px 10px; font-size: 13px; line-height: 1.45; }
 #stageList .tnote .face, #stageList .tnote img { flex: 0 0 auto; }
 #intro .ttip { margin-top: 8px; padding: 6px 8px; background: rgba(255,255,255,.08); border-radius: 8px; font-size: 13px; line-height: 1.5; }
+#intro .tgoal { background: rgba(255,224,138,.14); border: 2px solid rgba(255,224,138,.6); border-radius: 10px; padding: 10px; text-align: center; }
+#intro .tgoal small, #intro .ttip small { display: block; font-size: 11px; opacity: .75; margin-bottom: 2px; }
+#intro .tgoal b { font-size: 17px; line-height: 1.45; color: #fff3c4; }
+#intro .ttip { display: flex; gap: 8px; align-items: center; text-align: left; }
