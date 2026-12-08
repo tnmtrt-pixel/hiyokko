@@ -1442,6 +1442,15 @@ Renderer.prototype.draw = function (rt, now) {
       x.strokeStyle = 'rgba(255,255,255,.5)'; x.lineWidth = 1.5; x.beginPath(); x.arc(cx, cy, r * 1.25, 0, TAU); x.stroke();
     }
   }
+  // [v2.16] ひよっこの置いた罠（飴）・魔法陣
+  for (const it of g.intruders) if (it.traps) for (const tp of it.traps) {
+    if (!inView(tp.x, tp.y)) continue;
+    const [tx, ty] = this.cellCenter(tp.x, tp.y);
+    x.save(); x.globalAlpha = .75;
+    if (tp.stun) { x.fillStyle = '#ff7ac0'; x.beginPath(); x.arc(tx, ty + s * .2, s * .16, 0, TAU); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke(); }
+    else { x.translate(tx, ty); x.scale(1, .5); x.rotate(now * .003); x.strokeStyle = '#8fd0ff'; x.lineWidth = 3; x.beginPath(); x.arc(0, 0, s * 1.2, 0, TAU); x.stroke(); x.beginPath(); for (let k = 0; k <= 5; k++) { const a = k * TAU * 2 / 5; x[k ? 'lineTo' : 'moveTo'](Math.cos(a) * s * 1.1, Math.sin(a) * s * 1.1); } x.stroke(); }
+    x.restore();
+  }
   // ひよっこ
   for (const it of g.intruders) {
     if (!inView(it.x, it.y)) continue;
@@ -1457,6 +1466,7 @@ Renderer.prototype.draw = function (rt, now) {
     const carry = it.state === 'carry';
     if (it.chantT > 0) { x.save(); x.globalAlpha = .85; x.translate(cx, cy + s * .3); x.scale(1, .45); x.rotate(now * .002); drawEco(x, 'chant_circle', 0, 0, s * 1.5); x.restore(); }   // [v2.11] 復活の詠唱：足もとの魔法陣
     drawIntruder(x, it, cx + bob, cy, s, now, true, fy !== it.y || fx !== it.x);
+    if (it.robe > 0 || it.thornT > 0 || it.charging > 0) { x.save(); x.strokeStyle = it.charging > 0 ? 'rgba(255,230,80,.95)' : it.robe > 0 ? 'rgba(200,240,255,.85)' : 'rgba(255,140,200,.9)'; x.lineWidth = 3; x.setLineDash(it.thornT > 0 ? [4, 4] : []); x.beginPath(); x.arc(cx, cy, s * (.62 + .06 * Math.sin(now * .012)), 0, TAU); x.stroke(); x.restore(); }   // [v2.16] 天衣・トゲ盾・大技のため
     if (it.chantT > 0) drawEco(x, 'chant_pillar', cx, cy - s * .35, s * 1.1, .55 + .25 * Math.sin(now * .01));
     x.globalAlpha = 1;
     // [v2.4] 守りの構え（青い盾の輪）・しびれ（ちらつき光）
@@ -1678,6 +1688,18 @@ Renderer.prototype.ev = function (e, now) {
       break;
     }
     // [v2.4] スキル・新しい能力の演出
+    case 'tech': {   // [v2.16] ひよっこの技（塔2の技）
+      const COL = { '連射':'#ffd27a','周回':'#ffd27a','範囲':'#ffb060','設置':'#8fd0ff','連鎖':'#fff06a','回復':'#7dffa0','貫通':'#ff6a6a','降下':'#ffe9a0','追尾':'#d6b4ff','波動':'#ffa0e0',
+        '罠':'#ff7ac0','パワー':'#ff8a50','スピード':'#ffe07a','使い魔':'#c0c0ff','大技':'#fff06a','結界':'#fff6c0','防御':'#c8f0ff','反射':'#ff8ac8','一発':'#ff9a7a',
+        '突進':'#9a8aff','ブーメラン':'#a0e0ff','切開':'#a0f0ff','停止':'#7ac8ff','引力':'#c08aff','焼き':'#ff7a3a','鏡写し':'#b0b0ff','軌跡':'#ffb0e0','間合い':'#a0e8ff','投げ':'#80c0ff','陣':'#8fe0ff' };
+      const c = COL[e.tt] || '#fff', [ax, ay] = P(e.x, e.y);
+      if (e.line && e.cells.length) { const l = e.cells[e.cells.length - 1], [bx, by] = P(l[0], l[1]); F.beams.push({ x1: ax, y1: ay, x2: bx, y2: by, life: 0, max: 360, color: c }); }
+      if (e.chain) { let px = ax, py = ay; for (const [cx2, cy2] of e.cells) { const [bx, by] = P(cx2, cy2); F.beams.push({ x1: px, y1: py, x2: bx, y2: by, life: 0, max: 360, color: c }); px = bx; py = by; } }
+      for (const [cx2, cy2] of e.cells) { const [bx, by] = P(cx2, cy2);
+        if (e.drop) F.parts.push({ x: bx, y: by - s * 1.6, vx: 0, vy: s * .09, life: 0, max: 300, size: 7, color: c, grav: 0 });
+        F.rings.push({ x: bx, y: by, r0: s * .1, r1: s * (e.big ? .9 : .45), color: c, life: 0, max: 380, w: 3 }); }
+      if (!e.cells.length || e.tt === '範囲' || e.tt === '波動' || e.tt === '周回' || e.tt === '結界' || e.tt === '軌跡') F.rings.push({ x: ax, y: ay, r0: s * .3, r1: s * (e.tt === '軌跡' || e.tt === '波動' ? 2.6 : 1.5), color: c, life: 0, max: 450, w: 5 });
+      F.texts.push({ x: ax, y: ay - s * .95, text: e.n + '！', color: c, life: 0, max: 900, size: s * .36 }); break; }
     case 'spin': { const [cx, cy] = P(e.x, e.y); if (!fxImg('spin')) { F.rings.push({ x: cx, y: cy, r0: s * .3, r1: s * 1.3, color: '#ffd27a', life: 0, max: 400, w: 5 }); }
       else F.sprites.push({ name: 'spin', x: cx, y: cy, w: s * 2.6, h: s * 1.95, rot: 0, life: 0, max: 420 });
       F.texts.push({ x: cx, y: cy - s * .9, text: '回転斬り！', color: '#ffd27a', life: 0, max: 900, size: s * .38 }); break; }

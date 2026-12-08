@@ -397,6 +397,41 @@ const PARAMS = {
       goal:{ type:'born', kind:'raizel', n:1 }, desc:'電気の鉱脈を掘って、ライゼル・ラストを1匹 出そう。',
       preset:[ {dx:0,dy:4,charge:24}, {dx:-2,dy:0,charge:5}, {dx:2,dy:0,charge:5} ] },
   ],
+  // [v2.16] ひよっこの技：マイスターの塔2のキャラごとの技（名前・攻撃の種類）をマス目向けにしたもの。
+  //   交戦の外でも、技の届く所にサビがいれば自動で使う（cd＝間隔 tick、mp＝消費MP、mul＝攻撃力の倍率、r＝届く距離）
+  //   剣士の回転斬り・魔法使いの貫通の雷は、技に置きかわる（回復・気配さがし・守りの構えは職業の力として残る）
+  techs: {
+    wolf:     { n:'牙刃連射',     type:'連射',   mp:2, cd:40, r:3, mul:0.45, hits:3 },
+    fox:      { n:'まわる輪刃',   type:'周回',   mp:2, cd:45, mul:0.6 },
+    dodo:     { n:'籠手の衝撃波', type:'範囲',   mp:3, cd:60, r:2, mul:0.7, push:1 },
+    owl:      { n:'魔法陣の設置', type:'設置',   mp:3, cd:70, r:3, mul:0.35, ticks:50, every:10 },
+    gorilla:  { n:'100万ボルト',  type:'連鎖',   mp:3, cd:55, r:3, mul:0.8, jumps:3, jr:2, decay:0.8 },
+    mouse:    { n:'応急修理',     type:'回復',   mp:3, cd:70, r:2, heal:0.2 },
+    robot:    { n:'メカレーザー', type:'貫通',   mp:3, cd:55, len:5, mul:1.1 },
+    tsukiyo:  { n:'流れ星',       type:'降下',   mp:3, cd:55, r:4, mul:0.9, count:2 },
+    onmyo:    { n:'式神',         type:'追尾',   mp:3, cd:50, r:5, mul:0.6, count:2 },
+    rocker:   { n:'ギター音波',   type:'波動',   mp:3, cd:60, r:3, mul:0.55, push:1 },
+    nero:     { n:'キャンディの罠', type:'罠',   mp:2, cd:70, mul:0.4, stun:25, ticks:120 },
+    okajun:   { n:'剛拳',         type:'パワー', mp:3, cd:70, len:2, mul:2.0 },
+    hayate:   { n:'疾風拳',       type:'スピード', mp:2, cd:35, mul:0.35, hits:3, targets:2 },
+    kurogane: { n:'ニャボ隊',     type:'使い魔', mp:3, cd:60, r:3, mul:0.55, count:3 },
+    lionex:   { n:'雷鳴の咆哮',   type:'大技',   mp:0, cd:120, r:5, mul:2.2, charge:60 },
+    seraph:   { n:'祝福の光輪',   type:'結界',   mp:3, cd:60, mul:0.45, healOnKill:0.1 },
+    hakurou:  { n:'天衣の風',     type:'防御',   mp:3, cd:120, robe:0.3, mul:0.6, push:1 },
+    guardian: { n:'七色のトゲ盾', type:'反射',   mp:3, cd:120, ticks:80, reflect:0.4 },
+    spino:    { n:'化石の牙',     type:'一発',   mp:3, cd:90, mul:2.2, bigMul:2 },
+    raika:    { n:'黒閃ライド',   type:'突進',   mp:3, cd:60, len:3, mul:1.0 },
+    tsubasa:  { n:'燕返し',       type:'ブーメラン', mp:2, cd:50, len:4, mul:0.6 },
+    shiranagi:{ n:'雷のメス',     type:'切開',   mp:2, cd:45, len:3, mul:0.9 },
+    safegear: { n:'指差し停止',   type:'停止',   mp:3, cd:70, r:4, stun:20, count:1 },
+    gennou:   { n:'星霜の渦',     type:'引力',   mp:3, cd:65, r:2, mul:0.55, slow:40 },
+    raiga:    { n:'雷鎚の焼入れ', type:'焼き',   mp:3, cd:70, r:2, mul:0.6, burn:{ every:10, n:3, mul:0.15 }, push:1 },
+    kuromio:  { n:'影鏡の刃',     type:'鏡写し', mp:3, cd:55, len:4, mul:0.8 },
+    shion:    { n:'狐火の切り絵', type:'軌跡',   mp:3, cd:55, mul:0.7 },
+    pukari:   { n:'深雷の間合い', type:'間合い', mp:3, cd:45, mul:1.0 },
+    sakamata: { n:'鯱王チェーン', type:'投げ',   mp:3, cd:70, r:2, mul:1.1, splash:0.6 },
+    sora:     { n:'再生の陣',     type:'陣',     mp:0, cd:70, len:4, mul:1.2 },
+  },
   challenges: [
     { id:'c1', lv:3, founder:'kura', name:'わんわん大行進', desc:'サビ犬を合計15匹 生み出そう（間引いても数は減らない）。ひよっこは来ない。', prep:420, dig:120, parSec:540, veins:{iron:2, charge:2, mix:0}, rockRate:0.05, goal:{type:'born', kind:'tokage', n:15},
       waves:[] },
@@ -1372,7 +1407,13 @@ function hitIntruder(g, it, raw, src, opt) {
   opt = opt || {};
   const tr = it.traits;
   if (tr.dodge && g.rng() < tr.dodge.chance) { ev(g, { type: 'attack', from: src ? src.id : 0, to: it.id, dmg: 0, x: it.x, y: it.y, dodge: true }); return 0; }
-  const dmg = Math.max(1, Math.round(raw) - (opt.trueDmg ? 0 : intruderDef(g, it, !!opt.magic)));
+  let dmg = Math.max(1, Math.round(raw) - (opt.trueDmg ? 0 : intruderDef(g, it, !!opt.magic)));
+  if (it.robe > 0) {   // [v2.16] 天衣の風：衣がダメージを吸う。やぶれると突風で押し返す
+    const a = Math.min(it.robe, dmg); it.robe -= a; dmg -= a;
+    if (it.robe <= 0) techGust(g, it);
+    if (dmg <= 0) { ev(g, { type: 'attack', from: src ? src.id : 0, to: it.id, dmg: 0, x: it.x, y: it.y, guard: true }); return 0; }
+  }
+  if (it.thornT > 0 && src && src.isMonster && src.hp > 0 && !opt.magic && it.tech && it.tech.reflect) hitMonster(g, src, Math.max(1, Math.round(raw * it.tech.reflect)), it, { thorn: true });   // [v2.16] トゲ盾
   it.hp -= dmg;
   if (src && src.isMonster) it.killedBy = src.id;   // [v2.5] 最後に攻撃したサビ（ムシの回復用）
   if (it.hp <= 0 && tr.guts && !it.ts.guts) { it.hp = 1; it.ts.guts = true; }
@@ -1490,6 +1531,172 @@ function intruderHitMonster(g, it, target, mulExtra) {
         for (const m of g.monsters) if (m !== target && m.hp > 0 && man(m.x, m.y, target.x, target.y) <= 1) { other = m; break; }
         if (other) hitMonster(g, other, rollDmg(g, base * tr.chain.mul), it, { chain: true });
       }
+    }
+  }
+}
+// [v2.16] ひよっこの技（マイスターの塔2の技をマス目向けに）
+function techTargets(g, it, r, cheb) { return g.monsters.filter(m => m.hp > 0 && (cheb ? Math.max(Math.abs(m.x - it.x), Math.abs(m.y - it.y)) : man(m.x, m.y, it.x, it.y)) <= r); }
+function techLine(g, it, len, dir) {   // dir の方向へ、通路を len マス（壁で止まる）
+  const out = []; for (let k = 1; k <= len; k++) { const x = it.x + DX[dir] * k, y = it.y + DY[dir] * k; if (!passI(g, x, y)) break; out.push([x, y]); } return out;
+}
+function techLineDir(g, it, len) {   // サビがいちばん多くいる向き（いなければ -1）
+  let best = -1, bn = 0;
+  for (let d = 0; d < 4; d++) { const c = techLine(g, it, len, d); let n = 0; for (const m of g.monsters) if (m.hp > 0 && c.some(([x, y]) => m.x === x && m.y === y)) n++; if (n > bn) { bn = n; best = d; } }
+  return best;
+}
+function techHit(g, it, m, mul, extra) { if (m.hp > 0) { hitMonster(g, m, rollDmg(g, intruderAtkBase(g, it) * mul), it, Object.assign({ skill: true, magic: it.magic }, extra || {})); applyOnHit(g, it, m); } }
+function techPush(g, it, m, n) {   // ひよっこから遠ざかる向きへ押す（通路で、だれもいないマスだけ）
+  for (let k = 0; k < n; k++) {
+    const dx = Math.sign(m.x - it.x), dy = Math.sign(m.y - it.y), opts = Math.abs(m.x - it.x) >= Math.abs(m.y - it.y) ? [[dx, 0], [0, dy]] : [[0, dy], [dx, 0]];
+    let moved = false;
+    for (const [ox, oy] of opts) { if (!ox && !oy) continue; const x = m.x + ox, y = m.y + oy; if (passI(g, x, y) && !g.monsters.some(o => o !== m && o.hp > 0 && o.x === x && o.y === y)) { m.x = x; m.y = y; m.px = x; m.py = y; moved = true; break; } }
+    if (!moved) break;
+  }
+}
+function techGust(g, it) { const T = it.tech; ev(g, { type: 'tech', id: it.id, x: it.x, y: it.y, tt: '防御', n: '突風', cells: [] }); for (const m of techTargets(g, it, 1, true)) { techHit(g, it, m, T.mul); techPush(g, it, m, T.push || 1); } }
+function intruderTech(g, it) {
+  const T = it.tech; if (!T) return;
+  // 置いた罠・魔法陣（時間で消える）
+  if (it.traps) {
+    for (const tp of it.traps) {
+      tp.t--; if (tp.every && tp.t % tp.every === 0) for (const m of g.monsters) if (m.hp > 0 && man(m.x, m.y, tp.x, tp.y) <= (tp.r || 0)) techHit(g, it, m, T.mul);
+      if (tp.stun) for (const m of g.monsters) if (m.hp > 0 && m.x === tp.x && m.y === tp.y && !tp.used) { tp.used = true; m.stun = Math.max(m.stun || 0, tp.stun); techHit(g, it, m, T.mul); ev(g, { type: 'tech', id: it.id, x: tp.x, y: tp.y, tt: T.type, n: T.n, cells: [[tp.x, tp.y]] }); }
+    }
+    it.traps = it.traps.filter(tp => tp.t > 0 && !tp.used); if (!it.traps.length) it.traps = null;
+  }
+  if (it.charging > 0) {   // 大技：ためてから撃つ
+    if (--it.charging > 0) return;
+    let best = null, bn = 0;
+    for (const m of techTargets(g, it, T.r)) { const n = g.monsters.filter(o => o.hp > 0 && Math.abs(o.x - m.x) <= 1 && Math.abs(o.y - m.y) <= 1).length; if (n > bn) { bn = n; best = m; } }
+    if (!best) return;
+    const cells = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) cells.push([best.x + dx, best.y + dy]);
+    ev(g, { type: 'tech', id: it.id, x: it.x, y: it.y, tt: T.type, n: T.n, cells, big: true });
+    for (const m of g.monsters) if (m.hp > 0 && Math.abs(m.x - best.x) <= 1 && Math.abs(m.y - best.y) <= 1) techHit(g, it, m, T.mul, { magic: true });
+    return;
+  }
+  if (it.techCd > 0 || it.mp < T.mp || it.stunT > 0) return;
+  const use = (cells, extra) => { it.mp -= T.mp; it.techCd = T.cd; ev(g, Object.assign({ type: 'tech', id: it.id, x: it.x, y: it.y, tt: T.type, n: T.n, cells }, extra || {})); };
+  const near = (r, cheb) => techTargets(g, it, r, cheb);
+  const at = (ms) => ms.map(m => [m.x, m.y]);
+  switch (T.type) {
+    case '連射': case 'スピード': {   // 近い敵へ何度も
+      const ms = T.type === '連射' ? near(T.r) : near(1); if (!ms.length) return;
+      ms.sort((a, b) => man(a.x, a.y, it.x, it.y) - man(b.x, b.y, it.x, it.y));
+      const tg = ms.slice(0, T.targets || 1); use(at(tg));
+      for (const m of tg) for (let k = 0; k < T.hits; k++) techHit(g, it, m, T.mul);
+      return;
+    }
+    case '周回': case '結界': case '軌跡': {   // まわりを回る（軌跡はひとまわり大きい輪）
+      const r = T.type === '軌跡' ? 2 : 1, ms = near(r, true).filter(m => T.type !== '軌跡' || Math.max(Math.abs(m.x - it.x), Math.abs(m.y - it.y)) === 2 || r === 1);
+      if (!ms.length) return;
+      const cells = []; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r) cells.push([it.x + dx, it.y + dy]);
+      use(cells);
+      for (const m of ms) { const was = m.hp; techHit(g, it, m, T.mul); if (T.healOnKill && was > 0 && m.hp <= 0) { const h = Math.round(it.maxHp * T.healOnKill); it.hp = Math.min(it.maxHp, it.hp + h); ev(g, { type: 'heal', to: it.id, amt: h, x: it.x, y: it.y }); } }
+      return;
+    }
+    case '範囲': case '波動': case '焼き': case '引力': {   // まわりのマスをまとめて
+      const ms = near(T.r); if (!ms.length) return;
+      const cells = []; for (let dy = -T.r; dy <= T.r; dy++) for (let dx = -T.r; dx <= T.r; dx++) if (Math.abs(dx) + Math.abs(dy) <= T.r && (dx || dy)) cells.push([it.x + dx, it.y + dy]);
+      use(cells);
+      for (const m of ms) {
+        techHit(g, it, m, T.mul);
+        if (T.burn && m.hp > 0) { m.burnLeft = T.burn.n; m.burnEvery = T.burn.every; m.burnT = T.burn.every; m.burnDmg = Math.max(1, Math.round(intruderAtkBase(g, it) * T.burn.mul)); m.burnBy = it.id; }
+        if (T.slow && m.hp > 0) m.slow = Math.max(m.slow || 0, T.slow);
+        if (T.push && m.hp > 0) techPush(g, it, m, T.push);
+      }
+      return;
+    }
+    case '設置': {   // 敵の群れに魔法陣を描く
+      const ms = near(T.r); if (!ms.length) return;
+      const tg = ms.reduce((a, m) => (g.monsters.filter(o => o.hp > 0 && man(o.x, o.y, m.x, m.y) <= 1).length > g.monsters.filter(o => o.hp > 0 && man(o.x, o.y, a.x, a.y) <= 1).length ? m : a), ms[0]);
+      use([[tg.x, tg.y]], { trap: 'circle', ticks: T.ticks });
+      (it.traps || (it.traps = [])).push({ x: tg.x, y: tg.y, r: 1, t: T.ticks, every: T.every });
+      return;
+    }
+    case '罠': {   // 足元に飴を置く（ふれたサビを止めて削る）
+      if (!near(3).length || (it.traps && it.traps.length >= 2) || (it.traps && it.traps.some(tp => tp.x === it.x && tp.y === it.y))) return;
+      use([[it.x, it.y]], { trap: 'candy', ticks: T.ticks });
+      (it.traps || (it.traps = [])).push({ x: it.x, y: it.y, t: T.ticks, stun: T.stun });
+      return;
+    }
+    case '連鎖': {   // 近い敵に雷、となりの敵へ飛び移る
+      const ms = near(T.r); if (!ms.length) return;
+      ms.sort((a, b) => man(a.x, a.y, it.x, it.y) - man(b.x, b.y, it.x, it.y));
+      const chain = [ms[0]];
+      for (let k = 0; k < T.jumps; k++) { const last = chain[chain.length - 1], nx = g.monsters.find(m => m.hp > 0 && !chain.includes(m) && man(m.x, m.y, last.x, last.y) <= T.jr); if (!nx) break; chain.push(nx); }
+      use(at(chain), { chain: true });
+      chain.forEach((m, k) => techHit(g, it, m, T.mul * Math.pow(T.decay, k)));
+      return;
+    }
+    case '回復': {   // ときどき自分とまわりの仲間を回復
+      const allies = g.intruders.filter(o => alive(o) && man(o.x, o.y, it.x, it.y) <= T.r && o.hp < o.maxHp);
+      if (!allies.length || !near(4).length && !allies.some(o => o.hp < o.maxHp * 0.7)) return;
+      use(at(allies));
+      for (const o of allies) { const h = Math.round(o.maxHp * T.heal); o.hp = Math.min(o.maxHp, o.hp + h); ev(g, { type: 'heal', to: o.id, amt: h, x: o.x, y: o.y }); }
+      return;
+    }
+    case '貫通': case '突進': case 'ブーメラン': case '切開': case 'パワー': case '陣': {   // 一直線
+      const d = techLineDir(g, it, T.len); if (d < 0) return;
+      const cells = techLine(g, it, T.len, d); use(cells, { line: true, dir: d });
+      const hits = T.type === 'ブーメラン' ? 2 : 1;
+      for (const m of g.monsters) if (m.hp > 0 && cells.some(([x, y]) => m.x === x && m.y === y)) for (let k = 0; k < hits; k++) techHit(g, it, m, T.mul);
+      if (T.type === '陣') { const back = techLine(g, it, T.len, (d + 2) % 4); for (const m of g.monsters) if (m.hp > 0 && back.some(([x, y]) => m.x === x && m.y === y)) techHit(g, it, m, T.mul); }
+      return;
+    }
+    case '鏡写し': {   // 前と、反対側（影の刃）へ
+      const d = techLineDir(g, it, T.len); if (d < 0) return;
+      const a = techLine(g, it, T.len, d), b = techLine(g, it, T.len, (d + 2) % 4), cells = a.concat(b); use(cells, { line: true, dir: d });
+      for (const m of g.monsters) if (m.hp > 0 && cells.some(([x, y]) => m.x === x && m.y === y)) techHit(g, it, m, T.mul);
+      return;
+    }
+    case '降下': case '追尾': case '使い魔': {   // 離れた敵の上に落とす／追いかける（壁をこえて届く）
+      const ms = near(T.r); if (!ms.length) return;
+      const tg = []; for (let k = 0; k < T.count; k++) tg.push(T.type === '追尾' ? ms.reduce((a, m) => m.hp < a.hp ? m : a, ms[0]) : ms[Math.floor(g.rng() * ms.length)]);
+      use(at(tg), { drop: T.type === '降下', seek: T.type !== '降下' });
+      for (const m of tg) techHit(g, it, m, T.mul);
+      return;
+    }
+    case '大技': {   // ためてから、敵がいちばん多い所へ巨大な雷
+      if (!near(T.r).length) return;
+      it.techCd = T.cd; it.charging = T.charge; ev(g, { type: 'tech', id: it.id, x: it.x, y: it.y, tt: T.type, n: T.n + '（ため）', cells: [], charge: true });
+      return;
+    }
+    case '防御': {   // 風の衣をまとう
+      if (it.robe > 0 || !near(2).length) return;
+      use([]); it.robe = Math.round(it.maxHp * T.robe);
+      return;
+    }
+    case '反射': {   // トゲ盾
+      if (it.thornT > 0 || !near(1).length) return;
+      use([]); it.thornT = T.ticks;
+      return;
+    }
+    case '一発': {   // 重くかみつく（強いサビに2倍）
+      const ms = near(1); if (!ms.length) return;
+      const t = ms.reduce((a, m) => m.hp > a.hp ? m : a, ms[0]); use([[t.x, t.y]]);
+      techHit(g, it, t, T.mul * (g.P.monsters[t.kind].tier >= 3 ? T.bigMul : 1));
+      return;
+    }
+    case '停止': {   // いちばん近いサビを止める
+      const ms = near(T.r).filter(m => !(m.stun > 0)); if (!ms.length) return;
+      ms.sort((a, b) => man(a.x, a.y, it.x, it.y) - man(b.x, b.y, it.x, it.y));
+      const tg = ms.slice(0, T.count); use(at(tg));
+      for (const m of tg) m.stun = Math.max(m.stun || 0, T.stun);
+      return;
+    }
+    case '間合い': {   // ちょうど2マスはなれた敵だけ
+      const ms = g.monsters.filter(m => m.hp > 0 && man(m.x, m.y, it.x, it.y) === 2); if (!ms.length) return;
+      const cells = []; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.abs(dx) + Math.abs(dy) === 2) cells.push([it.x + dx, it.y + dy]);
+      use(cells); for (const m of ms) techHit(g, it, m, T.mul);
+      return;
+    }
+    case '投げ': {   // 強いサビを鎖で引っかけ、ほかのサビの上へ投げつける
+      const ms = near(T.r); if (!ms.length) return;
+      const t = ms.reduce((a, m) => m.hp > a.hp ? m : a, ms[0]), others = g.monsters.filter(m => m.hp > 0 && m !== t && man(m.x, m.y, t.x, t.y) <= 2);
+      const land = others[0] || t; use([[t.x, t.y], [land.x, land.y]]);
+      techHit(g, it, t, T.mul);
+      for (const m of g.monsters) if (m.hp > 0 && m !== t && man(m.x, m.y, land.x, land.y) <= 1) techHit(g, it, m, T.mul * T.splash);
+      return;
     }
   }
 }
@@ -2071,7 +2278,8 @@ function makeIntruder(g, cid, hpMul, atkMul, lv) {
     atk: S.atk, atkCd: base.atkCd, range: base.range || 1, moveTicks: base.moveTicks, pdef: S.pdef, mdef: S.mdef,
     aoe: base.aoe || 0, heal: base.heal || 0, healCd: base.healCd || 0, healRange: base.healRange || 0,
     magic: !!base.magic, spellMp: base.spellMp || 0, weakMul: base.weakMul || 0.4,
-    skill: base.skill || null, skillCd: 0, guardT: 0, stunT: 0, mpT: 0,
+    skill: (P.techs[cid] && base.skill && (base.skill.id === 'spin' || base.skill.id === 'bolt')) ? null : (base.skill || null), skillCd: 0, guardT: 0, stunT: 0, mpT: 0,
+    tech: P.techs[cid] || null, techCd: P.techs[cid] ? Math.round(P.techs[cid].cd / 2) : 0, robe: 0, thornT: 0, traps: null,
     vision: base.vision || P.intruderCommon.vision,
     traits: ch.traits || {}, ts: {}, growBonus: 0,
     state: ch.cls === 'priest' ? 'follow' : 'explore',
@@ -2355,6 +2563,7 @@ function intruderUpdate(g, it) {
     }
   } else it.chantT = 0;
   if (it.skillCd > 0) it.skillCd--;
+  if (it.techCd > 0) it.techCd--; if (it.thornT > 0) it.thornT--;
   if (it.guardT > 0) it.guardT--;
   // [r2] call の効果切れ：自分で匠を見ていなければ探索にもどる
   if (it.callT > 0 && --it.callT <= 0 && !it.saw && it.state === 'chase') it.state = it.cls === 'priest' ? 'follow' : 'explore';
@@ -2429,6 +2638,7 @@ function intruderUpdate(g, it) {
     it.mp -= SK.mp; it.skillCd = SK.cd; it.state = 'chase'; it.callT = Math.max(it.callT, SK.ticks);
     ev(g, { type: 'sense', id: it.id, x: it.x, y: it.y, tx: ma.x, ty: ma.y });
   }
+  if (it.tech && it.state !== 'carry') intruderTech(g, it);   // [v2.16] 技
   // 2. 交戦
   let nextDir = null, marching = false;
   if (it.state !== 'carry') {
