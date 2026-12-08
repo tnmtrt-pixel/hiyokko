@@ -1699,7 +1699,7 @@ Renderer.prototype.ev = function (e, now) {
         if (e.drop) F.parts.push({ x: bx, y: by - s * 1.6, vx: 0, vy: s * .09, life: 0, max: 300, size: 7, color: c, grav: 0 });
         F.rings.push({ x: bx, y: by, r0: s * .1, r1: s * (e.big ? .9 : .45), color: c, life: 0, max: 380, w: 3 }); }
       if (!e.cells.length || e.tt === '範囲' || e.tt === '波動' || e.tt === '周回' || e.tt === '結界' || e.tt === '軌跡') F.rings.push({ x: ax, y: ay, r0: s * .3, r1: s * (e.tt === '軌跡' || e.tt === '波動' ? 2.6 : 1.5), color: c, life: 0, max: 450, w: 5 });
-      F.texts.push({ x: ax, y: ay - s * .95, text: e.n + '！', color: c, life: 0, max: 900, size: s * .36 }); break; }
+      F.texts.push({ x: ax, y: ay - s * .95, text: e.n + (e.lv > 1 ? ` Lv${e.lv}` : '') + '！', color: c, life: 0, max: 900, size: s * .36 }); break; }
     case 'spin': { const [cx, cy] = P(e.x, e.y); if (!fxImg('spin')) { F.rings.push({ x: cx, y: cy, r0: s * .3, r1: s * 1.3, color: '#ffd27a', life: 0, max: 400, w: 5 }); }
       else F.sprites.push({ name: 'spin', x: cx, y: cy, w: s * 2.6, h: s * 1.95, rot: 0, life: 0, max: 420 });
       F.texts.push({ x: cx, y: cy - s * .9, text: '回転斬り！', color: '#ffd27a', life: 0, max: 900, size: s * .38 }); break; }

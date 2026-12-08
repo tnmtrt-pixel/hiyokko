@@ -1936,6 +1936,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.16.2', date: '2026-12-08', items: [ 'ひよっこの技にLv（1〜5）。LVが高いほど強化版の技になる' ] },
   { ver: '2.16.1', date: '2026-12-08', items: [ 'ひよっこ登場のイラストが切れないように', 'パンピ・ケタケタ・ツギハギは登場しないように（図鑑からも外した）' ] },
   { ver: '2.16', date: '2026-12-08', items: [ 'ひよっこの攻撃を<b>マイスターの塔2の技</b>に（キャラごとの技・攻撃の種類。例：ウルフ「牙刃連射」、ドド先輩「籠手の衝撃波」、ツキヨ「流れ星」）', '図鑑のひよっこに技を表示' ] },
   { ver: '2.15.1', date: '2026-12-08', items: [ 'トレーニングの説明をシンプルに（やること・コツだけ。スキルは使わない）' ] },
@@ -2149,7 +2150,7 @@ function bookDetail(t, id) {
     html = `<div class="bdh"><span class="bpic" style="background-image:url(${foePic(id)});border-color:${ch.cls === 'boss' ? '#e02020' : cl.color}"></span>${wk ? `<span class="bwalk" style="background-image:url(${wk})"></span>` : ''}` +
       `<div><b class="bnm">${ch.name}</b><br>${ci ? `<span class="uic clsic" style="background-image:url(${ci})"></span>` : ''}<b style="color:${ch.cls === 'boss' ? '#ff6a6a' : cl.color}">【${cl.label}】</b>${S.isBoss ? ` <span class="lvb">Lv${S.lv}</span>` : ''}</div></div>` +
       `<div class="bst"><span>HP<b>${S.hp}</b></span><span>MP<b>${S.mp}</b></span><span>攻撃<b>${f1(S.atk)}</b></span><span>物防<b>${S.pdef}</b></span><span>魔防<b>${S.mdef}</b></span><span>はやさ<b>${S.spd}</b></span></div>` +
-      (b.skill ? `<p>スキル：<b>${b.skill.name}</b>（MP${b.skill.mp}）${SKILL_TX[b.skill.id] || ''}</p>` : '') + (b.magic ? '<p>攻撃は<b>魔法</b>（MPを使う）</p>' : '') + (P.techs[id] ? `<p>技：<b>${P.techs[id].n}</b>（${P.techs[id].type}）</p>` : '') + (b.revive ? `<p>あきらめて帰らない。仲間が倒れると、まわり${b.revive.safe}マスにサビがいない所で<b>詠唱して復活</b>させる（MP${b.revive.mp}・攻撃すると止まる）</p>` : '') +
+      (b.skill ? `<p>スキル：<b>${b.skill.name}</b>（MP${b.skill.mp}）${SKILL_TX[b.skill.id] || ''}</p>` : '') + (b.magic ? '<p>攻撃は<b>魔法</b>（MPを使う）</p>' : '') + (P.techs[id] ? `<p>技：<b>${P.techs[id].n}</b>（${P.techs[id].type}）<br><small>技はLV10ごとに強くなる（Lv1〜5）。${S.lv ? `このステータスのときは Lv${C.techLvOf(S.lv)}` : ''}</small></p>` : '') + (b.revive ? `<p>あきらめて帰らない。仲間が倒れると、まわり${b.revive.safe}マスにサビがいない所で<b>詠唱して復活</b>させる（MP${b.revive.mp}・攻撃すると止まる）</p>` : '') +
       (tr ? `<p>特性：${tr}</p>` : '') + `<p class="bcnt">出会った回数 <b>${f.met}</b>　倒した回数 <b>${f.ko}</b></p>` + stNote;
   } else if (MON_EXTRA[id]) {
     const pc = monPic(id);

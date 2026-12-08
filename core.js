@@ -1535,6 +1535,28 @@ function intruderHitMonster(g, it, target, mulExtra) {
   }
 }
 // [v2.16] ひよっこの技（マイスターの塔2の技をマス目向けに）
+// [v2.16.2] 技のLv（1〜5）＝ひよっこのLVで決まる（LV10ごとに+1。ストーリー後半・裏ストーリーほど強化版）
+//   Lvごとに 威力 +12%・間隔 −6%。Lv3・Lv5 で種類ごとの強化（塔2の技の強化と同じ方向：数が増える・長くなる・広がる）
+function techLvOf(lv) { return Math.max(1, Math.min(5, 1 + Math.floor((lv || 1) / 10))); }
+function techAt(T0, lv) {
+  const L = techLvOf(lv), T = Object.assign({}, T0, { lv: L }), up = (L >= 3 ? 1 : 0) + (L >= 5 ? 1 : 0);
+  if (T.mul) T.mul = T0.mul * (1 + 0.12 * (L - 1));
+  T.cd = Math.round(T0.cd * (1 - 0.06 * (L - 1)));
+  switch (T.type) {
+    case '連射': case 'スピード': T.hits = T0.hits + up; break;
+    case '範囲': case '波動': case '焼き': case '引力': if (L >= 5) T.r = T0.r + 1; break;
+    case '設置': T.ticks = Math.round(T0.ticks * (1 + 0.25 * up)); break;
+    case '連鎖': T.jumps = T0.jumps + up; break;
+    case '回復': T.heal = T0.heal + 0.05 * (L - 1); break;
+    case '貫通': case '突進': case 'ブーメラン': case '切開': case 'パワー': case '陣': case '鏡写し': T.len = T0.len + up; break;
+    case '降下': case '追尾': case '使い魔': T.count = T0.count + up; break;
+    case '罠': T.stun = T0.stun + 5 * (L - 1); break;
+    case '防御': T.robe = T0.robe + 0.05 * (L - 1); break;
+    case '反射': T.reflect = T0.reflect + 0.05 * (L - 1); break;
+    case '停止': T.count = T0.count + (L >= 3 ? 1 : 0); T.stun = T0.stun + 5 * (L - 1); break;
+  }
+  return T;
+}
 function techTargets(g, it, r, cheb) { return g.monsters.filter(m => m.hp > 0 && (cheb ? Math.max(Math.abs(m.x - it.x), Math.abs(m.y - it.y)) : man(m.x, m.y, it.x, it.y)) <= r); }
 function techLine(g, it, len, dir) {   // dir の方向へ、通路を len マス（壁で止まる）
   const out = []; for (let k = 1; k <= len; k++) { const x = it.x + DX[dir] * k, y = it.y + DY[dir] * k; if (!passI(g, x, y)) break; out.push([x, y]); } return out;
@@ -1575,7 +1597,7 @@ function intruderTech(g, it) {
     return;
   }
   if (it.techCd > 0 || it.mp < T.mp || it.stunT > 0) return;
-  const use = (cells, extra) => { it.mp -= T.mp; it.techCd = T.cd; ev(g, Object.assign({ type: 'tech', id: it.id, x: it.x, y: it.y, tt: T.type, n: T.n, cells }, extra || {})); };
+  const use = (cells, extra) => { it.mp -= T.mp; it.techCd = T.cd; ev(g, Object.assign({ type: 'tech', id: it.id, x: it.x, y: it.y, tt: T.type, n: T.n, lv: T.lv, cells }, extra || {})); };
   const near = (r, cheb) => techTargets(g, it, r, cheb);
   const at = (ms) => ms.map(m => [m.x, m.y]);
   switch (T.type) {
@@ -2279,7 +2301,7 @@ function makeIntruder(g, cid, hpMul, atkMul, lv) {
     aoe: base.aoe || 0, heal: base.heal || 0, healCd: base.healCd || 0, healRange: base.healRange || 0,
     magic: !!base.magic, spellMp: base.spellMp || 0, weakMul: base.weakMul || 0.4,
     skill: (P.techs[cid] && base.skill && (base.skill.id === 'spin' || base.skill.id === 'bolt')) ? null : (base.skill || null), skillCd: 0, guardT: 0, stunT: 0, mpT: 0,
-    tech: P.techs[cid] || null, techCd: P.techs[cid] ? Math.round(P.techs[cid].cd / 2) : 0, robe: 0, thornT: 0, traps: null,
+    tech: P.techs[cid] ? techAt(P.techs[cid], S.lv) : null, techCd: P.techs[cid] ? Math.round(P.techs[cid].cd / 2) : 0, robe: 0, thornT: 0, traps: null,
     vision: base.vision || P.intruderCommon.vision,
     traits: ch.traits || {}, ts: {}, growBonus: 0,
     state: ch.cls === 'priest' ? 'follow' : 'explore',
@@ -3014,7 +3036,7 @@ return {
   PARAMS, T, DX, DY, KINDS,
   mulberry32, createGame, step, run, intruderAtkBase, canDig, previewDig, previewVals, dig, canUndo, undoDig, moveMaster, startInvasion, useSkill, fatigueMul,
   distMap, bfsFind, passI, passM, nutrientTotal, hashGame, waveInfo, countAll, simulateExplore, inLine, capOf, pathWithin,
-  gridInfo, exportSnapshot, stageResult, nextStageSnapshot, campaignStart, canTeleportMaster, masterEntDist, prepEndsNext, prepOf, goalProgress, nextEntry, soilDepthMap, rle, unrle,
+  techAt, techLvOf, gridInfo, exportSnapshot, stageResult, nextStageSnapshot, campaignStart, canTeleportMaster, masterEntDist, prepEndsNext, prepOf, goalProgress, nextEntry, soilDepthMap, rle, unrle,
   newUpg, normUpg, upgMax, upgNeed, upgPour, monMul, bagBonus, rewardBonus, rockCostOf, applyUpgGame, upgradeSnapshot,
   intruderStats, monAtkBase, monDef, monMove, baseHp, nestOK, intruderDef,
 };
