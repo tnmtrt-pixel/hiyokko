@@ -1936,6 +1936,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.16.1', date: '2026-12-08', items: [ 'ひよっこ登場のイラストが切れないように', 'パンピ・ケタケタ・ツギハギは登場しないように（図鑑からも外した）' ] },
   { ver: '2.16', date: '2026-12-08', items: [ 'ひよっこの攻撃を<b>マイスターの塔2の技</b>に（キャラごとの技・攻撃の種類。例：ウルフ「牙刃連射」、ドド先輩「籠手の衝撃波」、ツキヨ「流れ星」）', '図鑑のひよっこに技を表示' ] },
   { ver: '2.15.1', date: '2026-12-08', items: [ 'トレーニングの説明をシンプルに（やること・コツだけ。スキルは使わない）' ] },
   { ver: '2.15', date: '2026-12-08', items: [ '<b>トレーニング</b>8つを追加（順番に解放）', 'ストーリーは、トレーニングをぜんぶクリアすると遊べるように（すでに遊んでいる人はそのまま）' ] },
@@ -2107,7 +2108,8 @@ const HOW_TX = (() => { const D = P.dig; return { sabigoro: `鉄分 ${D.t1}〜${
 const GROW_TX = { sabigoro: 'つぼみ→花→枯れると増える', nejimushi: '一本道でサナギ→成虫が幼虫を産む', tokage: '2×3以上の空間に巣を作って卵', hibana: '体力が多くなると分裂', lamp: '電力がたまると分裂', golem: '弱ると卵を産んで倒れる（数は増えない）', raizel: '弱ると卵を産んで倒れる（数は増えない）' };
 const ATK_TX = { sabigoro: '物理', nejimushi: '物理', tokage: '物理・見つけると速くなる', hibana: '魔法・MPを減らす', lamp: `魔法・まっすぐ${PM.lamp.range}マスの雷・ちらつき光`, golem: '物理・となりにかみつき＋横一列に火炎', raizel: `魔法・横一列${PM.raizel.breath.range}マスをつらぬく雷翼ブレス・まわりのサビを強くする` };
 let bookTab = 'foe';
-function foeIds() { return Object.keys(P.chars).sort((a, b) => (P.chars[a].cls === 'boss') - (P.chars[b].cls === 'boss')); }
+const HIDE_FOES = ['panpi', 'keta', 'tsugi'];   // [v2.16.1] 登場させないキャラは図鑑にも出さない
+function foeIds() { return Object.keys(P.chars).filter(k => !HIDE_FOES.includes(k)).sort((a, b) => (P.chars[a].cls === 'boss') - (P.chars[b].cls === 'boss')); }
 function foeKnown(cid) { return !!(book.foes[cid] && book.foes[cid].met > 0); }
 function monKnown(k) { return book.mons[k] != null; }
 function foePic(cid) { return R.faceURL(cid) || `img/${cid}.webp`; }
@@ -2216,7 +2218,7 @@ function boot() {
   else if (DBG === 'opening') talk(STORY.opening);
   requestAnimationFrame(frame);
   // テスト用フック
-  window.__horisugi = { openUpgrade: (o) => openUpgrade(o), get game() { return g; }, startStage, show, get speed() { return speed; }, set speed(v) { speed = v; },
+  window.__horisugi = { openUpgrade: (o) => openUpgrade(o), cutin: (...a) => cutin(...a), get game() { return g; }, startStage, show, get speed() { return speed; }, set speed(v) { speed = v; },
     get tut() { return tut ? { step: tut.step, target: rend.tutCell } : null; },
     // セル中心の画面座標（テスト用）
     // [ls] 拡大・スクロールしているので、そのマスが画面の外なら見える所までスクロールしてから座標を返す

@@ -479,9 +479,9 @@ const PARAMS = {
     refill:{ every:20, idleTicks:300, nutrient:[5, 14], minRow:3 },
     skillPerBoss:1, skillMax:1, bossHpScale:0.7,   // ボスのHPは（ウェーブ倍率×0.7）   // [r2] ボスウェーブで匠スキルが回復
     pool:{ warrior:['wolf','gorilla','rocker','raika','okajun','sakamata'],
-           mage:['onmyo','tsukiyo','nero','shion','kuromio','panpi','pukari'],
-           priest:['dodo','seraph','shiranagi','tsugi','owl','gennou'],
-           scout:['fox','mouse','hayate','tsubasa','keta'],
+           mage:['onmyo','tsukiyo','nero','shion','kuromio','pukari'],
+           priest:['dodo','seraph','shiranagi','owl','gennou'],
+           scout:['fox','mouse','hayate','tsubasa'],   // [v2.16.1] パンピ・ケタケタ・ツギハギは登場させない
            tank:['robot','guardian','kurogane','raiga','safegear','hakurou','spino'] },
   },
 };

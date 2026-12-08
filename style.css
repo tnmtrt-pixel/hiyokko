@@ -218,12 +218,12 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 .toast.show { opacity: 1; }
 
 /* カットイン */
-.cutin { position: absolute; left: 0; right: 0; top: 34%; height: 130px; pointer-events: none; display: none; z-index: 7; overflow: hidden; }
+.cutin { position: absolute; left: 0; right: 0; top: 34%; height: 130px; pointer-events: none; display: none; z-index: 7; overflow: visible; }   /* [v2.16.1] 絵が帯からはみ出してよい（頭が切れないように） */
 .cutin.show { display: block; animation: cutband 1.2s ease-out forwards; }
 .cutin .band { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(20,60,160,.0), rgba(20,60,160,.92) 15%, rgba(20,60,160,.92) 85%, rgba(20,60,160,0)); border-top: 3px solid var(--gold); border-bottom: 3px solid var(--gold); }
 .cutin.boss .band { background: linear-gradient(90deg, rgba(150,20,30,0), rgba(150,20,30,.92) 15%, rgba(150,20,30,.92) 85%, rgba(150,20,30,0)); }
-.cutin img { position: absolute; left: 4%; bottom: -10px; height: 160px; animation: slidein .35s ease-out; filter: drop-shadow(0 0 12px rgba(255,255,255,.7)); }
-.cutin .line { position: absolute; left: 36%; right: 4%; top: 50%; transform: translateY(-50%); font-size: 19px; font-weight: 900; line-height: 1.35; text-shadow: 0 2px 0 #000, 0 0 10px rgba(0,0,0,.8); animation: slidein2 .4s ease-out; }
+.cutin img { position: absolute; left: 3%; bottom: 3px; height: 165px; max-width: 40%; object-fit: contain; object-position: center bottom; animation: slidein .35s ease-out; filter: drop-shadow(0 0 12px rgba(255,255,255,.7)); }
+.cutin .line { position: absolute; left: 44%; right: 4%; top: 50%; transform: translateY(-50%); font-size: 19px; font-weight: 900; line-height: 1.35; text-shadow: 0 2px 0 #000, 0 0 10px rgba(0,0,0,.8); animation: slidein2 .4s ease-out; }
 .cutin .line small { display: block; font-size: 13px; color: var(--gold2); }
 @keyframes cutband { 0% { opacity: 0; transform: scaleY(.2); } 12% { opacity: 1; transform: scaleY(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes slidein { from { transform: translateX(-120%); } to { transform: none; } }
