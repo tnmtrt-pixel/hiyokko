@@ -374,7 +374,7 @@ const PARAMS = {
     { id:'t1', lv:1, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'はじめてのひと掘り', prep:180, dig:40, parSec:240, tip:'壁をタップして掘ってみよう。養分のある壁を掘るとサビスライムが生まれるよ。',
       goal:{ type:'all', list:[ { type:'dig', n:5 }, { type:'born', kind:'sabigoro', n:1 } ] }, desc:'壁を5つ掘って、サビスライムを1匹 出そう。',
       preset:[ {dx:-2,dy:0,iron:5}, {dx:2,dy:0,iron:5}, {dx:-1,dy:1,iron:4}, {dx:1,dy:1,iron:4} ] },
-    { id:'t2', lv:1, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'サビの花をさかせよう', prep:240, dig:60, parSec:300, tip:'スライムは壁の鉄分を吸って、つぼみになる。つぼみが育つと花がさくよ。',
+    { id:'t2', lv:1, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'サビの花をさかせよう', only:['sabigoro'], prep:240, dig:60, parSec:300, tip:'スライムは壁の鉄分を吸って、つぼみになる。つぼみが育つと花がさくよ。',
       goal:{ type:'bloom', n:1 }, desc:'サビの花を1つ さかせよう。',
       preset:[ {dx:-2,dy:0,iron:6}, {dx:2,dy:0,iron:6}, {dx:-2,dy:1,iron:6}, {dx:2,dy:1,iron:6}, {dx:0,dy:2,iron:6} ] },
     { id:'t3', lv:1, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'ワームのごはん', prep:300, dig:80, parSec:360, tip:'ボルトワームはつぼみと花を食べて大きくなる。スライムをたくさん育てておこう。',
@@ -441,6 +441,7 @@ const PARAMS = {
     { id:'c3', lv:3, founder:'kura', name:'スライムだけの塔', desc:'生まれるのはサビスライムだけ。ひよっこ1人から守ろう。', prep:120, dig:60, parSec:240, veins:{iron:2, charge:2, mix:0}, rockRate:0.05, only:['sabigoro'],
       waves:[ {at:0, units:[ {id:'kurogane', lv:10, hp:144, mp:48, atk:60, pdef:30, mdef:0, title:'九つの命の黒猫', line:'にゃっ！ スライムなんて こわくないにゃ！'} ]} ] },
     { id:'c4', lv:3, founder:'kura', name:'ゴーレムをさがせ', desc:'5分以内に サビゴーレムを1匹 生み出そう。ひよっこは来ない。', prep:300, dig:110, parSec:420, veins:{iron:2, charge:2, mix:0}, rockRate:0.05, goal:{type:'born', kind:'golem', n:1},
+      preset:[ {dx:-7,dy:9,iron:25}, {dx:7,dy:11,iron:25} ],   // [v2.16.3] ゴーレムは濃い鉄の鉱脈（24以上）から。遠くに2か所かくしておく
       waves:[] },
     { id:'c5', lv:3, founder:'kura', name:'ワームの行進', desc:'ボルトワームの成虫を 同時に5匹 そろえよう（生まれるのはスライムとワームだけ）。', prep:360, dig:90, parSec:480, veins:{iron:2, charge:2, mix:0}, rockRate:0.05, only:['sabigoro','nejimushi'], goal:{type:'alive', kind:'nejimushi', adult:true, n:5},
       waves:[] },
