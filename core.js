@@ -67,7 +67,7 @@ const PARAMS = {
   // [pr] いきもの は「2系統×3段＝6種」。lines の並び順＝図鑑・（今後の）強化画面の6枠の並び順。
   lines: {
     iron:   ['sabigoro', 'nejimushi', 'tokage'],   // 鉄（養分）系：サビスライム → ボルトワーム → サビ犬
-    charge: ['hibana',   'lamp',      'golem'],    // 電気（魔分）系：火花小鬼 → サビ電灯 → サビゴーレム
+    charge: ['hibana',   'lamp'],                 // 電気（魔分）系：火花小鬼 → サビ電灯。[v2.16.4] 3段目は鉱脈から：鉄の鉱脈→サビ犬（24以上はサビゴーレム）、電気の鉱脈→ライゼル・ラスト
   },
   // 種ごとの数値はすべて monsters[id] にまとめる。先頭の行＝基本ステータス（強化LVはこの行の hp/atk に倍率を掛ける）、
   // 2行目以降＝その種のふるまい。cap＝この種の上限数。
@@ -135,7 +135,7 @@ const PARAMS = {
       pheromone:{ ironAtLeast:5, cost:5, hp:30, decayEvery:20, stunBase:10, immune:30, spacing:3 } },
     // サビゴーレム（切り札）：電気の鉱脈を壊すと生まれる（まれ）。サビ犬・サビ電灯を食べる。まわり1マスをまとめて殴る（物理）。
     //   戦ってHPが layEgg.hpBelow を切ると、卵を産んで倒れる。卵の強さ（boost）は体の鉄分＋電力で決まる
-    golem:    { name:'サビゴーレム', line:'charge', tier:3,
+    golem:    { name:'サビゴーレム', line:'iron', tier:3,
       hp:540, atk:60, pdef:6, atkCd:20, range:1, moveTicks:12, life:3000, cap:7, hpMax:600,
       hunger:{ start:100, ticks:20, starveTicks:15 }, aggro:0,
       // [v2.5] 原作のドラゴン：横にしか動かない・横にしか攻撃しない（上下から攻められるとひとたまりもない）。
@@ -334,7 +334,7 @@ const PARAMS = {
       waves:[ {at:0, units:[ {id:'wolf', lv:2, hp:30, mp:28, atk:6, pdef:9, mdef:0, title:'かけだしのひよっこ', line:'よーし、ここで修行だ！ 図面はおれがいただく！'} ]} ] },
     { id:2, lv:2, founder:'shadow', name:'スパナと鉄拳', prep:60, dig:60, carryDig:40, parSec:190, veins:{iron:2, charge:2, mix:0}, rockRate:0.05,
       waves:[ {at:0, units:[ {id:'okajun', lv:8, hp:88, mp:80, atk:38, pdef:16, mdef:0, title:'工業科の小さな巨人', line:'工業なめんなよ。壁ごとぶち抜いてやる！'} ]},
-      {at:40, units:[ {id:'fox', lv:6, hp:60, mp:40, atk:26, pdef:8, mdef:0, title:'うわさを聞いた ひよっこ', line:'オカジュンが行ったって？ おれも図面ほしい！'} ]} ] },
+      {at:40, units:[ {id:'fox', lv:6, hp:60, mp:40, atk:26, pdef:8, mdef:0, title:'うわさを聞いた ひよっこ', line:'オカジュンが行ったって？ ぼくも図面ほしい！'} ]} ] },
     { id:3, lv:3, founder:'soul', name:'ふたりなら こわくない', prep:80, dig:70, carryDig:45, parSec:230, veins:{iron:2, charge:2, mix:0}, rockRate:0.05,
       waves:[ {at:0, units:[ {id:'wolf', lv:10, hp:144, mp:48, atk:68, pdef:32, mdef:0, title:'ちょっと成長したひよっこ', line:'前のおれとは ちがうぞ！ 今日は先輩もいる！'},
         {id:'dodo', lv:14, hp:132, mp:140, atk:72, pdef:29, mdef:20, title:'ふかふかの回復役', line:'ケガしたら ふかふか羽毛で なおしてあげるよ〜'} ]},
@@ -371,30 +371,30 @@ const PARAMS = {
   //   goal：born（n匹出す）／alive（同時にn匹）／dig（壁をn個掘る）／bloom（花をn回さかせる）／all（list をぜんぶ）。goal なし＝ひよっこを全員たおす
   //   preset：はじめから置く壁（宝箱を置く縦穴の底 masterStart からの dx,dy。iron/charge＝養分）。ここで出会ったひよっこは図鑑に載らない
   trainings: [
-    { id:'t1', lv:1, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'はじめてのひと掘り', prep:180, dig:40, parSec:240, tip:'壁をタップして掘ってみよう。養分のある壁を掘るとサビスライムが生まれるよ。',
-      goal:{ type:'all', list:[ { type:'dig', n:5 }, { type:'born', kind:'sabigoro', n:1 } ] }, desc:'壁を5つ掘って、サビスライムを1匹 出そう。',
+    { id:'t1', lv:1, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'はじめての壁こわし', prep:180, dig:40, parSec:240, tip:'壁をタップして壊してみるぷる。養分のある壁を壊すと、サビスライムが生まれるぷる！',
+      goal:{ type:'all', list:[ { type:'dig', n:5 }, { type:'born', kind:'sabigoro', n:1 } ] }, desc:'壁を5つ壊して、サビスライムを1匹 出そう。',
       preset:[ {dx:-2,dy:0,iron:5}, {dx:2,dy:0,iron:5}, {dx:-1,dy:1,iron:4}, {dx:1,dy:1,iron:4} ] },
-    { id:'t2', lv:1, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'サビの花をさかせよう', only:['sabigoro'], prep:240, dig:60, parSec:300, tip:'スライムは壁の鉄分を吸って、つぼみになる。つぼみが育つと花がさくよ。',
+    { id:'t2', lv:1, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'サビの花をさかせよう', only:['sabigoro'], prep:240, dig:60, parSec:300, tip:'スライムは鉄分を吸って、弱るとつぼみになるぷる。つぼみが育つと花がさくぷる！',
       goal:{ type:'bloom', n:1 }, desc:'サビの花を1つ さかせよう。',
       preset:[ {dx:-2,dy:0,iron:6}, {dx:2,dy:0,iron:6}, {dx:-2,dy:1,iron:6}, {dx:2,dy:1,iron:6}, {dx:0,dy:2,iron:6} ] },
-    { id:'t3', lv:1, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'ワームのごはん', prep:300, dig:80, parSec:360, tip:'ボルトワームはつぼみと花を食べて大きくなる。スライムをたくさん育てておこう。',
-      goal:{ type:'alive', kind:'nejimushi', n:3, adult:true }, desc:'大人のボルトワームを 同時に3匹 そだてよう。',
+    { id:'t3', lv:1, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'ワームのごはん', prep:300, dig:80, parSec:360, tip:'ボルトワームはスライムやつぼみを食べて鉄分をためるぷる。たまると一本道でサナギになって、成虫になるぷる！',
+      goal:{ type:'alive', kind:'nejimushi', n:3, adult:true }, desc:'ボルトワームの成虫を 同時に3匹 そだてよう。',
       preset:[ {dx:-3,dy:1,iron:12}, {dx:3,dy:1,iron:12}, {dx:-2,dy:0,iron:6}, {dx:2,dy:0,iron:6}, {dx:-1,dy:2,iron:6}, {dx:1,dy:2,iron:6} ] },
-    { id:'t4', lv:2, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'鉄の鉱脈をさがせ', prep:240, dig:70, parSec:300, tip:'鉄分が17以上の壁は、オレンジの結晶＝鉄の鉱脈。掘るとサビ犬が生まれるよ。',
-      goal:{ type:'born', kind:'tokage', n:2 }, desc:'鉄の鉱脈を掘って、サビ犬を2匹 出そう。',
+    { id:'t4', lv:2, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'鉄の鉱脈をさがせ', prep:240, dig:70, parSec:300, tip:'鉄分17〜23の壁は、オレンジの結晶＝鉄の鉱脈ぷる。壊すとサビ犬が生まれるぷる！',
+      goal:{ type:'born', kind:'tokage', n:2 }, desc:'鉄の鉱脈を壊して、サビ犬を2匹 出そう。',
       preset:[ {dx:-3,dy:2,iron:19}, {dx:3,dy:3,iron:18}, {dx:-2,dy:0,iron:6}, {dx:2,dy:0,iron:6} ] },
-    { id:'t5', lv:2, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'火花と電灯', prep:300, dig:80, parSec:360, tip:'電力のある壁から火花小鬼。電力が10以上の壁からはサビ電灯が生まれるよ。',
+    { id:'t5', lv:2, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'火花と電灯', prep:300, dig:80, parSec:360, tip:'電力のある壁からは火花小鬼。電力10〜19の壁からはサビ電灯が生まれるぷる！',
       goal:{ type:'born', kind:'lamp', n:3 }, desc:'サビ電灯を3匹 出そう。',
       preset:[ {dx:-2,dy:0,charge:5}, {dx:2,dy:0,charge:5}, {dx:-3,dy:2,charge:12}, {dx:3,dy:2,charge:11}, {dx:0,dy:3,charge:11} ] },
-    { id:'t6', lv:2, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'青い結晶のゴーレム', prep:240, dig:70, parSec:300, tip:'鉄分が24以上のとても濃い壁は、青い結晶。掘るとサビゴーレムが生まれるよ。',
-      goal:{ type:'born', kind:'golem', n:1 }, desc:'濃い鉄の鉱脈を掘って、サビゴーレムを1匹 出そう。',
+    { id:'t6', lv:2, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'青い結晶のゴーレム', prep:240, dig:70, parSec:300, tip:'鉄分24以上のとても濃い壁は、青い結晶ぷる。壊すとサビゴーレムが生まれるぷる！',
+      goal:{ type:'born', kind:'golem', n:1 }, desc:'濃い鉄の鉱脈を壊して、サビゴーレムを1匹 出そう。',
       preset:[ {dx:0,dy:4,iron:26}, {dx:-2,dy:0,iron:6}, {dx:2,dy:0,iron:6} ] },
     { id:'t7', lv:2, founder:'kura', veins:{iron:2, charge:2, mix:0}, rockRate:0.03, name:'詠唱をとめろ', prep:120, dig:80, parSec:240,
-      tip:'回復役は、たおれた仲間を詠唱で復活させる。詠唱中に攻撃すると止められるよ。', desc:'回復役と戦士の2人組を たおそう。',
+      tip:'回復役は、たおれた仲間を詠唱で復活させるぷる。詠唱中に攻撃すると止められるぷる！', desc:'回復役と戦士の2人組を たおそう。',
       waves:[ {at:0, units:[ {id:'wolf', lv:3, hp:60, mp:20, atk:20, pdef:6, mdef:0, title:'れんしゅう相手の戦士', line:'今日は負けないぞ！'},
         {id:'seraph', lv:3, hp:50, mp:60, atk:12, pdef:5, mdef:10, title:'れんしゅう相手の回復役', line:'たおれても、わたしが起こしてあげる！'} ]} ] },
-    { id:'t8', lv:3, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'雷の岩、目ざめる', prep:240, dig:70, parSec:300, tip:'電力が20以上の壁は、雷の岩＝電気の鉱脈。掘るとライゼル・ラストが目ざめるよ。',
-      goal:{ type:'born', kind:'raizel', n:1 }, desc:'電気の鉱脈を掘って、ライゼル・ラストを1匹 出そう。',
+    { id:'t8', lv:3, founder:'kura', veins:{iron:0, charge:0, mix:0}, rockRate:0.03, waves:[], name:'雷の岩、目ざめる', prep:240, dig:70, parSec:300, tip:'電力20以上の壁は、雷の岩＝電気の鉱脈ぷる。壊すとライゼル・ラストが目ざめるぷる！',
+      goal:{ type:'born', kind:'raizel', n:1 }, desc:'電気の鉱脈を壊して、ライゼル・ラストを1匹 出そう。',
       preset:[ {dx:0,dy:4,charge:24}, {dx:-2,dy:0,charge:5}, {dx:2,dy:0,charge:5} ] },
   ],
   // [v2.16] ひよっこの技：マイスターの塔2のキャラごとの技（名前・攻撃の種類）をマス目向けにしたもの。
@@ -469,7 +469,7 @@ const PARAMS = {
     countBase:1, countPer2Waves:1, countMax:5, lvEvery:3, lvMax:8,   // [v2.4] ひよっこのLV：3ウェーブごとに+1（最大8）
     classWeights:(n)=>({ warrior:4, mage:3, priest:2, scout:1+Math.floor(n/4), tank:1+Math.floor(n/3) }),
     hpMulPerWave:0.04, atkMulPerWave:0.03,
-    bossEvery:5, bossOrder:['verdict','eclipse','nox','aurum','lionex','sora'],
+    bossEvery:5, bossOrder:['verdict','eclipse','lionex','sora'],
     // [r2] 生態系の持続：
     //  newVeins …… ウェーブ開始ごとに、まだ掘っていない土に新しい鉱脈が見つかる（深いウェーブほど深い層に）
     //  spring  …… 侵入中 every tick ごとに、通路から dist 以上はなれた土1マスに養分が1わき戻る（浅い所は鉄・深い所は電力）
@@ -490,7 +490,7 @@ const PARAMS = {
 // ---------------------------------------------------------------- 定数
 const T = { SURFACE:0, ENTRANCE:1, BEDROCK:2, SOIL:3, ROCK:4, DUG:5 };
 const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];   // 上→右→下→左
-const KINDS = PARAMS.lines.iron.concat(PARAMS.lines.charge, ['raizel']);   // [v2.14.6] ライゼル・ラストも強化できる（7種）   // [pr] 6種（鉄系3段 → 電気系3段の順）
+const KINDS = PARAMS.lines.iron.concat(PARAMS.lines.charge, ['golem', 'raizel']);   // [v2.14.6] ライゼル・ラストも強化できる（7種）   // [pr] 6種（鉄系3段 → 電気系3段の順）
 
 function mulberry32(a) {
   a = a >>> 0;
@@ -1210,7 +1210,7 @@ function kindFor(g, ir, ch) {
   const k = previewVals(g.P, ir, ch);
   const only = g.stageDef && g.stageDef.only;   // [v2.10] チャレンジ：生まれるサビの種類をしぼる（ない種類は、同じ系統の下の段に）
   if (!k || !only || only.includes(k)) return k;
-  const L = g.P.lines[g.P.monsters[k].line];
+  const L = g.P.lines[ir >= ch ? 'iron' : 'charge'];   // [v2.16.4] 掘った壁の系統の、下の段から探す
   for (let t = (L.indexOf(k) < 0 ? L.length : L.indexOf(k)) - 1; t >= 0; t--) if (only.includes(L[t])) return L[t];
   return null;
 }

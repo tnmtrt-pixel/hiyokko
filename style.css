@@ -807,3 +807,8 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 #intro .tgoal small, #intro .ttip small { display: block; font-size: 11px; opacity: .75; margin-bottom: 2px; }
 #intro .tgoal b { font-size: 17px; line-height: 1.45; color: #fff3c4; }
 #intro .ttip { display: flex; gap: 8px; align-items: center; text-align: left; }
+/* [v2.16.4] カードの顔アイコンが説明文に重ならないように（下に並べる） */
+.card .faces { position: static; justify-content: flex-end; margin-top: 6px; }
+/* [v2.16.4] 強化画面：長い名前（ライゼル・ラスト）は2行に */
+.ucard .nm .nn { white-space: normal; line-height: 1.15; overflow: visible; }
+.ending .elink { display: inline-block; margin-top: 10px; padding: 10px 18px; font-size: 15px; text-decoration: none; pointer-events: auto; }

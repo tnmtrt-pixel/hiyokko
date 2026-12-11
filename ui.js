@@ -88,13 +88,13 @@ const SFX = {
 // ---------------------------------------------------------------- 文言
 const GOALS = {
   1: 'ひよっこは1人だけ。壁を壊してサビスライムを出し、宝箱は通路のおくに置こう。すぐ来るので急いで！',
-  2: '力の強い戦士が1人。まとめて斬る「回転斬り」に注意。サビをばらけさせて、養分をためて強いサビを育てよう。',
-  3: '戦士と回復役の2人組。回復される前に、横穴のサビで回復役をねらおう。',
-  4: '強い戦士が2人。準備時間を使って、ボルトワームやサビ犬を育てておこう。',
-  5: '守りのかたい騎士2人と魔女。魔法使いは まとめて攻撃してくる。かたい相手には強いサビ（サビ犬・サビゴーレム）を。',
-  6: '魔法を使う2人組。魔法にはボルトワームの成虫が強い。準備は短めなので手早く。',
-  7: '成長した3人組がそろって来る。これまでの塔を総動員して守ろう。',
-  8: '最後の試練！ 伝説のマイスターは宝箱の場所を知っていて、一直線に向かってくる。通り道に守りを固めよう。',
+  2: '力の強い戦士が1人。オカジュンの「剛拳」は前方2マスに大ダメージ。あとから斥候も来る。サビをばらけさせて、養分をためて強いサビを育てよう。',
+  3: '戦士と回復役の2人組。あとからもう1人来る。回復される前に、横穴のサビで回復役をねらおう。',
+  4: '強い戦士が2人。あとから重装も来る。準備時間を使って、ボルトワームやサビ犬を育てておこう。',
+  5: '守りのかたい騎士2人と魔女。あとから2人来る。かたい騎士は魔法に弱いので、サビ電灯や火花小鬼の魔法でねらおう。',
+  6: '魔法を使う2人組。あとから重装と回復役も来る。魔法にはボルトワームの成虫が強い。準備は短めなので手早く。',
+  7: '成長した3人組がそろって来る。あとから2人も。これまでの塔を総動員して守ろう。',
+  8: '最後の試練！ 伝説のマイスターは宝箱の場所を知っていて、一直線に向かってくる。あとから付き人も2人。通り道に守りを固めよう。',
   endless: `何ウェーブ耐えられるかな？ ウェーブごとに ハンマー+${P.endless.digPerWave}・新しい鉱脈が見つかる。使わない行き止まりは壁にもどって養分がたまるよ。ボスのウェーブで担当が交代！`,
 };
 const STATE_TX = { explore: 'たんけん中', chase: '宝箱をねらっている！', grab: '宝箱をつかんでいる！', carry: '宝箱を運んでいる！', retreat: 'やる気切れで帰るところ', follow: '仲間について歩いている' };
@@ -114,15 +114,15 @@ const PM = P.monsters;
 const KIND_TX = {
   sabigoro: `壁を壊すとすぐ生まれる。まわりの壁から鉄分を吸い、歩いた先の壁に吐き出して<b>鉄分を運ぶ</b>（吸う・吐くを交互に）。1歩ごとに少し弱り、弱ると<b>つぼみ</b>→養分${PM.sabigoro.moss.bud.flowerAt}で<b>花</b>（胞子でしびれさせる）→枯れると吸った養分1につき1匹（最大${PM.sabigoro.moss.flower.spawnMax}匹）生む。${MN('nejimushi')}のごはん。`,
   nejimushi: `${MN('sabigoro')}（つぼみも。<b>成虫は花も</b>食べる）と${MN('tokage')}・${MN('golem')}の卵、${MN('lamp')}のフェロモンを食べる。鉄分が${PM.nejimushi.bug.pupaBody}以上たまり体力があると、<b>一本道</b>で<b>サナギ→成虫</b>（大きく強い・魔法に強い）。成虫は<b>幼虫を産む</b>（卵は食べない。おなかがすきすぎると幼虫を食べる）。ひよっこを倒すと体力全回復。何もしないと<b>少しずつ弱る</b>（食べると回復）。物理。`,
-  tokage: `鉄分17以上にたまった壁から生まれる（はじめは無い。サビが運んで・倒れてためる）。${MN('nejimushi')}を食べる。<b>2×3マス以上の空間</b>に巣を作り（鉄分${PM.tokage.lizard.nestCost}）、鉄分${PM.tokage.lizard.layCost}と体力があれば巣で<b>${Math.round(PM.tokage.lizard.layTicks / 10)}秒かけて</b>卵を産む（宝箱のある所では産まない）。ひよっこを見つけると<b>足が速くなる</b>。何もしないと<b>少しずつ弱る</b>（食べると回復・産卵中は弱らない）。物理・強い。`,
+  tokage: `鉄分${P.dig.t3.iron}〜${P.dig.t4.iron - 1}にたまった壁（鉄の鉱脈）から生まれる（はじめは無い。サビが運んで・倒れてためる）。${MN('nejimushi')}を食べる。<b>2×3マス以上の空間</b>に巣を作り（鉄分${PM.tokage.lizard.nestCost}）、鉄分${PM.tokage.lizard.layCost}と体力があれば巣で<b>${Math.round(PM.tokage.lizard.layTicks / 10)}秒かけて</b>卵を産む（宝箱のある所では産まない）。ひよっこを見つけると<b>足が速くなる</b>。何もしないと<b>少しずつ弱る</b>（食べると回復・産卵中は弱らない）。物理・強い。`,
   hibana: `電力版の${MN('sabigoro')}。壁の電力を吸う・吐くを交互にくり返し、吸うと体力回復。体力が${PM.hibana.element.splitHp}以上になると<b>分裂</b>。攻撃（魔法）でひよっこの<b>MPを減らし</b>、まわりの壁に電力をためる。時間がたつと<b>少しずつ弱る</b>。${MN('lamp')}のごはん。`,
   lamp: `<b>まっすぐ${PM.lamp.range}マス先</b>のひよっこを見つけて雷（魔法）。体は弱い。角では必ず曲がる。${MN('hibana')}・${MN('nejimushi')}を食べる。電力が${PM.lamp.split.at}たまると<b>分裂</b>。鉄分${PM.lamp.pheromone.cost}で床に<b>ちらつき光</b>を置き、上を通ったひよっこを数秒止める（サビが通ると光が強くなる）。何もしないと<b>少しずつ弱る</b>（食べると回復）。`,
   golem: `鉄分${P.dig.t4.iron}以上にたまった壁（とても濃い鉄の鉱脈）から生まれる切り札（はじめは無い）。<b>横にしか動かず、横にしか攻撃しない</b>（上下から来られると弱い→横長の一本道がおすすめ）。となりにかみつき（物理）、横一列の2マス以上先へ<b>火炎</b>（魔法。目の前のサビも燃やす）。なんでも食べる。放っておくと少しずつ弱り、弱ると<b>卵を産んで倒れる</b>（養分の半分は土へ）。`,
   raizel: `電力${P.dig.t3.charge}以上にたまった壁（電気の鉱脈）から生まれる、${MN('golem')}の電力版（はじめは無い・とてもまれ）。<b>横にしか動かない</b>。横一列${PM.raizel.breath.range}マス先まで、ひよっこを全員つらぬく<b>雷翼ブレス</b>（魔法。サビは燃やさない）。<b>雷翼展開</b>：まわり${PM.raizel.aura.r}マスのサビの攻撃力が上がる。放っておくと少しずつ弱り、弱ると<b>卵を産んで倒れる</b>。`,
 };
 const CLASS_HINT = {
-  warrior: '剣士 → HP・攻撃が高く「回転斬り」で群れをなぎ払う。魔防が低いのでサビ電灯の雷が効く。数とサビ犬の巣で。',
-  mage: '魔法使い → 魔法（MPを使う）で群れを一掃、「貫通の雷」も。MPが切れると弱い。火花小鬼でMPを減らそう。',
+  warrior: '剣士 → HP・攻撃が高く、キャラごとの<b>技</b>で戦う（図鑑で確認）。魔防が低いのでサビ電灯の雷が効く。数とサビ犬の巣で。',
+  mage: '魔法使い → 魔法（MPを使う）とキャラごとの<b>技</b>で戦う。MPが切れると弱い。火花小鬼でMPを減らそう。',
   priest: '僧侶 → MPを使って仲間を回復する。あきらめて帰らず、仲間が倒れると、まわりにサビがいない所で<b>詠唱して復活</b>させる（攻撃すると止まる）。火花小鬼でMPを減らそう。',
   scout: '斥候 → 足が速く「気配さがし」で宝箱の方向がわかる。体は弱いので数で囲もう。',
   tank: '重装 → 物防が最高で、小物の物理はほぼ効かない。魔防は最低。サビ電灯・火花小鬼の魔法で！',
@@ -143,18 +143,18 @@ const BOSS_SUB = { sora: '伝説のマイスター　宝箱の場所を知って
 // face：顔アイコンの切り抜き（background-position と background-size）。short：スキルボタンの短い名前
 const FOUNDER = {
   soul:   { name: 'ソウル',     img: 'founder/soul',   face: ['56% 14%', '250%'], color: '#5aa8ff', short: '青い鬼火',
-            win: 'ケケッ！ 楽しかったー！ またあそぼうね！', lose: 'ケケッ！ まだ渡すには早いよー！ もう一回！' },
+            win: 'ケケッ！ 楽しかったー！ またあそぼうね！', lose: 'ケケッ！ なかなかやるね！ ……でも次は 負けないよ！' },
   fairy:  { name: 'フェアリー', img: 'founder/fairy',  face: ['47% 15%', '260%'], color: '#c9b4ff', short: '光の蝶',
-            win: 'サビたちも、よくがんばりました。', lose: 'まだ、渡すには早いみたいですね……。もう一度、ためしてみて。' },
+            win: 'サビたちも、よくがんばりました。', lose: 'なかなか やりますね……。でも、試練は ここまでです。' },
   shadow: { name: 'シャドー',   img: 'founder/shadow', face: ['46% 20%', '250%'], color: '#d0d6e2', short: '打音検査',
-            win: 'フン、悪くない。俺様がほめてやろう。', lose: 'まだ渡すには早い！ 俺様の耳は ごまかせんぞ。' },
+            win: 'フン、悪くない。俺様がほめてやろう。', lose: 'フン、なかなかやるな。……だが、次は こうはいかんぞ。' },
   kura:   { name: 'クーラ',     img: 'founder/kura',   face: ['50% 62%', '118%'], color: '#b8f040', short: 'みずたまり',
-            win: 'やったぷる！ いい試練だったぷる〜！', lose: 'まだ渡すには早いぷる！ もう一回ぷる！' },
+            win: 'やったぷる！ いい試練だったぷる〜！', lose: 'なかなかやるぷる！ ……でも、もう一回ぷる！' },
   tako:   { name: 'タコナイン', img: 'founder/tako',   face: ['50% 50%', '290%'], color: '#ff6a5a', short: 'タコ隊列',
-            win: '見たか、隊列の力！ 9匹そろって大勝利だ！', lose: 'まだ渡すには早い！ 隊列を組みなおせ！' },
+            win: '見たか、隊列の力！ 9匹そろって大勝利だ！', lose: 'なかなかやるな！ 隊列を組みなおすぞ！' },
 };
 FOUNDER.all = { name: '初代マイスター', img: 'founder/fairy', face: FOUNDER.fairy.face, color: '#ffe08a', short: '始原の陣', team: true,
-  win: 'みごとでした。……5人とも、そう思っています。', lose: 'まだ渡すには早い！ ……でも、あと少しです。' };
+  win: 'みごとでした。……5人とも、そう思っています。', lose: 'なかなか やりますね。……でも、試練は ここまでです。' };
 const F_IDS = ['soul', 'fairy', 'shadow', 'kura', 'tako'];
 // 会話：[話す人, 本文]。生徒が読める平易な日本語（むずかしい漢字にはルビ）
 const STORY = {
@@ -178,7 +178,7 @@ const STORY = {
     3: [['soul', 'ケケッ！ 次はボクの番！ 前に来た あの子が、先輩をつれてきたよ。'],
         ['fairy', 'ふかふかの羽で、仲間を回復するそうです。'],
         ['soul', '回復される前に、どーん！ だね。']],
-    4: [['fairy', '今度は 遅れてきた天才が ふたり……ずっと力をためていたそうです。'],
+    4: [['fairy', '今度は おくれてきた天才が ふたり……ずっと力をためていたそうです。'],
         ['kura', 'ふたりとも 力がすごいぷる……！'],
         ['fairy', '準備の時間で、強いサビたちを 育てておきましょう。']],
     5: [['tako', '騎士がふたりと 魔女がひとり！ 隊列なら われらタコナインの とくいわざだ！'],
@@ -190,7 +190,7 @@ const STORY = {
     7: [['soul', 'ケケッ……！ あの三人だよ。最初の子、先輩、魔女の子！'],
         ['kura', 'みんな、すっかり たくましくなったぷる。'],
         ['soul', 'こっちも 今までの塔、ぜんぶで むかえうつよ！']],
-    8: [['shadow', '……空気が変わった。足音が、ひとつだけ。'],
+    8: [['shadow', '……空気が変わった。重い足音が ひとつ。……あとから、付き人の足音も。'],
         ['fairy', '伝説のマイスター……宝箱の場所も、わかっているはずです。'],
         ['kura', '最後の試練ぷる。'],
         ['tako', 'ここにいる 全員で 1つだ！'],
@@ -203,7 +203,7 @@ const STORY = {
         ['soul', 'ケケッ、でも 「また来る！」って言ってたよ。']],
     2: [['shadow', 'フン、工具の音も 静かになった。'],
         ['fairy', 'ひよっこたちの うわさが 広まっているみたいですね。']],
-    3: [['soul', 'ケケケッ！ ふたりとも 目を回してた！'],
+    3: [['soul', 'ケケケッ！ みんな 目を回してた！'],
         ['shadow', '……だが、あの新米の足音、前より しっかりしていた。']],
     4: [['fairy', '天才ふたりも 帰っていきました。'],
         ['kura', '次は もっと大人数が 来るって うわさぷる……！']],
@@ -217,13 +217,13 @@ const STORY = {
   },
   ending: [
     ['fairy', '……とうとう、ここまで来ましたね。'],
-    ['shadow', '足音が変わった。もう ひよっこの足音じゃない。'],
-    ['soul', 'ケケッ。くやしいけど、みとめてあげる！'],
-    ['kura', '宝箱の図面、渡すぷる！'],
-    ['tako', 'われら9匹、全員一致で 合格だ！'],
-    ['fairy', '図面の続きは、まだ白いまま。……あなたたちが かいてください。'],
-    ['shadow', '塔は 止まらずに のびていく。俺様たちの技は、<ruby>陣<rt>じん</rt></ruby>に きざんである。'],
-    ['fairy', '未来の職人へ。続きを、たのみます。'],
+    ['shadow', '伝説のマイスターまで 追い返した。……で、あいつらを 認めるか？'],
+    ['soul', 'ケケッ。だーめ！ 宝箱は 一度も 運び出せてないもん！'],
+    ['kura', 'まだまだ ひよっこぷる！ 図面は 渡さないぷる！'],
+    ['tako', 'われら9匹、全員一致で 不合格だ！ 出直してこい！'],
+    ['fairy', 'ふふ……でも、あの子たちは きっと また来ます。もっと強くなって。'],
+    ['shadow', 'ああ。外の塔で うでをみがいて こい。……待っていてやる。'],
+    ['fairy', 'ひよっこたちへ。また、この塔で 会いましょう。'],
   ],
 };
 // 試練の担当（ステージの founder）。S6 は5人そろって（all）
@@ -338,7 +338,7 @@ function buildSelect() {
     loadCamp();
     const at = camp ? camp.snap.stage : 1, sd = P.stages.find(s => s.id === at) || P.stages[0];
     const el = document.createElement('div'); el.className = 'card story'; el.style.backgroundImage = 'url(img/mode_story.webp)';
-    el.innerHTML = `<div class="inner"><div class="num">ストーリー　${camp ? 'つづき' : (save.story8Cleared ? 'もう一度' : 'はじめる')}</div><div class="name">STAGE ${at}　${sd.name}</div>` +
+    el.innerHTML = `<div class="inner"><div class="num">ストーリー　${camp ? 'さいかい' : (save.story8Cleared ? 'もう一度' : 'はじめる')}</div><div class="name">STAGE ${at}　${sd.name}</div>` +
       `<div class="best">${P.stages.map(s => `<span class="sdot${save.cleared[s.id] ? ' on' : ''}${s.id === at ? ' now' : ''}">${s.id}</span>`).join('')}</div></div>` +
       `<div class="faces">${stageUnits(sd).slice(0, 3).map(f => `<div class="face" style="background-image:url(img/${f}.webp)"></div>`).join('')}</div>`;
     el.addEventListener('click', () => { SFX.tap(); audio(); continueCampaign(); });
@@ -349,7 +349,7 @@ function buildSelect() {
     const sx = P.challenges.find(c => c.secret);   // [v2.13.2] 隠しステージはストーリーのタブに出る
     if (sx && save.secretX) { mk(sx.id, '隠しステージ', sx.name, save.stars[sx.id] || 0, stageUnits(sx), sx.desc); list.lastChild.classList.add('secret'); secretHold(list.lastChild); if (crackJustOpened) { list.lastChild.classList.add('appear'); crackJustOpened = false; } }
   }
-  else if (selMode === 'ura') soon(storyCleared() ? '裏ストーリー' : '？？？', storyCleared() ? 'じゅんび中' : 'ストーリーをクリアすると…？', 'mode_ura');
+  else if (selMode === 'ura') soon(storyCleared() ? '裏ストーリー' : '？？？', storyCleared() ? 'もうすぐ遊べるようになるよ' : 'ストーリーをクリアすると…？', 'mode_ura');
   else if (selMode === 'training') {   // [v2.15] トレーニング8つ（順番に解放）
     if (storyGate()) { const h = document.createElement('div'); h.className = 'tnote'; h.innerHTML = `${faceHTML('kura')}<div><b>クーラ</b>「まずはここで、サビの育て方を おぼえよう。<b>ぜんぶクリア</b>すると ストーリーが はじまるよ！」</div>`; list.appendChild(h); }
     for (const td of P.trainings) { mk(td.id, `トレーニング ${td.id.slice(1)}`, td.name, save.stars[td.id] || 0, stageUnits(td), td.desc); list.lastChild.style.backgroundImage = 'url(img/mode_training.webp)'; }
@@ -670,14 +670,14 @@ function tutRefresh() {
     rend.tutCell = tut.target;
     const left = tut.path.length;
     tutSay(left > 1
-      ? `<b>大きな結晶</b>の壁は <b>鉱脈</b>（養分がたっぷり）。でも壊せるのは <b>通路のとなり</b>だけ。矢印のマスを順に壊して、鉱脈まで通路をのばそう！（あと ${left} マス）`
-      : `鉱脈のとなりまで来た！ 大きな結晶の鉱脈を壊すと、強い <b>${MN('nejimushi')}</b>が生まれるよ。`);
+      ? `<b>大きな結晶</b>の壁は <b>養分の多い壁</b>（養分が多い壁）。でも壊せるのは <b>通路のとなり</b>だけ。矢印のマスを順に壊して、鉱脈まで通路をのばそう！（あと ${left} マス）`
+      : `養分の多い壁のとなりまで来た！ その壁を壊すと、強い <b>${MN('nejimushi')}</b>が生まれるよ。`);
   } else if (st === 'move') {
     $('btnMove').classList.add('hint');
     if (rend.moveMode) { tut.target = tutDeepCell(); rend.tutCell = tut.target; }
     tutSay(rend.moveMode
       ? '通路の<b>奥</b>（矢印のマス など）をタップして、宝箱をそこへ置こう。'
-      : `ひよっこは <b>宝箱</b>（中は図面）を持ち上げて入口へ運ぼうとする。運ばれたら負けぷる！ <b>「宝箱いどう」</b>を押して、宝箱を通路の奥へ置こう。<small>（宝箱を動かせるのは準備中だけ）</small>`);
+      : `ひよっこは <b>宝箱</b>（中は図面）を持ち上げて入口へ運ぼうとする。運ばれたら負けぷる！ <b>「宝箱いどう」</b>を押して、宝箱を通路の奥へ置こう。<small>（宝箱を動かせるのは準備中とウェーブの合間だけ）</small>`);
   } else if (st === 'go') {
     $('btnGo').classList.add('hint');
     // [QA] すぐ押すと サビ2〜3匹で侵入になり負けやすいので、先に壊すことをすすめる
@@ -758,7 +758,7 @@ function updateHud() {
   if (g.status === 'prep') {
     const n = g.endless ? (P.endless.countBase) : (g.stageDef.waves[0] ? g.stageDef.waves[0].units.length : 0);
     const gp = C.goalProgress(g);   // [v2.10] 目標つきチャレンジ：残り時間と進み具合
-    ph = gp ? `<span class="tag prep">${art2('hourglass', 'hic')}のこり</span>${fmt((C.prepOf(g) - g.tick) / 10)} ／ ${gp.parts ? gp.parts.map((q, i) => `${['掘る', 'スライム'][i] || '目標'} <b>${q.now}/${q.n}</b>`).join(' ') : `目標 <b>${gp.now}/${gp.n}</b>`}`
+    ph = gp ? `<span class="tag prep">${art2('hourglass', 'hic')}のこり</span>${fmt((C.prepOf(g) - g.tick) / 10)} ／ ${gp.parts ? gp.parts.map((q, i) => `${['壊す', 'スライム'][i] || '目標'} <b>${q.now}/${q.n}</b>`).join(' ') : `目標 <b>${gp.now}/${gp.n}</b>`}`
       : `<span class="tag prep">${art2('hourglass', 'hic')}準備</span>${holding && C.prepEndsNext(g) ? '0:00' : fmt((C.prepOf(g) - g.tick) / 10)} ／ 次のひよっこ ${n}人`;
   } else {
     const wi = C.waveInfo(g);
@@ -1107,7 +1107,7 @@ function showMasterConfirm() {
   if (!pdown && !pinch) panTo(ma.homeX, ma.homeY, .36);
   const left = g.status === 'prep' ? Math.ceil((C.prepOf(g) - g.tick) / 10) : 0;
   $('mcDist').innerHTML = `入口から宝箱まで 通路 <b>${d < 0 ? '?' : d}マス</b>` +
-    (mconf.why === 'auto' ? '　<small>（準備時間おわり）</small>' : left >= 5 && g.status === 'prep' ? `　<small>（準備時間 のこり${left}秒）</small>` : '') +
+    (mconf.why === 'auto' ? '　<small>（準備時間おわり）</small>' : left >= 5 && g.status === 'prep' ? `　<small style="white-space:nowrap">（準備時間 のこり${left}秒）</small>` : '') +
     (mconf.why === 'wave' ? `　<small>（つぎは WAVE ${mconf.wave}）</small>` : '');
   const near = d >= 0 && d < CONFIRM_NEAR;
   $('mcWarn').classList.toggle('on', near);
@@ -1490,7 +1490,7 @@ function showResult() {
   const el = $('result');
   el.classList.toggle('lose', !r.won && !g.endless);
   if (g.endless) $('rTitle').textContent = `ウェーブ ${r.wave} まで耐えた！`;
-  else $('rTitle').textContent = r.won ? 'クリア！' : g.stats.timeUp ? '時間切れ！' : 'まだ渡すには早い！';
+  else $('rTitle').textContent = r.won ? 'クリア！' : g.stats.timeUp ? '時間切れ！' : '宝箱を運び出された！';
   let st = '';
   if (!g.endless) for (let i = 1; i <= 3; i++) st += starHTML(i <= r.stars, `animation-delay:${i * .25}s`);
   $('rStars').innerHTML = st;
@@ -1503,12 +1503,13 @@ function showResult() {
   if (r.won || g.endless) { $('rSay').innerHTML = `<b style="color:#8a5a00">${F.name}</b>「${r.won ? F.win : F.lose}」`; }
   else {
     const cls = g.stats.lossBy && P.chars[g.stats.lossBy] ? P.chars[g.stats.lossBy].cls : null;
-    $('rSay').innerHTML = `<b style="color:#8a5a00">${F.name}</b>「${F.lose}」<br><small>${g.stats.timeUp ? '目標まで あと少し！ 養分の集め方を工夫してみよう。' : cls ? 'ヒント：' + CLASS_HINT[cls] : 'つぎは もっと通路をのばしてみよう！'}</small>`;
+    $('rSay').innerHTML = `<b style="color:#8a5a00">${F.name}</b>「${F.lose}」<br><small>${g.stats.timeUp ? (() => { const gp = C.goalProgress(g); return gp && gp.now >= gp.n * 0.6 ? '目標まで あと少し！ 養分の集め方を工夫してみよう。' : '養分の多い壁を見つけて、ねらったサビを生ませよう。'; })() : cls ? 'ヒント：' + CLASS_HINT[cls] : 'つぎは もっと通路をのばしてみよう！'}</small>`;
   }
   $('rHints').innerHTML = hints.length ? `<div class="h">つぎは ここを直してみよう</div><ul>${hints.map(h => `<li>${h}</li>`).join('')}</ul>` : '';
   $('rHints').style.display = hints.length ? '' : 'none';
+  const noFoe = !(g.stageDef && g.stageDef.waves && g.stageDef.waves.length) && !g.endless;   // [v2.16.4] ひよっこが来ないステージは撃破を出さない
   const items = [
-    ['撃破', g.stats.kills + '人'], ['やる気切れ', g.stats.retreats + '人'],
+    ...(noFoe ? [] : [['撃破', g.stats.kills + '人'], ['やる気切れ', g.stats.retreats + '人']]),
     ['残りハンマー', g.digPower], ['サビ', g.monsters.length + '匹'],
     ['最大サビ数', g.stats.maxPop + '匹'], ['時間', fmt(g.tick / 10)],
   ];
@@ -1572,7 +1573,7 @@ function campaignResult(r) {
     html += `<div class="note">塔（通路・サビ${next.monsters.length}匹・宝箱の場所）はそのまま次のステージへ。${cp.trimmed ? `サビが多すぎたので ${cp.trimmed}匹は部品にもどって壁の養分になった。` : ''}</div>`;
   } else {
     const total = (g.campaign && g.campaign.totalScore || 0) + res.score;
-    html += row('ストーリー合計スコア', total, 'sum') + `</table><div class="note">${R.uiIconURL('chest_open') ? icHTML('chest_open', 'rcic') + icHTML('scroll', 'rcic') : ''}全ステージクリア！ 初代マイスターから図面を託された！ 無限の試練でも遊んでみよう。</div>`;
+    html += row('ストーリー合計スコア', total, 'sum') + `</table><div class="note">${R.uiIconURL('chest_open') ? icHTML('chest_open', 'rcic') + icHTML('scroll', 'rcic') : ''}全ステージクリア！ ひよっこたちを 認める？ ……まだ認めない！ 出直してこい！ 無限の試練でも遊んでみよう。</div>`;
   }
   box.innerHTML = html; box.classList.add('show');
   // セーブ：次のステージの開始時点（最後なら消す）
@@ -1614,7 +1615,7 @@ function drawGraph() {
   if (g.invasionStart >= 0) {
     const xx = L + gw * g.invasionStart / maxT;
     x.strokeStyle = 'rgba(255,90,90,.8)'; x.setLineDash([4, 3]); x.beginPath(); x.moveTo(xx, 6); x.lineTo(xx, 6 + gh); x.stroke(); x.setLineDash([]);
-    x.fillStyle = '#ff9a9a'; x.fillText('侵入', xx + 3, 16);
+    x.fillStyle = '#ff9a9a'; x.fillText('侵入', Math.min(xx + 3, L + gw - 30), 16);
   }
   x.fillStyle = 'rgba(255,255,255,.6)'; x.fillText('0', L, h - 4); x.fillText(fmt(maxT / 10), L + gw - 24, h - 4);
   for (const k of C.KINDS) {
@@ -1709,8 +1710,8 @@ function buildHowto() {
     label('雷翼ブレス', 280, 806, '#ff9a7a', 'right');
     label('なんでも食べる', 400, 776, '#ff9a7a');
     label('濃い鉄の鉱脈から', 670, 662, '#ffb35a', 'right');
-    d.insertAdjacentHTML('beforeend', `<div class="goalbox"><b>ふえ方</b>：${MN('sabigoro')}は1歩ごとに少し弱り、弱ると<b>つぼみ</b>→養分${PM.sabigoro.moss.bud.flowerAt}で<b>花</b>→枯れると養分1につき1匹（最大${PM.sabigoro.moss.flower.spawnMax}匹）生む。${MN('nejimushi')}は一本道で<b>サナギ</b>になり、<b>成虫が幼虫を産む</b>。${MN('tokage')}は<b>2×3以上の空間</b>に巣を作って20秒かけて卵を産む。${MN('hibana')}は<b>体力が多いと分裂</b>。${MN('lamp')}は<b>電力がたまると分裂</b>。${MN('golem')}は弱ると<b>卵を産んで倒れる</b>（数は増えない）。</div>`);
-    d.insertAdjacentHTML('beforeend', `<div class="goalbox"><b>食べる・食べられる</b>：${MN('nejimushi')}は${MN('sabigoro')}とつぼみ・卵・フェロモンを食べる（<b>成虫は花も</b>）。${MN('tokage')}は${MN('nejimushi')}を食べる。${MN('lamp')}は${MN('hibana')}と${MN('nejimushi')}を食べる。${MN('golem')}と${MN('raizel')}は<b>なんでも食べる</b>（花と同じ種族はのぞく）。${MN('sabigoro')}の花は胞子で${MN('nejimushi')}をしびれさせる。</div>`);
+    d.insertAdjacentHTML('beforeend', `<div class="goalbox"><b>ふえ方</b>：${MN('sabigoro')}は1歩ごとに少し弱り、弱ると<b>つぼみ</b>→養分${PM.sabigoro.moss.bud.flowerAt}で<b>花</b>→枯れると養分1につき1匹（最大${PM.sabigoro.moss.flower.spawnMax}匹）生む。${MN('nejimushi')}は一本道で<b>サナギ</b>になり、<b>成虫が幼虫を産む</b>。${MN('tokage')}は<b>2×3以上の空間</b>に巣を作って${Math.round(PM.tokage.lizard.layTicks / 10)}秒かけて卵を産む。${MN('hibana')}は<b>体力が多いと分裂</b>。${MN('lamp')}は<b>電力がたまると分裂</b>。${MN('golem')}は弱ると<b>卵を産んで倒れる</b>（数は増えない）。</div>`);
+    d.insertAdjacentHTML('beforeend', `<div class="goalbox"><b>食べる・食べられる</b>：${MN('nejimushi')}は${MN('sabigoro')}とつぼみ・卵・フェロモンを食べる（<b>成虫は花も</b>）。${MN('tokage')}は${MN('nejimushi')}を食べる。${MN('lamp')}は${MN('hibana')}と${MN('nejimushi')}を食べる。${MN('golem')}と${MN('raizel')}は<b>なんでも食べる</b>（サビの花と、自分と同じ種類はのぞく）。${MN('sabigoro')}の花は胞子で${MN('nejimushi')}をしびれさせる。</div>`);
     d.insertAdjacentHTML('beforeend', '<p>サビやひよっこが倒れると、体の養分を<b>まわり7×7マスの壁</b>に1マス1ずつ返す（近い所から）。<b>その壁を壊すと、また生まれる！</b>（循環）　鉄分は壁が足りないと配りきれずに消え、電力は通路に落ちた分が消える。広間の作りすぎに注意。</p>');
     pages.push(d);
   }
@@ -1729,7 +1730,7 @@ function buildHowto() {
       const rowH = (c) => { const k = P.classes[c]; return `<tr><td style="color:${k.color}">${k.label}</td><td>${k.hp}</td><td>${k.mp}</td><td>${k.atk}${k.magic ? '魔' : ''}</td><td>${k.pdef}</td><td>${k.mdef}</td><td>${Math.round(60 / k.moveTicks)}</td><td>${k.skill.name}</td></tr>`; };
       d.insertAdjacentHTML('beforeend', `<div class="goalbox"><b>ステータス</b>：ひよっこは <b>HP・MP・攻撃・物防・魔防・はやさ</b> と、MPを使う<b>スキル</b>を持つ。<b>ダメージ ＝ 攻撃 − 防御</b>（物理は物防、魔法は魔防。最低1）。ステージが進むと<b>LV</b>が上がって強くなる（名前の横の「Lv」）。</div>` +
         `<table class="stt"><tr><th></th><th>HP</th><th>MP</th><th>攻撃</th><th>物防</th><th>魔防</th><th>はやさ</th><th>スキル</th></tr>${CL5.map(rowH).join('')}</table>` +
-        `<p><small>LV1の値。サビの攻撃：${['sabigoro', 'nejimushi', 'tokage', 'golem'].map(MN).join('・')}は<b>物理</b>、${MN('hibana')}・${MN('lamp')}は<b>魔法</b>。重装には電気系、魔法使い・僧侶には${MN('hibana')}、剣士には数と${MN('tokage')}の巣。</small></p>`);
+        `<p><small>LV1の値。サビの攻撃：${['sabigoro', 'nejimushi', 'tokage', 'golem'].map(MN).join('・')}は<b>物理</b>（${MN('golem')}の火炎は魔法）、${MN('hibana')}・${MN('lamp')}・${MN('raizel')}は<b>魔法</b>。重装には電気系、魔法使い・僧侶には${MN('hibana')}、剣士には数と${MN('tokage')}の巣。</small></p>`);
     }
     const FT = IC.fatigue, BM = IC.bossMarch, CL = P.chars.mouse.traits.call;
     const ST = IC.straight;
@@ -1762,13 +1763,13 @@ function buildHowto() {
       <h3>⑤ 初代マイスターのスキル</h3>
       <p>この塔を建てた<b>初代マイスター</b>5人が、ステージごとに1人ずつ<b>「試練の担当」</b>になる。担当のスキルは<b>1ステージ1回</b>。侵入中に「スキル」ボタン（担当の顔）を押そう。</p>
       ${fl}
-      <p><small>担当：${tanto}（S6は5人そろって「${P.founders.all.skill}」）。無限の試練では、ボスのウェーブでスキルがもどるたびに担当が交代する。</small></p>
+      <p><small>担当：${tanto}（S${P.stages.length}は5人そろって「${P.founders.all.skill}」）。無限の試練では、ボスのウェーブでスキルがもどるたびに担当が交代する。</small></p>
       <h3>⑥ ストーリー（塔を引き継ぐ）</h3>
-      <p>「はじめから」で始まる本編は、ステージ1〜6を<b>1つの塔</b>で続けて遊ぶ。壊した通路・壁の養分・サビ（たまご・サナギも）・宝箱の場所は、そのまま次のステージへ。ステージをクリアするとリザルトで <b>のこりハンマー＋試練ボーナス（倒したひよっこ・サビの数）＋タイムボーナス</b> がもらえて、ステージの基本の分と合わせて次のステージのハンマーになる。</p>
-      <p>サビが${P.campaign.carry.maxTotal}匹より多いと、次のステージへ行くときに多すぎる分は部品にもどる（養分は壁へ）。少ないときは応援のハンマーがもらえる。ステージの合間には、通路のまわりの壁に養分がしみ出して、新しい鉱脈も見つかる。</p>
+      <p>ストーリーは、ステージ1〜${P.stages.length}を<b>1つの塔</b>で続けて遊ぶ。壊した通路・壁の養分・サビ（たまご・サナギも）・宝箱の場所は、そのまま次のステージへ。ステージをクリアするとリザルトで <b>のこりハンマー＋試練ボーナス（倒したひよっこ・サビの数）＋タイムボーナス</b> がもらえて、ステージの基本の分と合わせて次のステージのハンマーになる。</p>
+      <p>サビの数に上限はない。少ないときは応援のハンマーがもらえる。ステージの合間には、通路のまわりの壁に養分がしみ出して、新しい鉱脈も見つかる。</p>
       <p><b>負けたら、ストーリーはステージ1から</b>やり直し。途中でやめたときは、「あそぶ」→「ストーリー」で、止めたステージのはじめから遊べるよ。</p>
       <p><b>ミニマップ</b>（左上）：塔全体の図。白い枠が今見ているところ。赤い点＝ひよっこ、青い点＝宝箱。タップでその場所へ移動できる。</p>
-      <p><b>無限の試練</b>：キャンペーンとは別のモード。ウェーブごとに新しい鉱脈が見つかり、使わない行き止まりの通路は少しずつ壁にもどって養分がたまる。じっくり育てよう！</p>`;
+      <p><b>無限の試練</b>：ストーリーとは別のモード（チャレンジ）。ウェーブごとに新しい鉱脈が見つかり、使わない行き止まりの通路は少しずつ壁にもどって養分がたまる。じっくり育てよう！</p>`;
     d.querySelector('.chestbox').appendChild(ch);
     R.drawChest(ch.getContext('2d'), 100, 132, 110, 'idle', 0);
     pages.push(d);
@@ -1778,12 +1779,12 @@ function buildHowto() {
     const d = document.createElement('div'); d.className = 'slide';
     const U = P.upgrade, H = U.ham;
     const cur = camp && camp.snap && camp.snap.upg ? C.normUpg(P, camp.snap.upg) : null;
-    d.innerHTML = `<h3>⑥ 試練の強化</h3><div class="goalbox"><b>ステージをクリアしたら、あまったハンマーで試練をきたえよう！</b><br>リザルトのあとの「試練の強化」画面で、サビやハンマーを <b>タップ（1ずつ）／長押し（連続）</b>。ゲージがいっぱいになると <b>LVアップ</b>。</div>` +
+    d.innerHTML = `<h3>⑦ 試練の強化</h3><div class="goalbox"><b>ステージをクリアしたら、あまったハンマーで試練をきたえよう！</b><br>リザルトのあとの「試練の強化」画面で、サビやハンマーを <b>タップ（1ずつ）／長押し（連続）</b>。ゲージがいっぱいになると <b>LVアップ</b>。</div>` +
       `<p><b>サビ</b>：LVが1上がるごとに HP と攻撃が <b>${Math.round(U.hpPer * 100)}%</b> ずつアップ（今いるサビも、これから生まれるサビも）。必要なハンマーは 1段目 ${U.cost[1][0]}〜、2段目 ${U.cost[2][0]}〜、3段目 ${U.cost[3][0]}〜（LVが上がるほど増える）。盤面のサビの足もとに「Lv3」のように出るよ。</p>` +
       `<div class="uhow">${U.hamOrder.map(k => `<div>${icHTML(HAM_IC[k] || 'hammer')}<span><b>${H[k].name}</b>：${H[k].desc}</span></div>`).join('')}</div>` +
       `<p><b>なやみどころ</b>：注いだハンマーは、次のステージで壁を壊すのに使えなくなる。今すぐ守りを強くする？ あとで得するハンマーを育てる？</p>` +
-      `<p><small>決定するまでは「やり直し」で全部もどせる。負けたときは「強化からやり直す」で選び直せる。無限の試練では、ボスを倒したあとに強化できる。</small></p>` +
-      (cur ? `<p>いまのキャンペーンのLV：${C.KINDS.map(k => `${P.monsters[k].name} <b>Lv${cur.mon[k].lv}</b>`).join('・')}／${U.hamOrder.map(k => `${H[k].name} <b>Lv${cur.ham[k].lv}</b>`).join('・')}</p>` : '');
+      `<p><small>決定するまでは「やり直し」で全部もどせる。無限の試練では、ボスを倒したあとに強化できる。</small></p>` +
+      (cur ? `<p>いまのストーリーのLV：${C.KINDS.map(k => `${P.monsters[k].name} <b>Lv${cur.mon[k].lv}</b>`).join('・')}／${U.hamOrder.map(k => `${H[k].name} <b>Lv${cur.ham[k].lv}</b>`).join('・')}</p>` : '');
     pages.push(d);
   }
   pages.forEach(p => sl.appendChild(p));
@@ -1925,7 +1926,7 @@ function openPause() {
   if (!g) return; paused = true; syncSwitches();
   // M1: ポーズ画面にも目標を表示
   const sd = g.stageDef;
-  $('pGoal').innerHTML = `<b>${stageId === 'endless' ? '無限の試練' : stageId === 'cx' ? `隠しステージ　${sd.name}` : String(stageId)[0] === 'c' ? `チャレンジ　${sd.name}` : String(stageId)[0] === 't' ? `トレーニング　${sd.name}` : `${campMode ? 'ストーリー ' : ''}ステージ${stageId}　${sd.name}`}</b><br>${GOALS[stageId] || sd.desc || ''}`;
+  $('pGoal').innerHTML = `<b>${stageId === 'endless' ? '無限の試練' : stageId === 'cx' ? `隠しステージ　${sd.name}` : String(stageId)[0] === 'c' ? `チャレンジ${stageId.slice(1)}　${sd.name}` : String(stageId)[0] === 't' ? `トレーニング${stageId.slice(1)}　${sd.name}` : `${campMode ? 'ストーリー ' : ''}ステージ${stageId}　${sd.name}`}</b><br>${GOALS[stageId] || sd.desc || ''}`;
   $('pSelect').textContent = campMode ? 'タイトルへ' : 'あそぶ画面へ';
   $('pRetry').textContent = 'やり直す'; $('pRetry').style.display = campMode ? 'none' : '';   // [v2.11.2] ストーリーは途中からやり直せない
   $('pause').classList.add('show');
@@ -1936,6 +1937,7 @@ function closePause() { paused = false; $('pause').classList.remove('show'); }
 const VERSION = window.ASSET_V || '?';   // [v2.6] 版番号は index.html の ASSET_V 1か所だけで管理する（ここは読むだけ）
 // 更新のおしらせ（新しい順）。生徒が読める平易なことばで短く
 const CHANGELOG = [
+  { ver: '2.16.4', date: '2026-12-11', items: [ 'サビゴーレムが生まれるとき、壁の鉄分が体に入らず まわりに押し出されていたのを修正', 'スライムだけのチャレンジで、鉄分24以上の壁から何も生まれなかったのを修正', '無限の試練にアウルム・ノクスが出ないように', 'エンディング：初代マイスターは まだ認めない（出直してこい）。マイスターの塔2へのリンク', '負けたとき「宝箱を運び出された！」', '遊び方・図鑑・ヒント・会話の古い説明や数字のずれを直した', 'あそぶ画面のカードで顔アイコンが説明に重ならないように ほか見た目の修正' ] },
   { ver: '2.16.3', date: '2026-12-08', items: [ 'トレーニング2：ワームがつぼみを食べて花がさかないことがあったのを修正（スライムだけが生まれる）', 'チャレンジ4：ゴーレムが出る濃い鉄の鉱脈を、遠くに2か所かくした' ] },
   { ver: '2.16.2', date: '2026-12-08', items: [ 'ひよっこの技にLv（1〜5）。LVが高いほど強化版の技になる' ] },
   { ver: '2.16.1', date: '2026-12-08', items: [ 'ひよっこ登場のイラストが切れないように', 'パンピ・ケタケタ・ツギハギは登場しないように（図鑑からも外した）' ] },
@@ -2103,14 +2105,14 @@ const MON_BOOK = ['sabigoro', 'nejimushi', 'tokage', 'hibana', 'lamp', 'golem', 
 const MON_EXTRA = {
   bud: { name: 'サビのつぼみ', icon: () => 'img/eco/bud_s.webp', tx: `${MN('sabigoro')}は鉄分${PM.sabigoro.moss.budAt.bodyMin}以上で体力${PM.sabigoro.moss.budAt.hpMax}以下に弱ると<b>つぼみ</b>になる。動かず、まわり2マスの壁から鉄分を吸い、${PM.sabigoro.moss.bud.flowerAt}たまると花に。吸えないと枯れる。${MN('nejimushi')}に食べられる。` },
   flower: { name: 'サビの花', icon: () => 'img/eco/flower.webp', tx: `<b>胞子</b>で${MN('nejimushi')}（優先）とひよっこをしびれさせる。まわり3マスから鉄分を吸い、枯れると吸った養分1につき1匹（最大${PM.sabigoro.moss.flower.spawnMax}匹）の${MN('sabigoro')}を生む。${MN('nejimushi')}の成虫に食べられる。` },
-  egg: { name: 'サビの卵', icon: () => R.uiIconURL('egg_iron'), tx: `おなかいっぱいのサビが産む。しばらくすると生まれる。${MN('tokage')}は巣の中、${MN('golem')}は弱ると大きな卵を産む。${MN('nejimushi')}は${MN('tokage')}の卵を食べる。` },
-  pupa: { name: 'サナギ', icon: () => R.uiIconURL('pupa'), tx: `${MN('nejimushi')}の幼虫が${PM.nejimushi.evolve.eatenTotal}匹食べるとサナギになり、やがて成虫（大きく強い）になる。` },
+  egg: { name: 'サビの卵', icon: () => R.uiIconURL('egg_iron'), tx: `サビが産む。しばらくすると生まれる。${MN('tokage')}は巣の中、${MN('golem')}と${MN('raizel')}は弱ると大きな卵を産む。${MN('nejimushi')}は${MN('tokage')}の卵を食べる。` },
+  pupa: { name: 'サナギ', icon: () => R.uiIconURL('pupa'), tx: `${MN('nejimushi')}の幼虫は、鉄分が${PM.nejimushi.bug.pupaBody}以上たまり体力があると、<b>一本道</b>でサナギになり、やがて成虫（大きく強い）になる。` },
 };
 const HOW_TX = (() => { const D = P.dig; return { sabigoro: `鉄分 ${D.t1}〜${D.t2 - 1} の壁`, nejimushi: `鉄分 ${D.t2}〜${D.t3.iron - 1} の壁`, tokage: `鉄分 ${D.t3.iron}〜${D.t4.iron - 1} にたまった壁`, hibana: `電力 ${D.t1}〜${D.t2 - 1} の壁`, lamp: `電力 ${D.t2}〜${D.t3.charge - 1} の壁`, golem: `鉄分 ${D.t4.iron} 以上にたまった壁`, raizel: `電力 ${D.t3.charge} 以上にたまった壁` }; })();   // [v3.0] 原作の大きさ
 const GROW_TX = { sabigoro: 'つぼみ→花→枯れると増える', nejimushi: '一本道でサナギ→成虫が幼虫を産む', tokage: '2×3以上の空間に巣を作って卵', hibana: '体力が多くなると分裂', lamp: '電力がたまると分裂', golem: '弱ると卵を産んで倒れる（数は増えない）', raizel: '弱ると卵を産んで倒れる（数は増えない）' };
 const ATK_TX = { sabigoro: '物理', nejimushi: '物理', tokage: '物理・見つけると速くなる', hibana: '魔法・MPを減らす', lamp: `魔法・まっすぐ${PM.lamp.range}マスの雷・ちらつき光`, golem: '物理・となりにかみつき＋横一列に火炎', raizel: `魔法・横一列${PM.raizel.breath.range}マスをつらぬく雷翼ブレス・まわりのサビを強くする` };
 let bookTab = 'foe';
-const HIDE_FOES = ['panpi', 'keta', 'tsugi'];   // [v2.16.1] 登場させないキャラは図鑑にも出さない
+const HIDE_FOES = ['panpi', 'keta', 'tsugi', 'nox', 'aurum'];   // [v2.16.1] 登場させないキャラは図鑑にも出さない
 function foeIds() { return Object.keys(P.chars).filter(k => !HIDE_FOES.includes(k)).sort((a, b) => (P.chars[a].cls === 'boss') - (P.chars[b].cls === 'boss')); }
 function foeKnown(cid) { return !!(book.foes[cid] && book.foes[cid].met > 0); }
 function monKnown(k) { return book.mons[k] != null; }
@@ -2151,15 +2153,15 @@ function bookDetail(t, id) {
     html = `<div class="bdh"><span class="bpic" style="background-image:url(${foePic(id)});border-color:${ch.cls === 'boss' ? '#e02020' : cl.color}"></span>${wk ? `<span class="bwalk" style="background-image:url(${wk})"></span>` : ''}` +
       `<div><b class="bnm">${ch.name}</b><br>${ci ? `<span class="uic clsic" style="background-image:url(${ci})"></span>` : ''}<b style="color:${ch.cls === 'boss' ? '#ff6a6a' : cl.color}">【${cl.label}】</b>${S.isBoss ? ` <span class="lvb">Lv${S.lv}</span>` : ''}</div></div>` +
       `<div class="bst"><span>HP<b>${S.hp}</b></span><span>MP<b>${S.mp}</b></span><span>攻撃<b>${f1(S.atk)}</b></span><span>物防<b>${S.pdef}</b></span><span>魔防<b>${S.mdef}</b></span><span>はやさ<b>${S.spd}</b></span></div>` +
-      (b.skill ? `<p>スキル：<b>${b.skill.name}</b>（MP${b.skill.mp}）${SKILL_TX[b.skill.id] || ''}</p>` : '') + (b.magic ? '<p>攻撃は<b>魔法</b>（MPを使う）</p>' : '') + (P.techs[id] ? `<p>技：<b>${P.techs[id].n}</b>（${P.techs[id].type}）<br><small>技はLV10ごとに強くなる（Lv1〜5）。${S.lv ? `このステータスのときは Lv${C.techLvOf(S.lv)}` : ''}</small></p>` : '') + (b.revive ? `<p>あきらめて帰らない。仲間が倒れると、まわり${b.revive.safe}マスにサビがいない所で<b>詠唱して復活</b>させる（MP${b.revive.mp}・攻撃すると止まる）</p>` : '') +
+      ((b.skill && !(P.techs[id] && (b.skill.id === 'spin' || b.skill.id === 'bolt'))) ? `<p>スキル：<b>${b.skill.name}</b>（MP${b.skill.mp}）${SKILL_TX[b.skill.id] || ''}</p>` : '') + (b.magic ? '<p>攻撃は<b>魔法</b>（MPを使う）</p>' : '') + (P.techs[id] ? `<p>技：<b>${P.techs[id].n}</b>（${P.techs[id].type}）<br><small>技レベルは、ひよっこのLv10ごとに上がる（技Lv1〜5）。${S.lv ? `このステータスのときは 技Lv${C.techLvOf(S.lv)}` : ''}</small></p>` : '') + (b.revive ? `<p>あきらめて帰らない。仲間が倒れると、まわり${b.revive.safe}マスにサビがいない所で<b>詠唱して復活</b>させる（MP${b.revive.mp}・攻撃すると止まる）</p>` : '') +
       (tr ? `<p>特性：${tr}</p>` : '') + `<p class="bcnt">出会った回数 <b>${f.met}</b>　倒した回数 <b>${f.ko}</b></p>` + stNote;
   } else if (MON_EXTRA[id]) {
     const pc = monPic(id);
     html = `<div class="bdh"><span class="bpic mon" ${pc.url ? `style="background-image:url(${pc.url})"` : ''}></span><div><b class="bnm">${MON_EXTRA[id].name}</b></div></div><p>${MON_EXTRA[id].tx}</p>`;
   } else {
     const d = P.monsters[id], eats = Object.keys(d.eats || {}).concat(Object.keys(d.eatsEgg || {}).map(k => k + ':egg'));
-    html = `<div class="bdh"><span class="bpic mon" id="bkMonPic"></span><div><b class="bnm">${d.name}</b><br><b style="color:${d.line === 'iron' ? '#ffb35a' : '#8fe6ff'}">${d.line === 'iron' ? '鉄' : '電気'}の系統</b>・${d.tier}段目</div></div>` +
-      `<div class="btb"><div><span>食べるもの</span>${eats.length ? eats.map(k => k.endsWith(':egg') ? MN(k.split(':')[0]) + 'の卵' : MN(k)).join('・') : 'なし（壁の養分を運ぶ）'}</div>` +
+    html = `<div class="bdh"><span class="bpic mon" id="bkMonPic"></span><div><b class="bnm">${d.name}</b><br><b style="color:${d.line === 'iron' ? '#ffb35a' : '#8fe6ff'}">${d.line === 'iron' ? '鉄' : '電気'}の系統</b>・${d.tier >= 3 ? '鉱脈から生まれる' : d.tier + '段目'}</div></div>` +
+      `<div class="btb"><div><span>食べるもの</span>${d.eatsAll ? 'なんでも食べる（サビの花と、同じ種類はのぞく）' : eats.length ? eats.map(k => k.endsWith(':egg') ? MN(k.split(':')[0]) + 'の卵' : MN(k)).join('・') : 'なし（壁の養分を運ぶ）'}</div>` +
       `<div><span>増え方</span>${GROW_TX[id]}</div><div><span>攻撃</span>${ATK_TX[id]}</div><div><span>生まれ方</span><b>${HOW_TX[id]}</b>を壊す</div></div>` +
       `<p><small>${KIND_TX[id]}</small></p><p class="bcnt">生まれた数 <b>${book.mons[id] || 0}</b></p>`;
   }
