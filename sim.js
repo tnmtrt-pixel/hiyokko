@@ -517,14 +517,14 @@ function selftest() {
   console.log('⑩ いきもの 6種（2系統×3段）とサビ電灯（[pr]・[v2.4]）');
   {
     const P = C.PARAMS;
-    ok(C.KINDS.length === 6 && C.KINDS.every(k => P.monsters[k] && P.monsters[k].cap > 0) && Object.keys(P.monsters).length === 6,
+    ok(C.KINDS.length === 7 && C.KINDS.every(k => P.monsters[k] && P.monsters[k].cap > 0) && Object.keys(P.monsters).length === 7,
       `6種がそろい、上限は monsters[id].cap（${C.KINDS.map(k => k + ':' + P.monsters[k].cap).join(' ')}）`);
     ok(['iron', 'charge'].every(l => P.lines[l].every((k, i) => P.monsters[k].line === l && P.monsters[k].tier === i + 1)), '系統と段（tier）が lines の並びと一致');
     const D = P.dig;
     ok(C.previewVals(P, D.t2, D.t2) === 'nejimushi' && C.previewVals(P, D.t2, D.t2 + 1) === 'lamp' && C.previewVals(P, D.t2 + 1, D.t2) === 'nejimushi' && C.previewVals(P, D.t2 - 1, D.t2) === 'lamp' && C.previewVals(P, D.t1 + 1, D.t1) === 'sabigoro',
       '鉄と電力が両方多い土 → 多いほうの系統（同じなら鉄）');
     ok(C.previewVals(P, 0, D.t2) === 'lamp' && C.previewVals(P, 0, D.t1) === 'hibana' && C.previewVals(P, D.t1 - 1, 0) === null, '電力の量で 火花小鬼／サビ電灯');
-    ok(C.previewVals(P, D.t3.iron, 0) === 'tokage' && C.previewVals(P, 0, D.t3.charge) === 'golem' && C.previewVals(P, D.t3.iron - 1, 0) === 'nejimushi', `[v2.4] 鉱脈（鉄${D.t3.iron}→サビ犬、電力${D.t3.charge}→サビゴーレム）`);
+    ok(C.previewVals(P, D.t3.iron, 0) === 'tokage' && C.previewVals(P, 0, D.t3.charge) === 'raizel' && C.previewVals(P, D.t4.iron, 0) === 'golem' && C.previewVals(P, D.t3.iron - 1, 0) === 'nejimushi', `[v2.4] 鉱脈（鉄${D.t3.iron}→サビ犬、電力${D.t3.charge}→サビゴーレム）`);
     // 直線の雷：上下左右の直線 range マス以内（通路ごし）。曲がり角の先・壁ごしには届かない
     const g = C.createGame({ stage: 1, seed: 9, params: SMALL });
     g.digPower = 999;

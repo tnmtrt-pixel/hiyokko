@@ -812,3 +812,8 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 /* [v2.16.4] 強化画面：長い名前（ライゼル・ラスト）は2行に */
 .ucard .nm .nn { white-space: normal; line-height: 1.15; overflow: visible; }
 .ending .elink { display: inline-block; margin-top: 10px; padding: 10px 18px; font-size: 15px; text-decoration: none; pointer-events: auto; }
+/* [v2.16.5] 細かい見た目 */
+.face5.res .fface.mini:first-child { margin-left: 0; }
+.card.story.locked .lock { position: static; display: inline-block; margin: 6px 0 0; }
+body.nofoe .hud .foes:empty::before { content: ''; }
+#bkChain { white-space: nowrap; font-size: 13px; }
